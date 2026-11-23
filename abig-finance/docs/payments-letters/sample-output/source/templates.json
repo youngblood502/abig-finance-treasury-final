@@ -1,8 +1,13 @@
 {
-  "about": "REVIEW SAMPLES ONLY. Nothing here is an approved template. 'fixed' and 'opening' wording is copied from the company's own letter in 'letter template/', except 'beneficiary' (bank and branch fields inserted as 01 section 10 D3 requires; the exact R2 sentence is not on file), 'shortCode' (the form in Berbero.docx and Asku_telebirr.docx, named Yehule_telebirr.docx until 23 November 2026; the exact R2 sentence is not on file), 'date' (format of 01 section 11) and the amounts in words (form instructed on 23 November 2026, marked in 04 section 8, pending Finance confirmation: see README). Edit this file to change wording or layout, then run generate.mjs again.",
+  "about": "REVIEW SAMPLES ONLY. Nothing here is an approved template. 'fixed' and 'opening' wording is copied from the company's own letter in 'letter template/', except 'beneficiary' (bank and branch fields inserted as 01 section 10 D3 requires; the exact R2 sentence is not on file), 'shortCode' (the form in Berbero.docx and Asku_telebirr.docx, named Yehule_telebirr.docx until 23 November 2026; the exact R2 sentence is not on file), 'date' (format of 01 section 11) and the amounts in words (form instructed on 23 November 2026, marked in 04 section 8, pending Finance confirmation: see README). Edit this file to change wording or layout, then run generate.mjs again. 'emergency' wording: see its status.",
   "marking": "SAMPLE — NOT ISSUED",
   "numberPlaceholder": "[SAMPLE NUMBER — NOT ALLOCATED]",
-  "emergencyPlaceholder": "[EMERGENCY LETTER WORDING — NOT ON FILE — FINANCE TO SUPPLY]",
+  "emergency": {
+    "status": "Drafted by the project and approved by the project user on 23 November 2026; pending Finance approval (M2, R3)",
+    "heading": "አስቸኳይ የክፍያ ደብዳቤ",
+    "subject": "ጉዳዩ፡- አስቸኳይ የገንዘብ ዝውውር እንዲፈጸምልን ስለመጠየቅ፡፡",
+    "adverb": "በአስቸኳይ"
+  },
   "page": { "size": "A4", "margin": 64, "fontSize": 12, "lineHeight": 23 },
   "fixed": {
     "numberLabel": "ቁጥር:",
@@ -67,9 +72,13 @@
     { "n": 8, "company": "bees", "kind": "emergency", "beneficiary": "SAMPLE BENEFICIARY PLC", "branch": null, "amount": "333,000.00", "words": "ሶስት መቶ ሰላሳ ሶስት ሺህ ብር ብቻ" }
   ],
   "telebirrLetters": [
-    { "n": "TB1", "company": "asku", "kind": "telebirr", "amount": "111,111.11", "words": "አንድ መቶ አስራ አንድ ሺህ አንድ መቶ አስራ አንድ ብር ከአስራ አንድ ሳንቲም ብቻ" },
-    { "n": "TB2", "company": "berbero", "kind": "telebirr", "amount": "222,222.22", "words": "ሁለት መቶ ሃያ ሁለት ሺህ ሁለት መቶ ሃያ ሁለት ብር ከሃያ ሁለት ሳንቲም ብቻ" },
-    { "n": "TB3", "company": "daily", "kind": "telebirr", "amount": "333,333.33", "words": "ሶስት መቶ ሰላሳ ሶስት ሺህ ሶስት መቶ ሰላሳ ሶስት ብር ከሰላሳ ሶስት ሳንቲም ብቻ" },
-    { "n": "TB4", "company": "bees", "kind": "telebirr", "amount": "555,555.00", "words": "አምስት መቶ ሀምሳ አምስት ሺህ አምስት መቶ ሀምሳ አምስት ብር ብቻ" }
+    { "n": "TB1", "company": "asku", "kind": "normal", "dest": "telebirr", "amount": "111,111.11", "words": "አንድ መቶ አስራ አንድ ሺህ አንድ መቶ አስራ አንድ ብር ከአስራ አንድ ሳንቲም ብቻ" },
+    { "n": "TB2", "company": "berbero", "kind": "normal", "dest": "telebirr", "amount": "222,222.22", "words": "ሁለት መቶ ሃያ ሁለት ሺህ ሁለት መቶ ሃያ ሁለት ብር ከሃያ ሁለት ሳንቲም ብቻ" },
+    { "n": "TB3", "company": "daily", "kind": "normal", "dest": "telebirr", "amount": "333,333.33", "words": "ሶስት መቶ ሰላሳ ሶስት ሺህ ሶስት መቶ ሰላሳ ሶስት ብር ከሰላሳ ሶስት ሳንቲም ብቻ" },
+    { "n": "TB4", "company": "bees", "kind": "normal", "dest": "telebirr", "amount": "555,555.00", "words": "አምስት መቶ ሀምሳ አምስት ሺህ አምስት መቶ ሀምሳ አምስት ብር ብቻ" },
+    { "n": "TB5", "company": "asku", "kind": "emergency", "dest": "telebirr", "amount": "111,111.11", "words": "አንድ መቶ አስራ አንድ ሺህ አንድ መቶ አስራ አንድ ብር ከአስራ አንድ ሳንቲም ብቻ" },
+    { "n": "TB6", "company": "berbero", "kind": "emergency", "dest": "telebirr", "amount": "222,222.22", "words": "ሁለት መቶ ሃያ ሁለት ሺህ ሁለት መቶ ሃያ ሁለት ብር ከሃያ ሁለት ሳንቲም ብቻ" },
+    { "n": "TB7", "company": "daily", "kind": "emergency", "dest": "telebirr", "amount": "333,333.33", "words": "ሶስት መቶ ሰላሳ ሶስት ሺህ ሶስት መቶ ሰላሳ ሶስት ብር ከሰላሳ ሶስት ሳንቲም ብቻ" },
+    { "n": "TB8", "company": "bees", "kind": "emergency", "dest": "telebirr", "amount": "555,555.00", "words": "አምስት መቶ ሀምሳ አምስት ሺህ አምስት መቶ ሀምሳ አምስት ብር ብቻ" }
   ]
 }
