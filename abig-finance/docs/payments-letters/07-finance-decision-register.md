@@ -16,7 +16,7 @@ How the decisions are applied: [01 business requirements](01-business-requiremen
 | Label | Meaning |
 |---|---|
 | **Finance-approved** | An explicit Finance decision recorded in §1–§8 |
-| **Project recommendation, pending Finance confirmation** | Proposed by the project, not decided by Finance. There are two in this register: applying the X5 shortfall block to **unshared** accounts (§3), and the changed amount wording (§1, R1). Never described as Finance-approved |
+| **Project recommendation, pending Finance confirmation** | Proposed by the project, not decided by Finance. There are three in this register: applying the X5 shortfall block to **unshared** accounts (§3), the changed amount wording (§1, R1), and the emergency letter wording (§1, R3). Never described as Finance-approved |
 | **Pending condition** | Something still to be completed or confirmed (§9). Open until its evidence exists |
 | **Development permission** | Permission to build and test in an isolated development/demo environment (§8). Never production approval |
 
@@ -39,8 +39,12 @@ above is unchanged and does not cover it.
 **R2.** No additional Telebirr short-code restriction may be invented. The outstanding external confirmation is a separate item (§9, Telebirr).
 
 **R3.** Completing the sample letters, and Finance's review and acceptance of them, is an outstanding production condition. Draft samples were
-prepared on 23 November 2026 ([sample-output](sample-output/README.md)); the emergency ones are incomplete. The review has **not**
+prepared on 23 November 2026 ([sample-output](sample-output/README.md)). The review has **not**
 taken place. The approval of the wording and templates does not remove this condition. The existing emergency paper-register controls are preserved.
+
+**R3, emergency letter wording (project note, not a Finance decision).** Finance's R3 approval recorded no emergency wording. On 23 November 2026 the
+project drafted one and the project user approved it: heading `አስቸኳይ የክፍያ ደብዳቤ`; subject `ጉዳዩ፡- አስቸኳይ የገንዘብ ዝውውር እንዲፈጸምልን ስለመጠየቅ፡፡`;
+`በአስቸኳይ` before `እንዲገባልን`; otherwise the company's normal letter. It is **pending Finance approval** (M2, R3) and may not be used before it.
 
 ### 2. Accounting decisions
 
@@ -151,8 +155,9 @@ authorization, audit and release control (`02` §1b).
 
 | Item | Required action | Status |
 |---|---|---|
-| R3 samples | Complete the normal and emergency sample letters; Finance reviews and accepts them | **Pending.** Drafts prepared 23 November 2026: normal letters for the four companies (bank account, and Telebirr short code) with open wording points; emergency letters with placeholder wording. Controlled offline copies not prepared. **No Finance review or acceptance recorded** |
+| R3 samples | Complete the normal and emergency sample letters; Finance reviews and accepts them | **Pending.** Drafts prepared 23 November 2026: normal letters for the four companies (bank account, and Telebirr short code) with open wording points; emergency letters of both kinds in the project's proposed wording; blank emergency forms. Controlled offline copies not prepared. **No Finance review or acceptance recorded** |
 | R1 amount wording | Finance confirms or rejects the changed amount wording (§1; †, `04` §8), including whole amounts ending in `ብቻ` and the spelling of 50 | **Pending Finance confirmation**; not used in production until confirmed |
+| Emergency wording | Finance approves or changes the proposed emergency letter wording and confirms the number of emergency templates (§1; M2) | **Pending Finance approval**; not used before it |
 | X5 scope | Finance confirms whether the shortfall block also applies to unshared accounts | **Pending Finance confirmation**; project recommendation: all accounts |
 | Accounting mappings | Finance confirms the exact chart-of-accounts mappings and journals not supplied (F1, F2) | **Pending** |
 | Telebirr | Ethio Telecom confirms applicable short-code requirements (R4) | **Pending external confirmation**; no restriction invented |
@@ -209,3 +214,4 @@ Found while applying the decisions. None is answered here. Full wording and the 
 | 23 November 2026 | Consolidated text. Adds or makes explicit: status labels; R2 and Telebirr kept separate; notifications in the X5 audit record; each recovery and hold adjustment recorded separately (§5 item 1); Finance approval and accounting treatment completed **first** (§5 item 3); a replacement may "proceed" after `NOT_RECOVERABLE` (§5 item 4, previously "be initiated"); the hold after a cancelled replacement released **only** on the two confirmations (§5 item 6); the debtor company and the Recovery module's functions, with reporting; §12 and this history. No decision of the first text was withdrawn |
 | 23 November 2026 | Project note added (§1 R1, §9): amount wording changed on the project user's instruction after Finance's R1 approval; pending Finance confirmation. No Finance decision changed |
 | 23 November 2026 | Project note added (§1 R3, §9): draft sample letters prepared for Finance's review. The R3 condition stays open; no Finance decision changed |
+| 23 November 2026 | Project note added (§1 R3, §9): emergency letter wording drafted by the project and approved by the project user; pending Finance approval. No Finance decision changed |
