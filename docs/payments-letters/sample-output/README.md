@@ -17,7 +17,7 @@ Finance has **not** reviewed or accepted these samples. They are not approved te
 | 8 | [08-bees-emergency-SAMPLE.pdf](08-bees-emergency-SAMPLE.pdf) | BEES PLC | Emergency | Head Office default; amount without santim |
 | — | [ABIG-PMS-sample-letters-COMBINED.pdf](ABIG-PMS-sample-letters-COMBINED.pdf) | All | 1–8 in order | — |
 
-**Supplement: normal letters to a Telebirr short code** (bank-originated, `TELEBIRR_SHORT_CODE`, T4)
+**Supplement: letters to a Telebirr short code, normal (TB1–TB4) and emergency (TB5–TB8)** (bank-originated, `TELEBIRR_SHORT_CODE`, T4)
 
 | # | File | Company |
 |---|---|---|
@@ -25,17 +25,34 @@ Finance has **not** reviewed or accepted these samples. They are not approved te
 | TB2 | [TB2-berbero-telebirr-short-code-SAMPLE.pdf](TB2-berbero-telebirr-short-code-SAMPLE.pdf) | Berbero Petrochemical PLC |
 | TB3 | [TB3-daily-telebirr-short-code-SAMPLE.pdf](TB3-daily-telebirr-short-code-SAMPLE.pdf) | Daily Mart |
 | TB4 | [TB4-bees-telebirr-short-code-SAMPLE.pdf](TB4-bees-telebirr-short-code-SAMPLE.pdf) | BEES PLC; amount without santim |
-| — | [ABIG-PMS-telebirr-short-code-COMBINED.pdf](ABIG-PMS-telebirr-short-code-COMBINED.pdf) | TB1–TB4 in order |
+| TB5 | [TB5-asku-telebirr-short-code-emergency-SAMPLE.pdf](TB5-asku-telebirr-short-code-emergency-SAMPLE.pdf) | ASKU PLC; emergency |
+| TB6 | [TB6-berbero-telebirr-short-code-emergency-SAMPLE.pdf](TB6-berbero-telebirr-short-code-emergency-SAMPLE.pdf) | Berbero Petrochemical PLC; emergency |
+| TB7 | [TB7-daily-telebirr-short-code-emergency-SAMPLE.pdf](TB7-daily-telebirr-short-code-emergency-SAMPLE.pdf) | Daily Mart; emergency |
+| TB8 | [TB8-bees-telebirr-short-code-emergency-SAMPLE.pdf](TB8-bees-telebirr-short-code-emergency-SAMPLE.pdf) | BEES PLC; emergency |
+| — | [ABIG-PMS-telebirr-short-code-COMBINED.pdf](ABIG-PMS-telebirr-short-code-COMBINED.pdf) | TB1–TB8 in order |
 
-The red bands, the watermark, the dashed box, the yellow shading and the review panel are review markings, not part of the letters.
+**Blank emergency forms** (page 1 bank account, page 2 Telebirr short code; completed by hand; template version DRAFT 1, not a controlled offline copy)
+
+| # | File | Company |
+|---|---|---|
+| EF1 | [EF1-asku-emergency-blank-form-SAMPLE.pdf](EF1-asku-emergency-blank-form-SAMPLE.pdf) | ASKU PLC |
+| EF2 | [EF2-berbero-emergency-blank-form-SAMPLE.pdf](EF2-berbero-emergency-blank-form-SAMPLE.pdf) | Berbero Petrochemical PLC |
+| EF3 | [EF3-daily-emergency-blank-form-SAMPLE.pdf](EF3-daily-emergency-blank-form-SAMPLE.pdf) | Daily Mart |
+| EF4 | [EF4-bees-emergency-blank-form-SAMPLE.pdf](EF4-bees-emergency-blank-form-SAMPLE.pdf) | BEES PLC |
+| — | [ABIG-PMS-emergency-blank-forms-COMBINED.pdf](ABIG-PMS-emergency-blank-forms-COMBINED.pdf) | EF1–EF4 in order |
+
+The red bands, the watermark, the yellow and blue shading and the review panel are review markings, not part of the letters.
 
 ## Missing: Finance must supply
 
-1. **Emergency wording and structure.** No approved emergency wording, structure or number of emergency templates is on file (M2). The dashed
-   box marks the gap. The body below it repeats the company's normal letter **as an assumption**, to be confirmed or replaced.
+1. **Emergency wording: proposed, pending Finance approval (M2, R3).** Finance has supplied none. The project drafted it and the project user
+   approved it on 23 November 2026; it is **not** Finance-approved. Shaded blue: the heading `አስቸኳይ የክፍያ ደብዳቤ`, the subject `ጉዳዩ፡- አስቸኳይ የገንዘብ
+   ዝውውር እንዲፈጸምልን ስለመጠየቅ፡፡` and `በአስቸኳይ`. The rest repeats the company's normal letter. Finance also confirms: one wording for outage and urgency; the
+   reason not shown to the bank; no line for the authorizer's name; two templates per company; on a blank form the writer adds `ቅርንጫፍ` after a branch
+   or writes `ዋና መስሪያ ቤት`.
 2. **R2 sentences.** The exact approved sentences for the beneficiary's bank and branch are not on file. Only the fields are inserted, shaded
    yellow: bank, then branch. The archives use several forms (for example with `ለ`, with `ከ`, or without either).
-3. **Telebirr short-code sentence (R2, T4).** Its exact approved wording is not on file. TB1–TB4 use, shaded yellow, the form found in the
+3. **Telebirr short-code sentence (R2, T4).** Its exact approved wording is not on file. TB1–TB8 and the short-code forms use, shaded yellow, the form found in the
    reference letters, `Telebirr Short Code Account {code}` (40 Berbero letters and the Yehule letter; the Yehule letter is reference material only, and its file was renamed
    from `Yehule_telebirr.docx` to `Asku_telebirr.docx` on 23 November 2026 with its contents unchanged). It
    mixes English into the Amharic sentence: please confirm or replace it. The ASKU, Daily and BEES references contain no short-code letter. Per T4 the letters
@@ -56,7 +73,7 @@ approved without corrections, so Finance must confirm it. `01`, `05` and `07` ca
 | 1,000 | `ሺ` | `ሺህ` |
 | 20 | `ሀያ` | `ሃያ` |
 
-Inferred, please confirm: whole amounts (7, 8, TB4) also end in `ብቻ` (`… ብር ብቻ`); `ሀምሳ` and every word not in the instruction keep the previous form. The archive count in `04` §8 shows `ሺ` 555 times and `ሺህ` never.
+Inferred, please confirm: whole amounts (7, 8, TB4, TB8) also end in `ብቻ` (`… ብር ብቻ`); `ሀምሳ` and every word not in the instruction keep the previous form. The archive count in `04` §8 shows `ሺ` 555 times and `ሺህ` never.
 
 ## Company-specific points to confirm
 
@@ -78,14 +95,14 @@ Inferred, please confirm: whole amounts (7, 8, TB4) also end in `ብቻ` (`… �
   or reused. An emergency letter's number must first be allocated and recorded in the issuing company's paper register, in the Finance
   Manager's custody, after the emergency authorization. The samples contain neither.
 - **Date:** 23 November 2026 as ህዳር 14 ቀን 2019 ዓ.ም, to show the format. It is not an issue date.
-- **Font:** Amharic is Noto Serif Ethiopic Regular (release 2.102, SIL Open Font Licence, from the official Noto project), embedded. That release has
+- **Font:** Amharic is Noto Serif Ethiopic Regular, with Bold for the emergency heading and subject (release 2.102, SIL Open Font Licence, from the official Noto project), embedded. That release has
   **no Latin letters, digits or Latin punctuation**, so those use embedded Times New Roman. The Latin font is not specified; please confirm one.
 - **Layout:** A4; the references are US Letter, so positions are adapted. Signature and stamp area left empty. Text in the letterhead images keeps the
   companies' own lettering.
-- **Not covered:** the blank controlled offline emergency form (M2), internal transfers, and emergency letters to a short code.
+- **Not covered:** controlled offline copies (M2; none can be issued before Finance approval) and internal transfers.
 
 ## Changing the samples
 
 Wording, sample data and page settings are in [source/templates.json](source/templates.json); the layout is in [source/generate.mjs](source/generate.mjs),
-which takes the branding from `letter template/` (read-only). Run `node generate.mjs <folder with NotoSerifEthiopic-Regular.ttf> [bank|telebirr]` in
+which takes the branding from `letter template/` (read-only). Run `node generate.mjs <folder with NotoSerifEthiopic-Regular.ttf and -Bold.ttf> [bank|telebirr|forms]` in
 `source/`, after downloading the font. It is a review tool only, not part of the application.
