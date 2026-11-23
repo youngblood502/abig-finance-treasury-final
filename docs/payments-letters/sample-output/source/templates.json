@@ -1,0 +1,75 @@
+{
+  "about": "REVIEW SAMPLES ONLY. Nothing here is an approved template. 'fixed' and 'opening' wording is copied from the company's own letter in 'letter template/', except 'beneficiary' (bank and branch fields inserted as 01 section 10 D3 requires; the exact R2 sentence is not on file), 'shortCode' (the form in Berbero.docx and Asku_telebirr.docx, named Yehule_telebirr.docx until 23 November 2026; the exact R2 sentence is not on file), 'date' (format of 01 section 11) and the amounts in words (form instructed on 23 November 2026, marked in 04 section 8, pending Finance confirmation: see README). Edit this file to change wording or layout, then run generate.mjs again.",
+  "marking": "SAMPLE — NOT ISSUED",
+  "numberPlaceholder": "[SAMPLE NUMBER — NOT ALLOCATED]",
+  "emergencyPlaceholder": "[EMERGENCY LETTER WORDING — NOT ON FILE — FINANCE TO SUPPLY]",
+  "page": { "size": "A4", "margin": 64, "fontSize": 12, "lineHeight": 23 },
+  "fixed": {
+    "numberLabel": "ቁጥር:",
+    "date": "ቀን፡ ህዳር 14 ቀን 2019 ዓ.ም",
+    "to": "ለ",
+    "city": "አዲስ አበባ",
+    "beneficiary": "{beneficiary} {bank} {branch} ሂሣብ ቁጥር {account}",
+    "shortCode": "Telebirr Short Code Account {code}",
+    "ending": "እንዲገባልን ስንጠይቅ ለሚደረግልን ቀና ትብብር በቅድሚያ በማመስገን ነው፡፡",
+    "regards": "ከሠላምታ ጋር",
+    "copyTo": "ግልባጭ ፦",
+    "copyDept": "ለሂሳብ ክፍል",
+    "headOffice": "ዋና መስሪያ ቤት",
+    "branchSuffix": "ቅርንጫፍ"
+  },
+  "sampleData": {
+    "sourceBank": "ናሙና ባንክ",
+    "sourceBranch": "ናሙና",
+    "sourceAccount": "0000000000000",
+    "bank": "ናሙና ባንክ",
+    "account": "0000000000002",
+    "code": "000000"
+  },
+  "companies": [
+    {
+      "key": "asku", "name": "ASKU PLC", "source": "Asku_Transfer_letter.docx",
+      "header": { "image": "word/media/image1.png", "width": 465 },
+      "opening": "ኩባንያችን በተንቀሳቃሽ ሂሣብ ቁጥር {sourceAccount} የ{sourceBank} {sourceBranch} ቅርንጫፍ ተጠቃሚ መሆኑ ይታወቃል፡፡ ከዚሁ ሂሣብ {amount} ({words}) ወደ"
+    },
+    {
+      "key": "berbero", "name": "Berbero Petrochemical PLC", "source": "Berbero.docx",
+      "header": { "image": "word/media/image1.png", "width": 467 },
+      "footer": { "image": "word/media/image2.png", "width": 467 },
+      "opening": "ኩባንያችን በተንቀሳቃሽ ሂሣብ ቁጥር {sourceAccount} ተጠቃሚ መሆኑ ይታወቃል፡፡ ከዚህ ሂሳብ ብር {amount} ({words}) ወደ"
+    },
+    {
+      "key": "daily", "name": "Daily Mart", "source": "Daily.docx",
+      "header": { "image": "word/media/image1.jpeg", "width": 467 },
+      "opening": "ኩባንያችን በተንቀሳቃሽ ሂሣብ ቁጥር {sourceAccount} ተጠቃሚ መሆኑ ይታወቃል፡፡ ከዚሁ ሂሣብ ብር {amount} ({words}) ወደ"
+    },
+    {
+      "key": "bees", "name": "BEES PLC", "source": "Bees.docx",
+      "header": {
+        "lines": [
+          { "text": "Bees general trading plc", "size": 24, "align": "center" },
+          { "text": "ቢስ ጀነራል ትሬዲንግ ኃ.የተ.የግ.ማ", "size": 20, "align": "center" },
+          { "text": "Tel: (011)558 59 60   Fax: (011)558 83 25   P.O.Box 1822 Code 1110, Addis Ababa Ethiopia", "size": 9.5, "gap": 6, "align": "center" }
+        ],
+        "rule": "#823B0B"
+      },
+      "opening": "ኩባንያችን ቢስ ጀነራል ትሬዲንግ ኃ.የተ.የግ.ማ በሒሳብ ቁጥር {sourceAccount} ተጠቃሚ መሆኑ ይታወቃል፡፡ ከዚህ ሂሳብ ቁጥር {amount} ({words}) ወደ"
+    }
+  ],
+  "letters": [
+    { "n": 1, "company": "asku", "kind": "normal", "beneficiary": "SAMPLE BENEFICIARY PLC", "branch": "ናሙና", "amount": "111,111.11", "words": "አንድ መቶ አስራ አንድ ሺህ አንድ መቶ አስራ አንድ ብር ከአስራ አንድ ሳንቲም ብቻ" },
+    { "n": 2, "company": "asku", "kind": "emergency", "beneficiary": "SAMPLE BENEFICIARY PLC", "branch": null, "amount": "222,222.22", "words": "ሁለት መቶ ሃያ ሁለት ሺህ ሁለት መቶ ሃያ ሁለት ብር ከሃያ ሁለት ሳንቲም ብቻ" },
+    { "n": 3, "company": "berbero", "kind": "normal", "beneficiary": "SAMPLE BENEFICIARY PLC", "branch": "ናሙና", "amount": "333,333.33", "words": "ሶስት መቶ ሰላሳ ሶስት ሺህ ሶስት መቶ ሰላሳ ሶስት ብር ከሰላሳ ሶስት ሳንቲም ብቻ" },
+    { "n": 4, "company": "berbero", "kind": "emergency", "beneficiary": "SAMPLE BENEFICIARY PLC", "branch": null, "amount": "555,555.55", "words": "አምስት መቶ ሀምሳ አምስት ሺህ አምስት መቶ ሀምሳ አምስት ብር ከሀምሳ አምስት ሳንቲም ብቻ" },
+    { "n": 5, "company": "daily", "kind": "normal", "beneficiary": "SAMPLE BENEFICIARY PLC", "branch": "ናሙና", "amount": "666,666.66", "words": "ስድስት መቶ ስልሳ ስድስት ሺህ ስድስት መቶ ስልሳ ስድስት ብር ከስልሳ ስድስት ሳንቲም ብቻ" },
+    { "n": 6, "company": "daily", "kind": "emergency", "beneficiary": "SAMPLE BENEFICIARY TRADING AND INDUSTRIAL SUPPLIES PLC", "branch": null, "amount": "1,111,111.11", "words": "አንድ ሚሊዮን አንድ መቶ አስራ አንድ ሺህ አንድ መቶ አስራ አንድ ብር ከአስራ አንድ ሳንቲም ብቻ" },
+    { "n": 7, "company": "bees", "kind": "normal", "beneficiary": "SAMPLE BENEFICIARY PLC", "branch": "ናሙና", "amount": "1,555,555.00", "words": "አንድ ሚሊዮን አምስት መቶ ሀምሳ አምስት ሺህ አምስት መቶ ሀምሳ አምስት ብር ብቻ" },
+    { "n": 8, "company": "bees", "kind": "emergency", "beneficiary": "SAMPLE BENEFICIARY PLC", "branch": null, "amount": "333,000.00", "words": "ሶስት መቶ ሰላሳ ሶስት ሺህ ብር ብቻ" }
+  ],
+  "telebirrLetters": [
+    { "n": "TB1", "company": "asku", "kind": "telebirr", "amount": "111,111.11", "words": "አንድ መቶ አስራ አንድ ሺህ አንድ መቶ አስራ አንድ ብር ከአስራ አንድ ሳንቲም ብቻ" },
+    { "n": "TB2", "company": "berbero", "kind": "telebirr", "amount": "222,222.22", "words": "ሁለት መቶ ሃያ ሁለት ሺህ ሁለት መቶ ሃያ ሁለት ብር ከሃያ ሁለት ሳንቲም ብቻ" },
+    { "n": "TB3", "company": "daily", "kind": "telebirr", "amount": "333,333.33", "words": "ሶስት መቶ ሰላሳ ሶስት ሺህ ሶስት መቶ ሰላሳ ሶስት ብር ከሰላሳ ሶስት ሳንቲም ብቻ" },
+    { "n": "TB4", "company": "bees", "kind": "telebirr", "amount": "555,555.00", "words": "አምስት መቶ ሀምሳ አምስት ሺህ አምስት መቶ ሀምሳ አምስት ብር ብቻ" }
+  ]
+}
