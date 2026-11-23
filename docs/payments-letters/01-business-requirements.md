@@ -18,7 +18,8 @@ rules and the Recovery module: see [07-finance-decision-register.md](07-finance-
 - **Finance-approved:** R1, R2, R3 (templates), F1, F2, X5 Option A, X6 Option B with its replacement, recovery and hold rules, the separate
   Recovery module and its roles, emergency replacement, rejected requests. Recorded from Finance's feedback; signed evidence is not held yet.
 - **Project recommendation, pending Finance confirmation (provisional):** the X5 shortfall block on **unshared** accounts (P1); the changed
-  **amount wording** (R1, marked † in `04` §8), instructed by the project user on 2026-11-23.
+  **amount wording** (R1, marked † in `04` §8), instructed by the project user on 2026-11-23; the **emergency letter wording** (§6e), drafted by
+  the project and approved by the project user on 2026-11-23.
 - **Pending conditions:** Finance's review and acceptance of sample normal and emergency letters; missing chart-of-accounts mappings (F1, F2);
   Ethio Telecom's confirmation (R4); production acceptance and release checks; the questions in §15 E.
 - **Development permission** for X5/X6 and the Recovery module in an isolated development/demo environment; **not** production approval (§15 G).
@@ -592,7 +593,9 @@ a normal execution of ETB 200,000.
   is retained if it was printed. What evidence is required where no letter was printed is pending Finance confirmation.
 - Emergency letters use an **approved emergency letter template** carrying the company-specific `EMG-PMS` number. Every emergency template
   needs Finance approval before production (R3 as extended by M2); how many emergency templates there are and their final wording are
-  pending Finance confirmation.
+  pending Finance confirmation. **Proposed wording (approved by the project user 2026-11-23, pending Finance approval; not Finance-approved):** the
+  company's normal letter with the heading `አስቸኳይ የክፍያ ደብዳቤ`, the subject `ጉዳዩ፡- አስቸኳይ የገንዘብ ዝውውር እንዲፈጸምልን ስለመጠየቅ፡፡` and `በአስቸኳይ` before
+  `እንዲገባልን`; proposed templates per company: one for a bank account and one for a Telebirr short code, each also as a blank form.
 - **Offline availability (M2):** approved emergency templates are kept as **controlled, printable offline copies**, so that emergency
   letters can be prepared while ABIG-PMS is unavailable. An offline copy is a blank form of one approved template version: it never
   generates or allocates a number; the number is written on it from the paper register, where it was allocated before the letter. Who
@@ -755,8 +758,8 @@ states, and never claims execution before confirmation. Styled like the existing
   print quality; and correct company-specific numbering. No template is activated before its rendered sample is approved. The requirement
   is approved (R3); on 2026-11-23 Finance approved the templates **subject to reviewing sample letters before production use**, and that
   review is **pending**. Draft review samples were prepared on 2026-11-23 ([sample-output](sample-output/README.md)): normal letters for the four
-  companies, to a bank account and to a Telebirr short code, and emergency letters whose wording is a placeholder. Finance has not reviewed or
-  accepted them. R3 also covers every emergency letter template and its controlled offline copy
+  companies, to a bank account and to a Telebirr short code, emergency letters of both kinds in the proposed wording (§6e), and blank emergency
+  forms. Finance has not reviewed or accepted them. R3 also covers every emergency letter template and its controlled offline copy
   (M2, §6e).
 - **Output (D1):** official letters are PDF, A4, with an on-screen preview. No DOCX is generated; the Word templates are references only.
 
@@ -1001,7 +1004,7 @@ production release controls all stay.
 |---|---|---|---|
 | R1 | One common standardized Amharic wording table for all four templates (**Finance-approved without corrections, 2026-11-23**) | The billion wording (`04` §8 records none) and the exact approved table kept on file; **confirmation of the changed amount wording** (†, `04` §8: santim in words, closing `ብቻ` also for whole amounts, `ሺህ`, `ሃያ`; whether `ሀምሳ` changes too); P12 for later changes | No billion word is invented; the † wording is not approved for production; letters not used in production until the sample review (R3) |
 | R2 | Identical standardized wording for beneficiary bank and branch, and for the Telebirr B2B beneficiary's short code only (T4) (**Finance-approved without corrections, 2026-11-23**) | The exact approved sentences kept on file: this specification does not contain them | Templates cannot be built to unrecorded sentences |
-| R3 | Finance approval of every rendered PDF template before production: the four normal company templates and every emergency letter template (M2) (**approved 2026-11-23 subject to sample review**) | Sample letters reviewed and accepted by Finance (normal drafts prepared 2026-11-23, with open wording points; emergency drafts incomplete, their wording is not on file), for each normal and emergency template, with its controlled offline copy; the number and final wording of the emergency templates are pending Finance confirmation | No template activated; no production letters; no controlled offline emergency copy issued |
+| R3 | Finance approval of every rendered PDF template before production: the four normal company templates and every emergency letter template (M2) (**approved 2026-11-23 subject to sample review**) | Sample letters reviewed and accepted by Finance (normal and emergency drafts prepared 2026-11-23, with open wording points; the emergency wording is the project's proposal, §6e), for each normal and emergency template, with its controlled offline copy; the number and final wording of the emergency templates are pending Finance confirmation | No template activated; no production letters; no controlled offline emergency copy issued |
 | R4 | Interim short-code rule: required, no whitespace, no other restriction (approved and **active**) | Ethio Telecom confirms the official format | Not a production blocker: the interim rule stays in force; any change through a separately reviewed specification change |
 
 **D. Clarifications** (the specification assumes no answer; the affected behaviour is not built until confirmed)
