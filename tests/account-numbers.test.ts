@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
-import { actAs, ASKU, authorized, AWASH, BD_HAWASSA, BERBERO, CBE, fails, fn, rows, S_HAWASSA, setupDb, user } from "./helpers";
+import { actAs, ASKU, authorized, AWASH, BD_HAWASSA, BERBERO, CBE, fails, fn, integritySql, rows, S_HAWASSA, setupDb, user } from "./helpers";
 import { isNumberKind, normalizeAccountNumber, protectAccountNumber, revealNumber } from "../src/lib/account-numbers";
 import { decryptSecret } from "../src/lib/crypto";
 import { protectIdNumber } from "../src/lib/payees";
@@ -303,7 +301,7 @@ describe("existing last-four-only records remain usable", () => {
 });
 
 describe("the integrity check", () => {
-  const check = async () => (await owner.query(readFileSync(join(__dirname, "../ops/verify-integrity.sql"), "utf8").replace(/^\\set.*$/m, ""))).rows.filter((r) => Number(r.violations) > 0).map((r) => r.name);
+  const check = async () => (await owner.query(integritySql())).rows.filter((r) => Number(r.violations) > 0).map((r) => r.name);
   it("is clean", async () => { expect(await check()).toEqual([]); });
   it("notices if the application role can read encrypted numbers again", async () => {
     await owner.query("BEGIN");

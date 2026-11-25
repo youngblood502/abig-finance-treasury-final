@@ -1,7 +1,15 @@
 -- Money and access integrity checks. Every row returned with violations above zero needs investigation.
 -- Run as the owner role; used by the restore drill and safe to run any time.
 \set ON_ERROR_STOP on
-WITH checks AS (
+-- Who can take each step for a company, worked out from the tables and not from the functions the safeguards use: active people with a current membership
+-- holding an active role with the permission.
+WITH company_people AS (
+  SELECT m.company_id, m.user_id, p.code, bool_or(m.valid_to IS NULL) AS open_ended FROM company_memberships m JOIN users u ON u.id = m.user_id AND u.is_active
+    JOIN membership_roles mr ON mr.membership_id = m.id JOIN roles r ON r.id = mr.role_id AND r.is_active
+    JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id AND p.code IN ('payment_request:create','payment_request:verify','payment_request:authenticate')
+   WHERE m.revoked_at IS NULL AND m.valid_from <= now() AND (m.valid_to IS NULL OR m.valid_to > now())
+   GROUP BY m.company_id, m.user_id, p.code
+), checks AS (
   SELECT 'request total differs from its installments' AS name, count(*) AS violations FROM (
     SELECT r.id FROM payment_requests r JOIN payment_installments i ON i.request_id = r.id WHERE r.workflow_state <> 'DRAFT' GROUP BY r.id, r.total_amount HAVING sum(i.amount) <> r.total_amount) x
   -- Balances: reserved_balance must equal the amount held by requests that are RESERVED or VERIFIED on that account.
@@ -100,6 +108,55 @@ WITH checks AS (
         OR width NOT BETWEEN 64 AND 2000 OR height NOT BETWEEN 64 AND 2000
   UNION ALL SELECT 'application role can write the company logo table directly',
      coalesce(has_table_privilege('abig_app', to_regclass('company_logos'), 'INSERT,UPDATE,DELETE,TRUNCATE'), false)::int::bigint
+  -- Company activation: an active company has an activation record, and a company never activated has no payment request.
+  UNION ALL SELECT 'active company without an activation record', count(*) FROM companies WHERE is_active AND activated_at IS NULL
+  UNION ALL SELECT 'payment request of a company that has never been activated', count(*) FROM payment_requests r JOIN companies c ON c.id = r.debtor_company_id WHERE c.activated_at IS NULL
+  UNION ALL SELECT 'application role can write the companies table directly',
+     coalesce(has_table_privilege('abig_app', to_regclass('companies'), 'INSERT,UPDATE,DELETE,TRUNCATE'), false)::int::bigint
+  -- An active company keeps its setup. A company that was active before this rule (24 November 2026) and never had it is listed here until it is repaired.
+  UNION ALL SELECT 'active company without an active bank account or wallet of its own', count(*) FROM companies c WHERE c.is_active AND NOT EXISTS (
+     SELECT 1 FROM company_bank_accounts a JOIN company_bank_account_access g ON g.account_id = a.id AND g.is_owner AND g.revoked_at IS NULL
+      WHERE g.company_id = c.id AND a.is_active AND a.account_kind IN ('BANK','WALLET'))
+  UNION ALL SELECT 'active company without a person who can create requests (Inputter)', count(*) FROM companies c
+    WHERE c.is_active AND NOT EXISTS (SELECT 1 FROM company_people p WHERE p.company_id = c.id AND p.code = 'payment_request:create')
+  UNION ALL SELECT 'active company without a person who can verify requests (Verifier)', count(*) FROM companies c
+    WHERE c.is_active AND NOT EXISTS (SELECT 1 FROM company_people p WHERE p.company_id = c.id AND p.code = 'payment_request:verify')
+  UNION ALL SELECT 'active company without a person who can authenticate requests (Authorizer)', count(*) FROM companies c
+    WHERE c.is_active AND NOT EXISTS (SELECT 1 FROM company_people p WHERE p.company_id = c.id AND p.code = 'payment_request:authenticate')
+  UNION ALL SELECT 'active company without three different people for the three steps', count(*) FROM companies c WHERE c.is_active AND NOT EXISTS (
+     SELECT 1 FROM company_people i JOIN company_people v ON v.company_id = i.company_id AND v.code = 'payment_request:verify' AND v.user_id <> i.user_id
+       JOIN company_people a ON a.company_id = i.company_id AND a.code = 'payment_request:authenticate' AND a.user_id NOT IN (i.user_id, v.user_id)
+      WHERE i.company_id = c.id AND i.code = 'payment_request:create')
+  -- An end date on a membership ends it without any write, so nothing could refuse it on the day. The application cannot set one; this finds one set another way, before it ends.
+  UNION ALL SELECT 'active company whose setup will lapse with a membership that has an end date', count(*) FROM companies c WHERE c.is_active AND EXISTS (
+     SELECT 1 FROM company_people i JOIN company_people v ON v.company_id = i.company_id AND v.code = 'payment_request:verify' AND v.user_id <> i.user_id
+       JOIN company_people a ON a.company_id = i.company_id AND a.code = 'payment_request:authenticate' AND a.user_id NOT IN (i.user_id, v.user_id)
+      WHERE i.company_id = c.id AND i.code = 'payment_request:create') AND NOT EXISTS (
+     SELECT 1 FROM company_people i JOIN company_people v ON v.company_id = i.company_id AND v.code = 'payment_request:verify' AND v.user_id <> i.user_id AND v.open_ended
+       JOIN company_people a ON a.company_id = i.company_id AND a.code = 'payment_request:authenticate' AND a.user_id NOT IN (i.user_id, v.user_id) AND a.open_ended
+      WHERE i.company_id = c.id AND i.code = 'payment_request:create' AND i.open_ended)
+  -- What keeps it so: the triggers are there and switched on, and their working table is empty and out of the application's reach.
+  UNION ALL SELECT 'company setup safeguard missing or switched off', count(*) FROM (VALUES
+     ('companies','companies_activation'), ('payment_requests','payment_requests_active_company'),
+     ('company_memberships','company_memberships_setup'), ('company_memberships','company_memberships_setup_kept'), ('membership_roles','membership_roles_setup'), ('membership_roles','membership_roles_setup_kept'),
+     ('users','users_setup_lock'), ('users','users_companies_deactivated'),
+     ('company_memberships','company_memberships_audit'), ('membership_roles','membership_roles_audit'), ('roles','roles_setup_lock'), ('roles','roles_setup'), ('roles','roles_setup_kept'),
+     ('role_permissions','role_permissions_setup_lock'), ('role_permissions','role_permissions_setup'), ('role_permissions','role_permissions_setup_kept'),
+     ('company_bank_accounts','company_bank_accounts_setup'), ('company_bank_accounts','company_bank_accounts_setup_kept'),
+     ('company_bank_account_access','account_access_owner_setup'), ('company_bank_account_access','account_access_owner_setup_kept')) AS need(tab, trig)
+    WHERE NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid = to_regclass(need.tab) AND t.tgname = need.trig AND t.tgenabled IN ('O','A'))
+  UNION ALL SELECT 'application role can write whether a person is active, or the dates of a membership',
+     (has_column_privilege('abig_app', 'users', 'is_active', 'UPDATE') OR has_column_privilege('abig_app', 'company_memberships', 'valid_to', 'UPDATE') OR has_column_privilege('abig_app', 'company_memberships', 'valid_to', 'INSERT')
+      OR has_column_privilege('abig_app', 'company_memberships', 'valid_from', 'UPDATE') OR has_column_privilege('abig_app', 'company_memberships', 'valid_from', 'INSERT'))::int::bigint
+  -- Why a person was deactivated is read by system administrators only (P21).
+  UNION ALL SELECT 'audit entry of a person''s deactivation that names a company', count(*) FROM audit_events WHERE action = 'USER_DEACTIVATED' AND company_id IS NOT NULL
+  UNION ALL SELECT 'audit trail without the rule that only administrators read why a person was deactivated',
+     (NOT EXISTS (SELECT 1 FROM pg_class WHERE oid = to_regclass('audit_events') AND relrowsecurity) OR NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = to_regclass('audit_events') AND conname = 'audit_events_restricted_chk')
+      OR EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'audit_events' AND cmd IN ('SELECT','ALL') AND coalesce(qual, '') NOT LIKE '%audit_restricted%')
+      OR EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'audit_events' AND cmd IN ('INSERT','ALL') AND coalesce(with_check, '') NOT LIKE '%audit_restricted%'))::int::bigint
+  UNION ALL SELECT 'company setup working table is not empty', count(*) FROM company_setup_baseline
+  UNION ALL SELECT 'application role can reach the company setup working table',
+     coalesce(has_table_privilege('abig_app', to_regclass('company_setup_baseline'), 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE'), false)::int::bigint
   UNION ALL SELECT 'person holding a company-limited role in more companies than the role allows', count(*) FROM (
     SELECT cm.user_id, mr.role_id FROM membership_roles mr JOIN company_memberships cm ON cm.id = mr.membership_id AND cm.revoked_at IS NULL JOIN roles r ON r.id = mr.role_id
      WHERE r.max_companies IS NOT NULL GROUP BY cm.user_id, mr.role_id, r.max_companies HAVING count(DISTINCT cm.company_id) > r.max_companies) x

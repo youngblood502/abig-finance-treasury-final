@@ -47,17 +47,17 @@ export interface FormPayee { company_id: string; payee_type: string; payee_id: s
 export interface FormCompany { id: string; name: string }
 export interface FormAccount { company_id: string; id: string; account_label: string; account_kind: string; wallet_phone: string | null; bank_name: string | null; account_last4: string | null; available_balance: number; shortfall_amount: number }
 
-/** Who a person may pay and from which accounts: only companies where they may create requests. `companies` are those companies, for a one-time payee. */
+/** Who a person may pay and from which accounts: only active companies where they may create requests. `companies` are those companies, for a one-time payee. */
 export const requestFormOptions = async (tx: Tx) => ({
-  companies: await tx.q<FormCompany>("SELECT id, legal_name AS name FROM companies WHERE id IN (SELECT app_permitted_companies('payment_request:create')) ORDER BY legal_name"),
+  companies: await tx.q<FormCompany>("SELECT id, legal_name AS name FROM companies WHERE is_active AND id IN (SELECT app_permitted_companies('payment_request:create')) ORDER BY legal_name"),
   payees: await tx.q<FormPayee>(
     `SELECT cs.company_id, 'SUPPLIER' AS payee_type, cs.supplier_id AS payee_id, c.legal_name AS company, s.legal_name AS payee,
             EXISTS (SELECT 1 FROM supplier_bank_details b WHERE b.supplier_id = s.id AND b.status = 'VERIFIED' AND b.is_active) AS bank_ok
        FROM company_suppliers cs JOIN companies c ON c.id = cs.company_id JOIN suppliers s ON s.id = cs.supplier_id
-      WHERE cs.status = 'ACTIVE' AND s.is_active AND cs.company_id IN (SELECT app_permitted_companies('payment_request:create')) UNION ALL
+      WHERE c.is_active AND cs.status = 'ACTIVE' AND s.is_active AND cs.company_id IN (SELECT app_permitted_companies('payment_request:create')) UNION ALL
      SELECT p.company_id, 'PERSON', p.id, c.legal_name, p.full_name, true
        FROM person_payees p JOIN companies c ON c.id = p.company_id
-      WHERE p.is_active AND p.company_id IN (SELECT app_permitted_companies('payment_request:create')) ORDER BY 4, 5`),
+      WHERE c.is_active AND p.is_active AND p.company_id IN (SELECT app_permitted_companies('payment_request:create')) ORDER BY 4, 5`),
   accounts: (await tx.q<Omit<FormAccount, "available_balance" | "shortfall_amount"> & { available_balance: string; shortfall_amount: string }>(
     `SELECT gc.company_id, a.id, a.account_label, a.account_kind::text AS account_kind, a.wallet_phone, b.name AS bank_name, a.account_last4, a.available_balance, a.shortfall_amount
        FROM company_bank_accounts a LEFT JOIN banks b ON b.id = a.bank_id CROSS JOIN LATERAL app_granted_companies(a.id, 'USE') AS gc(company_id)

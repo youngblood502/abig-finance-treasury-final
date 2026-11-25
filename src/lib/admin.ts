@@ -5,14 +5,25 @@ import { TIME_ZONE } from "./format";
 // What the administration screens read. Row-level security limits people, roles and sign-in activity to system administrators. Every change goes through admin-actions.ts,
 // which checks that in the database again before it does anything.
 
-export interface AdminCompany { id: string; code: string; legal_name: string; is_active: boolean; tin_number: string | null; phone: string | null }
+/** `activated_at` is null until the company's first activation; `missing` is what its setup lacks while it is not active; `activation_version` is the status a status action is decided on. */
+export interface AdminCompany { id: string; code: string; legal_name: string; is_active: boolean; tin_number: string | null; phone: string | null; activated_at: Date | null; activated_by_name: string | null; activation_version: number; missing: { code: string; message: string }[] }
 export interface AdminUser { id: string; email: string; full_name: string; is_system_admin: boolean; is_active: boolean; must_change_password: boolean; totp_enabled: boolean; locked_until: Date | null }
 export interface AdminMembership { id: string; user_id: string; company_id: string; company: string; roles: string[]; role_ids: string[] }
 export interface AdminGrant { id: string; user_id: string; company: string }
 export interface AdminRole { id: string; code: string; name: string; description: string | null; max_companies: number | null; is_active: boolean; is_system: boolean; people: number }
 export interface AdminPermission { id: string; code: string; resource: string; action: string; description: string | null }
 
-export const companyList = (tx: Tx) => tx.q<AdminCompany>("SELECT id, code, legal_name, is_active, tin_number, phone FROM company_directory()");
+export const companyList = (tx: Tx) => tx.q<AdminCompany>(`SELECT d.id, d.code, d.legal_name, d.is_active, d.tin_number, d.phone, s.activated_at, s.activated_by_name, s.activation_version, COALESCE(s.missing, '[]'::jsonb) AS missing
+   FROM company_directory() d LEFT JOIN admin_company_setup() s ON s.company_id = d.id ORDER BY d.legal_name`);
+/** Setup required: added but never activated. Inactive: activated once and deactivated since. */
+export const companyStatus = (c: Pick<AdminCompany, "is_active" | "activated_at">) => (c.is_active ? "ACTIVE" : c.activated_at ? "INACTIVE" : "SETUP_REQUIRED") as "ACTIVE" | "INACTIVE" | "SETUP_REQUIRED";
+/** The companies a person can be given access to: every one they are not in. One in setup needs people before it can be activated, and a deactivated one may be repaired; neither becomes active by it. */
+export const joinableCompanies = <C extends Pick<AdminCompany, "id">>(companies: C[], already: string[]) => companies.filter((c) => !already.includes(c.id));
+/** A company's name with its status, where a list would otherwise hide that it is not active. */
+export const companyLabel = (c: Pick<AdminCompany, "legal_name" | "is_active" | "activated_at">) => c.legal_name + { ACTIVE: "", SETUP_REQUIRED: " (setup required)", INACTIVE: " (deactivated)" }[companyStatus(c)];
+export interface DeactivationImpact { company_id: string; company: string; lost: string }
+/** The active companies that would be deactivated with this person, and what each would lack. Administrators only: anyone else gets nothing. */
+export const deactivationImpact = (tx: Tx, user: string) => tx.q<DeactivationImpact>("SELECT company_id, company, lost FROM admin_user_deactivation_impact($1)", [user]);
 export const roleList = (tx: Tx) => tx.q<AdminRole>("SELECT r.id, r.code, r.name, r.description, r.max_companies, r.is_active, r.is_system, (SELECT count(*) FROM membership_roles mr JOIN company_memberships m ON m.id = mr.membership_id AND m.revoked_at IS NULL WHERE mr.role_id = r.id)::int AS people FROM roles r ORDER BY r.is_system DESC, r.name");
 export const permissionList = async (tx: Tx) => ({
   permissions: await tx.q<AdminPermission>("SELECT id, code, resource, action, description FROM permissions ORDER BY resource, action"),
@@ -76,7 +87,7 @@ export const NOTIFICATION_EVENTS: Record<string, string> = {
   RECONCILIATION_RETURNED: "Reconciliation returned", RECONCILIATION_LOCKED: "Reconciliation locked", SUPPLIER_BANK_DETAILS_PENDING: "Supplier bank details to verify",
   PERSON_DETAILS_PENDING: "Person's payment details to verify", ACCOUNT_ACCESS_GRANTED: "Account access given", ACCOUNT_ACCESS_WITHDRAWN: "Account access withdrawn",
   USER_LOCKED: "Account locked", PASSWORD_RESET_COMPLETED: "Password reset completed",
-  ACCOUNT_DEACTIVATED: "Account deactivated", ACCOUNT_REACTIVATED: "Account reactivated",
+  COMPANY_DEACTIVATED: "Company deactivated with a person", ACCOUNT_DEACTIVATED: "Account deactivated", ACCOUNT_REACTIVATED: "Account reactivated",
   SUPPLIER_BANK_DETAILS_DEACTIVATED: "Supplier bank details deactivated", SUPPLIER_BANK_DETAILS_REACTIVATED: "Supplier bank details reactivated",
 };
 export const RETRYABLE = new Set(["DEAD", "NO_RECIPIENTS"]);

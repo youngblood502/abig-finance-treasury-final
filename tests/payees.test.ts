@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
-import { actAs, ASKU, authorized, AWASH, BD_HAWASSA, BERBERO, enterFigure, fails, fn, mk, rows, S_HAWASSA, setupDb, user } from "./helpers";
+import { actAs, ASKU, authorized, AWASH, BD_HAWASSA, BERBERO, enterFigure, fails, fn, integritySql, mk, rows, S_HAWASSA, setupDb, user } from "./helpers";
 import { blindIndex, decryptSecret } from "../src/lib/crypto";
 import { maskId, normalizeIdNumber, protectIdNumber, revealIdNumber } from "../src/lib/payees";
 import { accountPlace, METHODS_FOR_KIND } from "../src/lib/format";
@@ -445,7 +443,7 @@ describe("invoice documents are optional", () => {
 });
 
 describe("integrity check", () => {
-  const integrity = async (c: Client) => { const sql = readFileSync(join(__dirname, "../ops/verify-integrity.sql"), "utf8").replace(/^\\set.*$/m, ""); return Object.fromEntries((await c.query(sql)).rows.map((r) => [r.name, Number(r.violations)])); };
+  const integrity = async (c: Client) => { const sql = integritySql(); return Object.fromEntries((await c.query(sql)).rows.map((r) => [r.name, Number(r.violations)])); };
   it("is clean with people, wallets, cash and requests with no document", async () => {
     await tx(async (c) => {
       await authorized(c, { amounts: [100], method: "CASH", account: cash, noDocument: true, ref: null, ...asPerson("CASH") });

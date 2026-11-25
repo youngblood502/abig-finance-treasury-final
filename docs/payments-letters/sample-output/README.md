@@ -3,6 +3,19 @@
 **SAMPLE — NOT ISSUED.** Prepared on 23 November 2026 for Finance's sample-letter review (R3, [register](../07-finance-decision-register.md) §1, §9).
 Finance has **not** reviewed or accepted these samples. They are not approved templates, and no letter may be issued from them.
 
+**Sample-letter acceptance is the only remaining Finance approval blocker** (register §9). Everything listed below is a review item of that **one**
+acceptance, not a separate approval. Accepting the samples does not make the system production-ready: the mandatory production-release
+conditions (register §9 B) stay. Nothing below is Finance-approved unless it says so.
+
+| Register item | Where in this file |
+|---|---|
+| SL1 normal samples, SL2 emergency samples and wording | Files; "Review items" 1 |
+| SL3 bank and branch wording, SL4 Telebirr short-code wording | "Review items" 2 and 3 |
+| SL5 amount in words, R1 table, billion word | "Review items" 4; "Amount in words" |
+| SL6 company letterheads, names, wording differences, Latin font | "Company-specific points"; "Assumptions" |
+| SL7 blank emergency forms, offline-copy controls, `VOID` evidence | Blank emergency forms; "Review items" 1 and 5 |
+| SL8 printed check | "Review items" 6 |
+
 ## Files
 
 | # | File | Company | Type | Beneficiary branch shown |
@@ -43,9 +56,9 @@ Finance has **not** reviewed or accepted these samples. They are not approved te
 
 The red bands, the watermark, the yellow and blue shading and the review panel are review markings, not part of the letters.
 
-## Missing: Finance must supply
+## Review items: Finance decides or supplies in the sample-letter acceptance
 
-1. **Emergency wording: proposed, pending Finance approval (M2, R3).** Finance has supplied none. The project drafted it and the project user
+1. **Emergency wording: proposed, not Finance-approved (M2, R3).** Finance has supplied none. The project drafted it and the project user
    approved it on 23 November 2026; it is **not** Finance-approved. Shaded blue: the heading `አስቸኳይ የክፍያ ደብዳቤ`, the subject `ጉዳዩ፡- አስቸኳይ የገንዘብ
    ዝውውር እንዲፈጸምልን ስለመጠየቅ፡፡` and `በአስቸኳይ`. The rest repeats the company's normal letter. Finance also confirms: one wording for outage and urgency; the
    reason not shown to the bank; no line for the authorizer's name; two templates per company; on a blank form the writer adds `ቅርንጫፍ` after a branch
@@ -56,15 +69,19 @@ The red bands, the watermark, the yellow and blue shading and the review panel a
    reference letters, `Telebirr Short Code Account {code}` (40 Berbero letters and the Yehule letter; the Yehule letter is reference material only, and its file was renamed
    from `Yehule_telebirr.docx` to `Asku_telebirr.docx` on 23 November 2026 with its contents unchanged). It
    mixes English into the Amharic sentence: please confirm or replace it. The ASKU, Daily and BEES references contain no short-code letter. Per T4 the letters
-   print the short code only, with no registered name, bank or branch; `000000` is fictional, not a format rule (R4).
+   print the short code only, with no registered name, bank or branch; `000000` is fictional, not a format rule: a short code has variable
+   length (6, 8 or 10 digits depending on Telebirr), no length, prefix or format rule applies, and no external confirmation is needed for the first release (R4).
    Not used: five Berbero letters to an Ethio Telecom account, and three BEES letters to an "E-Money Depository Account", which carry no short code.
 4. **R1 wording table.** The approved table is not on file, and no billion word exists. Amounts in words: see the next section.
+5. **Offline-copy controls (M2).** Who holds the controlled copies, how superseded copies are withdrawn, and what evidence a `VOID` number needs when
+   no letter was printed.
+6. **Printed check (R3, D4).** The samples were checked on screen only; a paper print at 100% scale has not been checked.
 
 ## Amount in words: changed on instruction, to be confirmed against R1
 
 On 23 November 2026 the project user instructed this form for every sample letter: `ሁለት መቶ ሃያ ሁለት ሺህ ሁለት መቶ ሃያ ሁለት ብር ከሃያ ሁለት ሳንቲም ብቻ`.
-`04` §8 was then updated to this form on the user's instruction, marked † and **pending Finance confirmation**. It replaces values recorded when R1 was
-approved without corrections, so Finance must confirm it. `01`, `05` and `07` carry the same pending status.
+`04` §8 was then updated to this form on the user's instruction, marked † and **not Finance-approved**. It replaces values recorded when R1 was
+approved without corrections, so Finance decides it in the sample-letter acceptance (SL5). `01`, `05` and `07` carry the same status.
 
 | Item | Previous `04` §8 value | Now in `04` §8 and in these samples |
 |---|---|---|

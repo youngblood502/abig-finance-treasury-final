@@ -51,6 +51,23 @@ export async function fails(c: Client, sql: string, p: unknown[] = []) {
   try { await c.query(sql, p); } catch (e) { await c.query("ROLLBACK TO s"); return (e as Error).message; }
   throw new Error("expected the statement to fail: " + sql);
 }
+/** A company's status actions, decided on its current status. $1 is the company. */
+const status = (name: string) => `SELECT ${name}($1, (SELECT activation_version FROM companies WHERE id = $1))`;
+export const ACTIVATE = status("admin_activate_company"), DEACTIVATE = status("admin_deactivate_company"), REACTIVATE = status("admin_reactivate_company");
+/**
+ * The seed's companies that do not meet the activation setup, as a company that was active before that rule may not: Berbero owns no account, Daily Mart has only
+ * its Accountant and no account, and BEES has two people for the three steps. The integrity checks report them, and must report exactly these.
+ */
+export const SEED_SETUP_GAPS: Record<string, number> = {
+  "active company without an active bank account or wallet of its own": 2, "active company without a person who can verify requests (Verifier)": 1,
+  "active company without a person who can authenticate requests (Authorizer)": 1, "active company without three different people for the three steps": 2,
+};
+/** ops/verify-integrity.sql for a seeded test database: how far each check is from what is expected of the seed, so 0 everywhere is clean. */
+export const integritySql = (gaps: Record<string, number> = SEED_SETUP_GAPS) => {
+  const sql = readFileSync(join(root, "ops/verify-integrity.sql"), "utf8").replace(/^\\set.*$/m, ""), last = "SELECT name, violations FROM checks";
+  if (!sql.includes(last)) throw new Error("verify-integrity.sql changed shape");
+  return sql.replace(last, !Object.keys(gaps).length ? last : `SELECT name, abs(violations - CASE name ${Object.entries(gaps).map(([k, n]) => `WHEN '${k}' THEN ${n}`).join(" ")} ELSE 0 END) AS violations FROM checks`);
+};
 /** Switch the acting user inside an open transaction. */
 export const actAs = (c: Client, id: string) => c.query("SELECT set_config('app.user_id', $1, true)", [id]);
 

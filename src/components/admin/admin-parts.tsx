@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { removeCompanyLogo, saveRole, saveRolePermissions, setCompanyLogo, updateCompany } from "@/app/admin-actions";
+import { CompanyPanelBody } from "@/components/admin/company-status";
 import { CompanyMark } from "@/components/company-mark";
 import type { CurrentLogo } from "@/lib/company-logo";
 import { LOGO_MAX_PX, LOGO_MIN_PX } from "@/lib/logo-url";
@@ -20,10 +21,9 @@ export async function SecretNotice() {
 }
 
 export function CompanyPanel({ c, logo = null }: { c: AdminCompany; logo?: CurrentLogo | null }) {
-  const fields = { id: c.id, name: c.legal_name, tin: c.tin_number ?? "", phone: c.phone ?? "" };
   return (
     <SidePanel title={c.legal_name} description={`Code ${c.code}. The code never changes.`} trigger={<Button variant="outline" size="sm">Edit</Button>}>
-      <form action={updateCompany} className="mt-3 flex flex-col gap-3"><input type="hidden" name="id" value={c.id} />{c.is_active && <input type="hidden" name="active" value="on" />}
+      <form action={updateCompany} className="mt-3 flex flex-col gap-3"><input type="hidden" name="id" value={c.id} />
         <label className="f">Company name<input name="name" defaultValue={c.legal_name} required /></label>
         <label className="f">TIN number<input name="tin" defaultValue={c.tin_number ?? ""} required pattern="[0-9A-Za-z\-]{6,20}" /></label>
         <label className="f">Phone<input name="phone" defaultValue={c.phone ?? ""} required /></label>
@@ -42,13 +42,7 @@ export function CompanyPanel({ c, logo = null }: { c: AdminCompany; logo?: Curre
         </form>
         {logo && <div className="mt-2"><ConfirmDialog title={`Remove ${c.legal_name}'s logo?`} description="Its payment vouchers will show the company code instead. The logo's history is kept." confirmLabel="Remove logo" cancelLabel="Keep it" action={removeCompanyLogo} fields={{ company: c.id }} trigger={<Button variant="outline" size="sm">Remove logo</Button>} /></div>}
       </section>
-      <section className="mt-4 border-t pt-3"><h3 className="m-0 mb-2 text-base">Status</h3>
-        {c.is_active ? (
-          <ConfirmDialog title={`Deactivate ${c.legal_name}?`} description="It is marked inactive. Its requests, payments, accounts, reconciliations and audit history are kept and stay readable. This is refused while it has requests waiting for approval, authenticated payments not yet paid, or a reconciliation in progress on an account it owns." confirmLabel="Deactivate" cancelLabel="Keep it active" destructive action={updateCompany} fields={fields} trigger={<Button variant="outline" size="sm">Deactivate</Button>} />
-        ) : (
-          <ConfirmDialog title={`Reactivate ${c.legal_name}?`} description="It can be used again." confirmLabel="Reactivate" cancelLabel="Keep it inactive" action={updateCompany} fields={{ ...fields, active: "on" }} trigger={<Button variant="outline" size="sm">Reactivate</Button>} />
-        )}
-      </section>
+      <CompanyPanelBody c={c} />
     </SidePanel>
   );
 }

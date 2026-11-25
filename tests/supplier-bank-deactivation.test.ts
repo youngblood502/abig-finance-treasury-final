@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
-import { actAs, ASKU, AWASH, BD_HAWASSA, BERBERO, CBE, enterFigure, fails, fn, mk, rows, S_HAWASSA, setupDb, urlFor, user } from "./helpers";
+import { actAs, ASKU, AWASH, BD_HAWASSA, BERBERO, CBE, enterFigure, fails, fn, integritySql, mk, rows, S_HAWASSA, setupDb, urlFor, user } from "./helpers";
 import { compose, type OutboxEvent } from "../src/lib/notification-text";
 import { protectAccountNumber } from "../src/lib/account-numbers";
 
@@ -40,7 +38,7 @@ async function newVerifiedVersion(c: Client, supplier = S_HAWASSA) {
   await actAs(c, user.dawit); await c.query("UPDATE supplier_bank_details SET status = 'VERIFIED' WHERE id = $1", [id]);
   return id;
 }
-const integrity = async (c: Client) => (await c.query(readFileSync(join(__dirname, "../ops/verify-integrity.sql"), "utf8").replace(/^\\set.*$/m, ""))).rows.filter((r) => Number(r.violations) > 0).map((r) => r.name);
+const integrity = async (c: Client) => (await c.query(integritySql())).rows.filter((r) => Number(r.violations) > 0).map((r) => r.name);
 
 beforeAll(async () => { const d = await setupDb(DB); owner = d.owner; as = d.as; });
 afterAll(async () => { await owner?.end(); });

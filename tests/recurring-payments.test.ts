@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client, types } from "pg";
-import { actAs, ASKU, AWASH, fails, fn, rows, S_HAWASSA, setupDb, user } from "./helpers";
+import { actAs, ASKU, AWASH, fails, fn, integritySql, rows, S_HAWASSA, setupDb, user } from "./helpers";
 import { templateList } from "../src/lib/recurring";
 
 // The application keeps a DATE as text (src/lib/db.ts); the loader is read the same way here.
@@ -29,7 +27,7 @@ const save = async (c: Client, o: Opts = {}, id: string | null = null) => {
   return fn(c, "recurring_template_save", id, ASKU, "Office rent", "SUPPLIER", o.payee ?? S_HAWASSA, o.account ?? AWASH, o.method ?? "TRANSFER", o.amount ?? 1000,
     o.estimate ?? false, o.frequency ?? "MONTHLY", o.next ?? "2027-01-31", o.end ?? null, o.dueDays ?? 0, "NORMAL", null) as Promise<string>;
 };
-const integrity = async (c: Client) => (await c.query(readFileSync(join(__dirname, "../ops/verify-integrity.sql"), "utf8").replace(/^\\set.*$/m, ""))).rows.filter((r) => Number(r.violations) > 0);
+const integrity = async (c: Client) => (await c.query(integritySql())).rows.filter((r) => Number(r.violations) > 0);
 
 describe("three months of a monthly recurring payment", () => {
   it("creates three distinct Drafts, one per month, never twice, never submitted or reserved, and the integrity check passes", async () => {

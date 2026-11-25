@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
-import { actAs, ASKU, authorized, BERBERO, CBE, fails, fn, mk, rows, S_HAWASSA, setupDb, user } from "./helpers";
+import { actAs, ASKU, authorized, BERBERO, CBE, fails, fn, integritySql, mk, rows, S_HAWASSA, setupDb, user } from "./helpers";
 
 // Phase 6 Task 4: the old engine is removed by 20261110000400_remove_legacy_engine as part of a fresh installation. setupDb creates a new database
 // and applies every migration from the beginning, as ops/migrate.mjs does on the new server.
@@ -17,7 +17,7 @@ beforeAll(async () => { owner = (await setupDb("abig_test_fresh_install")).owner
 afterAll(async () => { await owner?.end(); });
 
 const tableCount = async (c: Client, names: string[]) => (await rows(c, "SELECT count(*)::int n FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace AND relname = ANY($1)", [names]))[0].n;
-const integrity = async (c: Client) => (await c.query(readFileSync(join(__dirname, "../ops/verify-integrity.sql"), "utf8").replace(/^\\set.*$/m, ""))).rows.filter((r) => Number(r.violations) > 0);
+const integrity = async (c: Client) => (await c.query(integritySql())).rows.filter((r) => Number(r.violations) > 0);
 async function tx<T>(f: (c: Client) => Promise<T>): Promise<T> { await owner.query("BEGIN"); try { return await f(owner); } finally { await owner.query("ROLLBACK"); } }
 
 describe("a fresh installation", () => {

@@ -1,7 +1,7 @@
 import { dstr, etb } from "./format";
 
 // What each notification says: the email subject and body, and the same title and link for the in-app bell. No sending happens here.
-export interface OutboxEvent { id: string; event_type: string; request_id: string | null; lease_token?: string | null; payload: { path?: string; week_start?: string; supplier_name?: string; person_name?: string; company_name?: string; request_no?: string; reason?: string; overdue_amount?: number | string; account_label?: string; balance?: number | string; reserved?: number | string; shortfall_amount?: number | string; destination_changed?: boolean } }
+export interface OutboxEvent { id: string; event_type: string; request_id: string | null; lease_token?: string | null; payload: { path?: string; week_start?: string; supplier_name?: string; person_name?: string; company_name?: string; request_no?: string; reason?: string; overdue_amount?: number | string; account_label?: string; balance?: number | string; reserved?: number | string; shortfall_amount?: number | string; destination_changed?: boolean; company_inactive?: boolean; scheduled_for?: string } }
 
 const SUBJECTS: Record<string, (e: OutboxEvent) => string> = {
   REQUEST_SUBMITTED: (e) => `${e.payload.request_no} is waiting for verification`,
@@ -16,7 +16,8 @@ const SUBJECTS: Record<string, (e: OutboxEvent) => string> = {
   REQUEST_OVERDUE: (e) => `${e.payload.request_no} has overdue payments`,
   ACCOUNT_SHORTFALL: (e) => `${e.payload.account_label} is in shortfall by ${etb(e.payload.shortfall_amount)}`,
   REQUEST_PAID: (e) => `${e.payload.request_no} is paid`,
-  REQUEST_SCHEDULE_BLOCKED: (e) => `${e.payload.request_no} was not submitted on its scheduled date`,
+  REQUEST_SCHEDULE_BLOCKED: (e) => `${e.payload.request_no}${e.payload.company_name ? ` (${e.payload.company_name})` : ""} was not submitted on its scheduled date`,
+  COMPANY_DEACTIVATED: (e) => `${e.payload.company_name} was deactivated`,
   RECONCILIATION_SUBMITTED: (e) => `${e.payload.account_label}: the reconciliation for the week of ${dstr(e.payload.week_start)} is waiting for your review`,
   RECONCILIATION_RETURNED: (e) => `${e.payload.account_label}: the reconciliation for the week of ${dstr(e.payload.week_start)} was returned for changes`,
   RECONCILIATION_LOCKED: (e) => `${e.payload.account_label}: the reconciliation for the week of ${dstr(e.payload.week_start)} is locked`,
@@ -43,16 +44,20 @@ const NOTES: Record<string, string[]> = {
   ACCOUNT_DEACTIVATED: ["No new payment request, reservation, approval or scheduled submission can use it. Requests that already hold or used funds on it were left as they were: nothing was cancelled or released. Review them on the account and decide what happens to each."],
   SUPPLIER_BANK_DETAILS_DEACTIVATED: ["No new payment can use them. Requests that already name them were left as they were: nothing was cancelled, rejected or changed. They cannot go on to payment until the supplier's active verified details are chosen."],
   SUPPLIER_BANK_DETAILS_REACTIVATED: ["They can be used again, with the status they had. Requests already moved to other details keep those."],
+  COMPANY_DEACTIVATED: ["It was deactivated automatically, together with a person it depends on. Its requests, payments, accounts and history are kept: nothing was cancelled or changed. It cannot create or submit payment requests, and its scheduled payments are held.", "An administrator can put a replacement in place and then reactivate it. It is not reactivated by itself."],
   ACCOUNT_REACTIVATED: ["It can be used again. Nothing waiting on it was submitted, approved, released or rescheduled automatically; scheduled requests that were waiting on it must be scheduled again."],
 };
 export function compose(e: OutboxEvent, appUrl: string): { subject: string; text: string } {
   const subject = (SUBJECTS[e.event_type] ?? (() => `Update on ${e.payload.request_no}`))(e);
   const lines = ["Hello,", "", subject + "."];
+  if (e.event_type === "REQUEST_SCHEDULE_BLOCKED" && e.payload.company_inactive) lines.push("", `Request: ${e.payload.request_no}`, `Company: ${e.payload.company_name ?? ""}`, ...(e.payload.scheduled_for ? [`Scheduled date: ${dstr(e.payload.scheduled_for)}`] : []));
+  if (e.event_type === "COMPANY_DEACTIVATED") lines.push("", `Person deactivated: ${e.payload.person_name}`);
   if (e.payload.reason) lines.push("", `Reason: ${e.payload.reason}`);
   if (e.payload.overdue_amount) lines.push("", `Overdue amount: ${etb(e.payload.overdue_amount)}`);
   if (e.event_type === "ACCOUNT_SHORTFALL") lines.push("", `Balance: ${etb(e.payload.balance)}`, `Reserved: ${etb(e.payload.reserved)}`, "New submissions on this account are blocked until the shortfall is cleared.");
   // A re-authorization of new supplier details after the debit: the usual "the amount is now deducted" note would be wrong, the reason says what happened.
-  if (NOTES[e.event_type] && !(e.event_type === "REQUEST_AUTHORIZED" && e.payload.destination_changed)) lines.push("", ...NOTES[e.event_type]);
+  if (e.event_type === "REQUEST_SCHEDULE_BLOCKED" && e.payload.company_inactive) lines.push("", "The payment was not executed: nothing was submitted, reserved or taken from the bank account. The request stays Scheduled with its date and details, and nothing was cancelled. It goes on by the normal rules after the company is reactivated. You are not told again while the company stays inactive.");
+  else if (NOTES[e.event_type] && !(e.event_type === "REQUEST_AUTHORIZED" && e.payload.destination_changed)) lines.push("", ...NOTES[e.event_type]);
   lines.push("", `Open it: ${appUrl.replace(/\/$/, "")}${e.request_id ? `/requests/${e.request_id}` : e.payload.path ?? "/accounts"}`, "", "ABIG Finance");
   return { subject, text: lines.join("\n") };
 }

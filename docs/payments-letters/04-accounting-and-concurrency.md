@@ -10,11 +10,11 @@ Status: **specification, not implemented.** Figures are illustrative. Today's fo
 Proposed changes: outstanding is counted per **execution**; a destination's system balance adds **incoming in transit**; the deposit
 comparison subtracts matched incoming internal credits.
 
-**Status of Finance decisions** ([07, the register](07-finance-decision-register.md)). **Finance-approved:** X5 Option A, X6 Option B, the recovery
-and hold rules, the F1 entry (Dr Unrecoverable payment loss / Cr Recovery receivable) and the F2 principle, R1 and R2 wording. **Project
-recommendation, pending Finance confirmation:** the X5 block on unshared accounts (P1). **Pending conditions:** chart-of-accounts mappings and
-any journal not supplied, P1–P13 (`01` §15 E), sample letters, Telebirr, production acceptance. No mapping or extra entry is invented. Development
-permission is **not** production approval.
+**Status of Finance decisions** ([07, the register](07-finance-decision-register.md), source of truth). **Finance-approved:** X5 Option A for shared and unshared accounts
+(P1), X6 Option B with P3, P10, P11 and P14, the recovery and hold rules, the F1 principle (Dr Unrecoverable payment loss / Cr Recovery receivable) and the
+F2 principle, R1 and R2 wording. **Deferred feature:** F1's automated journal; no chart-of-accounts mapping or extra entry is invented or
+hardcoded. **Only remaining Finance approval blocker:** sample-letter acceptance (amount wording † included). **Open points:** P4–P9, P18, P19 (`01` §15 E).
+Release conditions are technical and operational and stay mandatory. Development permission is **not** production approval.
 
 ---
 
@@ -233,7 +233,7 @@ path takes request → reversal (recovery only) → accounts (id order; for a re
 destination) → week. An emergency execution or its reversal (M1) takes the linked normal request's row first (if any), then the
 `EMERGENCY` request's, then accounts and week in the same order.
 
-**X5 and X6 (Finance-approved 2026-11-23; unshared-account scope pending, P1).**
+**X5 and X6 (Finance-approved 2026-11-23; shared and unshared accounts, P1).**
 - A reversal and a submission on the same account (by any company using it) serialize on the account row. The reversal restores the
   reservation and records `available_after` and `shortfall_after` under that lock; the submission checks the shortfall and the available
   balance under the same lock. So a submission committed first is part of the balance the reversal sees, and a submission committed
@@ -244,11 +244,16 @@ destination) → week. An emergency execution or its reversal (M1) takes the lin
 - A confirmed recovery that reduces a reservation hold takes request → reversal → accounts (hold account and receiving account, id
   order), so the `HOLD_RELEASE` and the recovery credit commit together and the outstanding hold can never go below zero.
 - Submitting a replacement request, or raising its amount, locks the reversal row after the request row, so two replacements of one reversal
-  submitted at once can never together exceed the cumulative limit (how its two amounts are calculated: P11).
+  submitted at once can never together exceed the cumulative cap (P11; confirmed recoveries reduce it). The cap is read over all linked requests
+  under that lock, at submission, increase and execution, so it never resets per request; a recovery confirmed first is seen by the execution.
+- **Recovery-case lock (P14.4).** Every submission or increase of a request of an obligation locks the **obligation** row first, then the reversal row, then
+  accounts. Two requests for one obligation submitted at once, under whatever request IDs, serialize there: the second sees the first and is refused when it is
+  unclassified while a case is pending or partial, or above the amount its class allows. Completing a recovery takes the same locks, so an open linked
+  request is cancelled in the transaction that makes the case fully recovered.
 - `LEGACY_NOT_DEBITED` re-authorization passes through the same account lock and shortfall check as a submission, so it is refused the same way.
 - Executing a replacement request takes the replacement request's row, then the linked reversal's row (to read its recovery status),
   then accounts. A recovery outcome racing that execution serializes on the reversal row: the execution sees the status either before
-  (and is refused unless fully recovered or cancellation confirmed) or after the outcome, never a mix.
+  (and is refused unless fully recovered, cancellation confirmed or cleared under P3) or after the outcome, never a mix.
 - All amounts are `NUMERIC`; no shortfall, hold or available figure is computed in floating point.
 
 ## 6. Partial execution and remaining balances
@@ -358,11 +363,12 @@ no mention of ASKU; CBE balance −200,000.00 under BEES in cash reports; the pa
 One table applies to all four templates. Decided: `ሚያዚያ` and `ሚሊዮን` (D2), Head Office without suffix (D5). The other entries take the most
 frequent form in about 650 archived letters (ASKU, Daily, BEES, Berbero, Kechen Amba, Yehule). Finance approved the wording without corrections
 (R1, 2026-11-23); the approved table is to be put on file, and the word never seen (billion) is still to be supplied. The table is held as a versioned,
-approved configuration (`02` Phase 6), so a later change needs no rebuild. Company names and letterheads stay company-specific (D3).
+approved configuration (`02` Phase 6), so a later change needs no rebuild; later changes follow the controlled process of P12 (Finance-approved), and existing
+letters and historical records remain unchanged. Company names and letterheads stay company-specific (D3).
 
-**† Amount wording changed on the project user's instruction (23 November 2026), pending Finance confirmation.** The rows marked † hold the new
+**† Amount wording changed on the project user's instruction (23 November 2026); not Finance-approved, decided in the sample-letter acceptance (SL5).** The rows marked † hold the new
 form. It is **not** labelled Finance-approved: R1 was approved without corrections before this change, and the approved table is not on file.
-Until Finance confirms it, no wording version with the † values is approved for production (R1, R3). Previous values: `ሀያ`, `ሺ`, `… ብር ከ32/100`
+Until Finance accepts it there, no wording version with the † values is approved for production (R1, R3). Previous values: `ሀያ`, `ሺ`, `… ብር ከ32/100`
 with nothing when there are no santim, and no closing word.
 
 | Item | Table value | Seen (count) |
@@ -405,17 +411,17 @@ second approval is needed for a reversal.
 | Hold reduced by a confirmed recovery of *x* (proportionally) or released by a confirmed cancellation (X6) | — | − hold × *x* ÷ reversed amount, or the whole hold for a cancellation, on the hold's account | as the recovery or cancellation row (next rows) | a separate `HOLD_RELEASE` row, in the same transaction as the `RECOVERY` or `CANCELLATION` row | as the next rows |
 | Confirmed recovery of *x* (C6, O7) | — | — | + *x* on the **receiving** account (the source only if it is the receiving account) | `RECOVERY` credit on the receiving account | − *x* |
 | Confirmed cancellation (instruction stopped before the money left) | — | — | + amount on the source | `CANCELLATION` credit; the original execution stops counting as outstanding | 0 |
-| Confirmed "not recoverable" (O6, U2, F1) | — | — | **unchanged** | none in `bank_balance_history`; no recovery credit; accounting event `WRITE_OFF`: Dr Unrecoverable payment loss / Cr Recovery receivable, outstanding amount only | unchanged amount, status closed, reported as a **recorded financial loss / write-off** |
-| Remaining hold released after "not recoverable" (X6; separate step, only after the required Finance approval and accounting treatment are completed; not enabled until P4 and P10) | — | − outstanding hold | unchanged | `HOLD_RELEASE` (not part of the `NOT_RECOVERABLE` record, which posts nothing) | unchanged |
+| Confirmed "not recoverable" (O6, U2, F1) | — | — | **unchanged** | none in `bank_balance_history`; no recovery credit; no journal in the initial release (the F1 event `WRITE_OFF`, Dr Unrecoverable payment loss / Cr Recovery receivable, outstanding amount only, is deferred) | unchanged amount, status closed, reported as a **recorded financial loss / write-off** |
+| Remaining hold released after "not recoverable" (P10; separate step, only after the required Finance approval and accounting treatment are completed; also after a cancelled replacement; not enabled in production until P4) | — | − outstanding hold | unchanged | `HOLD_RELEASE` (not part of the `NOT_RECOVERABLE` record, which posts nothing) | unchanged |
 | Reopened after "not recoverable" (O6) | — | — | unchanged | none | unchanged amount, no longer reported as written off; status Pending or Partially recovered again |
 | Reopened after "fully recovered" or "cancellation confirmed" (U8, F2) | — | — | **unchanged** (reopening alone never changes a bank balance; the earlier credit and bank transactions stay as posted) | none in `bank_balance_history`; separate accounting correction event `RECOVERY_CORRECTION` for each previously recognized amount | restored without the reopened outcome(s); status Pending or Partially recovered |
 
-**Accounting events (F1, F2; Finance-approved 2026-11-23).** The write-off and the reopening corrections are recorded as accounting events, never
-as bank balance entries. F1: only the outstanding unrecovered amount is written off, Dr Unrecoverable payment loss / Cr Recovery receivable.
-Example: reversed ETB 100,000, recovered ETB 30,000, written off ETB 70,000 (Dr 70,000 / Cr 70,000). F2: on reopening a completed outcome,
-the original recovery entries stay and a separate correction entry is made for each previously recognized recovery amount, where
-applicable. **Finance must confirm before production** the chart-of-accounts codes, account mapping, correction entries and journal
-implementation (`01` §15); the specification names account roles only and invents no ledger code.
+**Accounting (F1, F2; principles Finance-approved 2026-11-23).** F1: only the outstanding unrecovered amount is written off, Dr Unrecoverable payment loss / Cr
+Recovery receivable. Example: reversed ETB 100,000, recovered ETB 30,000, written off ETB 70,000 (Dr 70,000 / Cr 70,000). **The automated journal feature is
+deferred to the next update:** the initial release records the classification, its evidence and its report figure, and posts no journal. F2: on
+reopening a completed outcome, the original recovery entries stay and a separate, auditable correction record is made for each previously
+recognized recovery amount, where applicable. Neither is ever a bank balance entry. No ledger code, mapping or extra entry is invented or
+hardcoded. **Dependency:** the P3 and P10 exceptions require completed accounting treatment, which the deferred feature will not provide (`02` §1b, P4).
 
 **Funds short (X5, Finance-approved Option A).** The reservation comes back while the money does not, so available balance drops by the
 restored reservation until a recovery is confirmed. The reversal is never refused for insufficient available balance and restores the full
@@ -423,14 +429,23 @@ consumed reservation (never more, C5a); the current balance is unchanged. Three 
 negative, reservation shortfall (reserved > current) and current balance below the minimum buffer, which a reversal never causes. The
 existing shortfall rule then applies (`02` Phase 4): every new or larger reservation on the account is refused for every company using
 it, and the Finance Managers are alerted. The shortfall, the notifications, its
-resolution and the release of the block are audited. For unshared accounts this is today's behaviour and a project recommendation, **pending Finance
-confirmation** (P1).
+resolution and the release of the block are audited. The block covers **shared and unshared accounts** (P1,
+Finance-approved), as the application does today; a negative available balance without a shortfall does not trigger it.
 
 **Closed requests (X6, Finance-approved Option B).** A reversal of an execution whose request (or linked normal request) has since been
 cancelled or rejected leaves it closed, restores its historical remaining amount (excluded from outstanding totals) and keeps the restored
-reservation as a reservation hold on the original account. Partial and several replacement requests are allowed within the cumulative limit
-(`02` Phase 4; P11); execution of any of them waits for Fully recovered or Cancellation confirmed (P2, P3 open). Cancelling a replacement keeps
-the hold. No journal mapping is defined for the hold or its release.
+reservation as a reservation hold on the original account. Partial and several replacement requests are allowed within one cumulative
+cap (`02` Phase 4): the lower of (a) the reversed execution amount still eligible after confirmed recoveries and previous allocations and (b) the
+remaining outstanding underlying obligation (P11, P14.1). Confirmed recoveries reduce the cap and never increase it: (a) = reversed amount − confirmed
+recoveries − previous replacement allocations; a confirmed cancellation is not a recovery. (b) = original underlying obligation − amounts successfully
+paid to the correct beneficiary (P14.5); a reversal or recovery alone does not fulfil it. Execution waits for Cancellation confirmed, **or** the three
+`NOT_RECOVERABLE` conditions (P3: formal classification, required Finance approval, completed
+accounting treatment; off until P4 is resolved). It never executes while recovery is pending or partial, and after full recovery the linked route is closed
+(P14.2, P14.3): the recovered money is paid to the correct beneficiary through ordinary new requests, each with its own reservation, referencing the
+original request, reversal and recovery case. While a case is pending or partial, no other request of the same underlying obligation is accepted (lock,
+P14.4). Cancelling a replacement keeps the hold; it may be released only on confirmed
+recovery, the bank's confirmation that the debit did not occur, or the same three conditions (P10). No journal mapping is defined for the hold or its
+release.
 
 **Hold rules.** Finance-approved: a partial recovery reduces the hold proportionally and the unrecovered portion stays protected; each recovery and
 its hold adjustment are separate records; cancelling a replacement does not release the hold; reopening a completed recovery changes no original
@@ -470,26 +485,36 @@ available 0.00. A 100,000.00 execution from it that consumed a reservation is re
 
 Request P, Net Payment 300,000.00, from an account with current 1,000,000.00, reserved 300,000.00 for P, buffer 50,000.00. Installment 1
 (100,000.00) is executed (E1): current 900,000.00, reserved 200,000.00. P is cancelled (`CANCEL_RELEASE` −200,000.00): reserved 0,
-available 850,000.00. E1 is then found to have gone to the wrong beneficiary and is reversed (R1):
+available 850,000.00. E1 is then found to name the wrong beneficiary, before the bank has processed it, and is reversed (R1):
 
 1. **Reversal R1.** P stays `CANCELLED`. Its historical remaining amount rises from 200,000.00 to 300,000.00, shown as "100,000.00
    restored after closure (historical, not payable)" and excluded from outstanding-payable totals. `REVERSAL` +100,000.00 reserved is
    R1's reservation hold: reserved 100,000.00, available 750,000.00, current unchanged. Outstanding recovery 100,000.00, status Pending.
-2. **Replacement request P′** (100,000.00), linked to P and R1, created by the Accountant, submitted (reserved 200,000.00, available
-   650,000.00), verified, authorized, planned and its installment approved under the normal rules. Its execution is refused while R1's
-   status is Pending or Partially recovered. Outstanding-obligation reporting now shows 100,000.00 once, on P′; P's restored amount is not
-   added.
-3. **Recovery** of 100,000.00 into the source, confirmed with evidence: `RECOVERY` +100,000.00 current and, in the same transaction,
-   `HOLD_RELEASE` −100,000.00 reserved: current 1,000,000.00, reserved 100,000.00 (P′ only). Status Fully recovered.
+2. **Replacement request P′** (100,000.00; cap: 100,000.00 − 0 recovered − 0 allocated), linked to P and R1, created by the Accountant, submitted
+   (reserved 200,000.00, available 650,000.00), verified, authorized, planned and its installment approved under the normal rules. Its execution is
+   refused while R1's status is Pending or Partially recovered. Outstanding-obligation reporting now shows 100,000.00 once, on P′; P's restored amount
+   is not added.
+3. **Cancellation confirmed:** the bank confirms that E1's instruction was stopped and the debit did not occur: `CANCELLATION` +100,000.00 current and, in
+   the same transaction, `HOLD_RELEASE` −100,000.00 reserved: current 1,000,000.00, reserved 100,000.00 (P′ only). The cap is unchanged (a
+   cancellation is not a recovery).
 4. **P′ executed:** current 900,000.00, reserved 0.
 
-Net effect: one payment of 100,000.00 to the right beneficiary; E1, R1, the recovery record, P (still cancelled) and P′ all preserved and
-linked. Had the bank confirmed instead that E1's instruction was stopped before processing, a `CANCELLATION` +100,000.00 and a full
-`HOLD_RELEASE` would have had the same effect on the balances, with status Cancellation confirmed. Had P′ been for
-60,000.00, a second replacement of up to 40,000.00 could have referred to R1; a third of any amount would have been refused. Cancelling P′
-before step 3 would have released P′'s own 100,000.00 and left R1's hold in place. After a recovery of only 60,000.00, the hold would
-be 40,000.00 and P′ would still wait (P2). If the rest were then marked not recoverable, the 40,000.00 hold could be released only by the
-separate approved step (P4; P10 had P′ been cancelled), and whether P′ may then be executed is open (P3).
+Net effect: one payment of 100,000.00 to the right beneficiary; E1, R1, the cancellation record, P (still cancelled) and P′ all preserved and
+linked.
+
+**Variants.**
+- **Cumulative cap (P11).** Had P′ been for 60,000.00, a second replacement of up to 40,000.00 could have referred to R1, and a third of any amount would
+  have been refused. Cancelling P′ before step 3 would have released P′'s own 100,000.00 and left R1's hold in place.
+- **Partial recovery (P14.1, P14.3).** Suppose E1 had been processed and 60,000.00 is recovered: the hold falls to 40,000.00 and the cap to 100,000.00 − 60,000.00 =
+  40,000.00. P′ (100,000.00) is now above the cap, and no replacement executes while the recovery is partial. The recovered 60,000.00 may be paid to
+  the correct beneficiary through a separate ordinary request of at most 60,000.00, referencing P and the recovery case; after it is executed the
+  remaining obligation of this payment is 40,000.00 (P14.5). An unclassified request for the same obligation is refused (P14.4).
+- **Not recoverable.** If the remaining 40,000.00 is then formally marked not recoverable, with the required Finance approval and the accounting treatment
+  completed, a replacement of at most 40,000.00 may be executed (P3) and the 40,000.00 hold released by the separate step, also if P′ had been cancelled
+  (P10). With any of the three conditions missing, both are refused. (Not enabled in production until P4 is clarified.)
+- **Full recovery.** If all 100,000.00 is recovered, the hold is released and the cap is 0: the linked route closes and P′ is
+  cancelled, which releases its own reservation only (P14.2). The payment is made again through an ordinary new request of 100,000.00 that references
+  P, R1 and the recovery case, reserved, verified, authorized and executed under the normal rules; P's restored amount stays historical and excluded, so the obligation is counted once.
 
 ### Example D — bank transfer processed, reversed, partly recovered, replaced
 
@@ -518,8 +543,8 @@ payment that was actually due. Both recovery records keep their link to R2 and t
 Suppose instead that after the 60,000.00 recovery the remaining 40,000.00 cannot be traced. A Finance Manager records `NOT_RECOVERABLE`
 with a reason and evidence: no balance row, no balance change, no recovery credit; status **Not recoverable**, and 40,000.00 is reported as
 a recorded financial loss / write-off in ABIG FMS reports (U2) and on the request and the reversal. E2, R2, the 60,000.00 record, the
-evidence and the audit trail are untouched. Accounting event (F1): Dr Unrecoverable payment loss 40,000.00 / Cr Recovery receivable
-40,000.00 (the outstanding amount only; account codes pending Finance). If the money later
+evidence and the audit trail are untouched. F1's principle for it is Dr Unrecoverable payment loss 40,000.00 / Cr Recovery receivable
+40,000.00 (the outstanding amount only); its automated journal is deferred, so the initial release posts none. If the money later
 reappears, a Finance Manager records a `REOPENED` row with a reason (status back to **Partially recovered**, outstanding 40,000.00; the
 amount leaves the write-off report) and then a normal recovery record with its own evidence; the `NOT_RECOVERABLE` row stays in the
 history.
@@ -532,7 +557,7 @@ reopening is a new audited row; the 40,000.00 record and the status history stay
 recalculated without the reopened record: 100,000.00 − 60,000.00 = 40,000.00, status **Partially recovered**. A later recovery needs its
 own record, evidence and confirmation. Reopening changes no bank balance (F2): the `RECOVERY` +40,000.00 on B and the bank's own
 transactions stay as recorded, and B's next balance check shows the bank's taking-back as a negative implied deposit. A separate accounting
-correction event of 40,000.00 records the correction of the previously recognized recovery (F2; journal accounts pending Finance).
+correction record of 40,000.00 records the correction of the previously recognized recovery (F2; no account mapping invented).
 
 ### Example D4 — recovery from a shared-account payment (U9)
 
@@ -653,3 +678,54 @@ authorization, letter issue, request record, execution, bank processing, registr
   counted and debited once.
 - The emergency number (`{abbreviation}-EMG-PMS-…`) stays on the record and the letter; it never consumes or becomes a normal
   `{abbreviation}-PMS-` number.
+
+## 11. Company activation and setup (CA4, CA1; built in Phase 1)
+
+**Lock order.** The setup lock (an advisory lock held to the end of the transaction: shared for a change of one company, exclusive for a change of a person, a role or a
+role's permissions), then company rows in order of id, then the row being changed (account, membership, assignment, user, role). Submissions and the release of
+scheduled requests take company rows only. The setup lock is what makes a company that does not exist yet, or is only being activated, wait as well. A request row is locked before
+its company, and its account after it, as a submission always did.
+
+| Lock on the company | Taken by |
+|---|---|
+| `FOR SHARE` | creating, submitting or scheduling a request; the automatic release of scheduled requests (all companies with a due request, in order, before any account) |
+| `FOR NO KEY UPDATE` | activation, deactivation, reactivation, editing details; every change the setup depends on |
+
+- A change of a membership, an assignment or an account locks its own company. A change of a person's status, a role's status or a role's permissions locks
+  **every** company, before its own first row: a company that is about to depend on that person or role cannot be known beforehand.
+- `deactivate_account` locks the owner company before the account, so a submission (company, then account) cannot deadlock with it. Screens that change a
+  membership take the company lock first (`admin_lock_company_setup`).
+- A direct statement on one membership or assignment locks that row, then its company. Two such statements meet on the company and go one after the other.
+  One transaction that changes several in a different order than another may be chosen as a deadlock victim; it then changes nothing and can be repeated.
+
+**Check.** Before the first such change in a transaction, under the lock, what the company lacks is remembered. When the transaction commits, an active company
+may lack nothing more than that. So a replacement in the same transaction is allowed in either order, deactivating the company and the change in one
+transaction is allowed, and a company that was active without its full setup (CA7) can be repaired but loses nothing. Asking for constraints to be checked
+sooner only refuses sooner.
+
+**Deactivating a person (P21).** Every company is locked, then the person. After the person's row is changed, each active company is compared with what it would
+have *if this person were active*: it is deactivated only for what it loses with them, so nothing else in the transaction is excused and no company short of
+something before is blamed on them. The companies, the audit entries and the notices are part of the same transaction. The check at commit still runs: an
+active company that lacks more than before, for any other reason, refuses the whole transaction. Reading memberships with the clock, not with the start of the
+transaction, counts a replacement that was committed while it waited, so no company is deactivated needlessly. All people of one statement are measured
+together, and at the end of the statement no active company may be short because of them.
+
+| At the same moment as | Result |
+|---|---|
+| a replacement being added | whichever commits first is seen by the other; with the replacement in place the company stays active |
+| the last other assignment being ended, or its role switched off | the second is refused, or takes the company with it when it is the person |
+| activation, reactivation | the person first: refused. The company first: deactivated with the person |
+| an ordinary deactivation | one of them; one audit entry |
+| a submission | it commits and the request stays Reserved, or it waits and is refused |
+
+**Repair (P20)** changes memberships and roles of a company that is not active under the same company lock. Nothing in it changes a company's status.
+
+**Activation and reactivation** check the setup under the same lock, in the statement that makes the company active, whoever runs it.
+
+**Membership dates.** A membership with an end date (`valid_to`) would end by the passing of time, which no lock sees. The application can no longer write the
+dates, and ending the setup by writing a past date is refused for everyone. A future end date written by the owner role is found by the integrity checks before
+it comes.
+
+**Held scheduled requests (CA1).** The release locks the company, so a deactivation commits first and is seen, or waits and then finds a request waiting for
+approval. Nothing is reserved for an inactive company. The account rule is unchanged: a request whose account was deactivated after it was scheduled is not
+submitted automatically, whatever its company's status.

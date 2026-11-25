@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
-import { actAs, authorized, AWASH, CBE, fn, mk, rows, setupDb, user } from "./helpers";
+import { actAs, authorized, AWASH, CBE, fn, integritySql, mk, rows, setupDb, user } from "./helpers";
 
 // Existing data is created on the schema as it was before Phase 1, then the Phase 1 migrations run over it.
 const PHASE1 = "20261105000000";
@@ -40,7 +38,7 @@ beforeAll(async () => {
   before = {
     approvals: await rows(owner, "SELECT * FROM approval_events ORDER BY id"),
     events: await rows(owner, "SELECT * FROM request_events ORDER BY id"),
-    audit: await rows(owner, "SELECT * FROM audit_events ORDER BY id"),
+    audit: await rows(owner, "SELECT * FROM audit_events WHERE action <> 'COMPANY_ACTIVATION_BACKFILLED' ORDER BY id"),
     awash: await account(AWASH),
   };
   await d.migrateRest();
@@ -63,7 +61,7 @@ describe("Phase 1 migration over existing data", () => {
   });
   it("keeps every piece of history and records each correction", async () => {
     expect(await rows(owner, "SELECT * FROM approval_events ORDER BY id")).toEqual(before.approvals);
-    expect(await rows(owner, "SELECT * FROM audit_events ORDER BY id")).toEqual(before.audit);
+    expect(await rows(owner, "SELECT * FROM audit_events WHERE action <> 'COMPANY_ACTIVATION_BACKFILLED' ORDER BY id")).toEqual(before.audit);
     const events = await rows(owner, "SELECT * FROM request_events ORDER BY id");
     expect(events).toEqual(expect.arrayContaining(before.events));
     const added = events.filter((e) => !before.events.some((b: any) => b.id === e.id));
@@ -81,7 +79,7 @@ describe("Phase 1 migration over existing data", () => {
   });
   it("a request cancelled before Phase 1 and one reusing its invoice both stand, and the integrity check is clean", async () => {
     expect(await state(ids.reusesInvoice)).toBe("RESERVED");
-    const sql = readFileSync(join(__dirname, "../ops/verify-integrity.sql"), "utf8").replace(/^\\set.*$/m, "");
+    const sql = integritySql();
     expect((await owner.query(sql)).rows.filter((r) => Number(r.violations) > 0)).toEqual([]);
   });
   it("the old workflow keeps working on migrated requests", async () => {

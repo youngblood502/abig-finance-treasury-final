@@ -1,6 +1,16 @@
-// Mirrors prisma/migrations up to 20261027000000_treasury_refactor. CHECK constraints, partial unique indexes,
-// generated columns, RLS, triggers and functions live in the SQL migrations (Prisma cannot express them);
-// the main ones are marked "SQL:" below.
+// What this file is: a description of the database that the SQL migrations in prisma/migrations build, up to 20261124000200_person_deactivation_hardening.
+// The migrations define the database; nothing generates or applies a migration from this file, and the application does not use a Prisma client (it runs SQL
+// through src/lib/db.ts). tests/prisma-schema.test.ts compares it with a freshly migrated disposable database: tables, columns, types, nullability, defaults,
+// primary keys, unique constraints, foreign keys and their actions, plain indexes and enums. Never run `prisma db push`, `migrate dev` or `migrate deploy`.
+//
+// What Prisma cannot express, and so is only in the migrations: CHECK constraints, partial and expression indexes, generated columns, row-level security
+// policies, grants, triggers and functions. The comments starting "SQL:" name them table by table. The table schema_migrations belongs to ops/migrate.mjs,
+// which creates it, and is not described here.
+//
+// Company activation (Phase 1): Company.isActive, activatedAt, activatedBy and activationVersion are written only by the database functions
+// admin_create_company, admin_activate_company, admin_deactivate_company, admin_reactivate_company and admin_deactivate_user (through users_companies_deactivated). The triggers ending "_setup", "_setup_lock" and
+// "_setup_kept" keep an active company's setup; CompanySetupBaseline is their working table and is empty between transactions.
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -10,69 +20,118 @@ datasource db {
 }
 
 model Company {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code      String   @unique
-  name      String   @map("legal_name")           // mandatory (column name unchanged)
-  tinNumber String   @unique @map("tin_number")   // mandatory. SQL: CHECK (btrim(tin_number) <> '')
-  phone     String                                // mandatory. SQL: CHECK (btrim(phone) <> '')
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  memberships  CompanyMembership[]
-  groupGrants  GroupPermissionGrant[]
-  bankAccounts BankAccountAccess[]                // many-to-many with BankAccount via the junction
-  auditEvents  AuditEvent[]
-  companySuppliers CompanySupplier[]
-  paymentRequests  PaymentRequest[]
+  id                        String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                      String                    @unique
+  name                      String                    @map("legal_name") // mandatory (column name unchanged)
+  isActive                  Boolean                   @default(true) @map("is_active")
+  createdAt                 DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  tinNumber                 String                    @unique @map("tin_number") // mandatory
+  phone                     String // mandatory
+  activatedAt               DateTime?                 @map("activated_at") @db.Timestamptz(6)
+  activatedBy               String?                   @map("activated_by") @db.Uuid
+  activationVersion         Int                       @default(0) @map("activation_version")
+  activatedByUser           User?                     @relation(fields: [activatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  accountStatusEvents       AccountStatusEvent[]
+  auditEvents               AuditEvent[]
+  balanceCheckItems         BalanceCheckItem[]
+  bankAccounts              BankAccountAccess[] // many-to-many with BankAccount via the junction
+  companyLogos              CompanyLogo[]
+  memberships               CompanyMembership[]
+  companySetupBaseline      CompanySetupBaseline[]
+  companySuppliers          CompanySupplier[]
+  groupGrants               GroupPermissionGrant[]
+  oneTimePayees             OneTimePayee[]
+  paymentRequests           PaymentRequest[]
+  personPayees              PersonPayee[]
+  reconciliationLines       ReconciliationLine[]
+  recurringPaymentTemplates RecurringPaymentTemplate[]
+  // SQL: CHECK companies_activated_by_chk, companies_activation_chk, companies_name_chk, companies_phone_chk, companies_tin_chk
+  // SQL: triggers companies_activation
+  // SQL: row-level security
   @@map("companies")
 }
 
 model User {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email         String   @unique
-  fullName      String   @map("full_name")
-  passwordHash  String?  @map("password_hash")
-  isSystemAdmin Boolean  @default(false) @map("is_system_admin")
-  isActive      Boolean  @default(true) @map("is_active")
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  memberships   CompanyMembership[]
-  groupGrants   GroupPermissionGrant[]
-  grantsMade    BankAccountAccess[] @relation("grantedBy")
-  grantsRevoked BankAccountAccess[] @relation("revokedBy")
-  snapshots     BankBalanceSnapshot[]
-  auditEvents   AuditEvent[]
-  suppliersCreated      Supplier[]
-  bankDetailsCreated    SupplierBankDetail[] @relation("bdCreated")
-  bankDetailsVerified   SupplierBankDetail[] @relation("bdVerified")
-  companySuppliersAdded CompanySupplier[]
-  balanceUpdates        BankBalanceHistory[]
-  requestsCreated       PaymentRequest[] @relation("requestCreator")       // as Accountant
-  requestsVerified      PaymentRequest[] @relation("requestVerifier")      // as Finance Manager
-  requestsAuthenticated PaymentRequest[] @relation("requestAuthenticator") // as Owner
-  attachments           Attachment[]
-  approvalEvents        ApprovalEvent[]
-  adjustments           AdjustmentHistory[]
-  paymentsCreated       PaymentTransaction[]
-  ledgerEntries         CashLedgerEntry[]
-  reversalsMade         PaymentReversal[]
-  reservationsMade      CashReservation[]
-  useApprovalsGiven     AccountUseApproval[] @relation("approvedBy")
-  useApprovalsRevoked   AccountUseApproval[] @relation("revokedByApproval")
+  id                              String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                           String                    @unique
+  fullName                        String                    @map("full_name")
+  passwordHash                    String?                   @map("password_hash")
+  isSystemAdmin                   Boolean                   @default(false) @map("is_system_admin")
+  isActive                        Boolean                   @default(true) @map("is_active")
+  createdAt                       DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  mustChangePassword              Boolean                   @default(false) @map("must_change_password")
+  totpSecretEnc                   String?                   @map("totp_secret_enc")
+  totpEnabled                     Boolean                   @default(false) @map("totp_enabled")
+  totpLastStep                    BigInt?                   @map("totp_last_step")
+  failedLogins                    Int                       @default(0) @map("failed_logins")
+  lockedUntil                     DateTime?                 @map("locked_until") @db.Timestamptz(6)
+  passwordChangedAt               DateTime?                 @map("password_changed_at") @db.Timestamptz(6)
+  accountStatusEvents             AccountStatusEvent[]
+  adjustments                     AdjustmentHistory[]
+  approvalEvents                  ApprovalEvent[]
+  attachments                     Attachment[]
+  auditEvents                     AuditEvent[]
+  authEvents                      AuthEvent[]
+  balanceUpdates                  BankBalanceHistory[]
+  cashForecastItems               CashForecastItem[]
+  companies                       Company[]
+  grantsMade                      BankAccountAccess[]       @relation("grantedBy")
+  grantsRevoked                   BankAccountAccess[]       @relation("revokedBy")
+  companyBankAccounts             BankAccount[]
+  companyLogoEndedBy              CompanyLogo[]             @relation("CompanyLogo_ended_by")
+  companyLogoUploadedBy           CompanyLogo[]             @relation("CompanyLogo_uploaded_by")
+  memberships                     CompanyMembership[]
+  companySuppliersAdded           CompanySupplier[]
+  emailSettings                   EmailSettings[]
+  groupGrants                     GroupPermissionGrant[]
+  notificationDeliveries          NotificationDelivery[]
+  oneTimePayees                   OneTimePayee[]
+  paymentRequestAmountConfirmedBy PaymentRequest[]          @relation("PaymentRequest_amount_confirmed_by")
+  requestsAuthenticated           PaymentRequest[]          @relation("requestAuthenticator") // as Owner
+  paymentRequestBankProcessedBy   PaymentRequest[]          @relation("PaymentRequest_bank_processed_by")
+  requestsCreated                 PaymentRequest[]          @relation("requestCreator") // as Accountant
+  paymentRequestPaidBy            PaymentRequest[]          @relation("PaymentRequest_paid_by")
+  requestsVerified                PaymentRequest[]          @relation("requestVerifier") // as Finance Manager
+  personPayees                    PersonPayee[]
+  personPaymentDetailCreatedBy    PersonPaymentDetail[]     @relation("PersonPaymentDetail_created_by")
+  personPaymentDetailVerifiedBy   PersonPaymentDetail[]     @relation("PersonPaymentDetail_verified_by")
+  reconciliationLineCreatedBy     ReconciliationLine[]      @relation("ReconciliationLine_created_by")
+  reconciliationLineVoidedBy      ReconciliationLine[]      @relation("ReconciliationLine_voided_by")
+  recurringPaymentTemplates       RecurringPaymentTemplate[]
+  sessions                        Session[]
+  supplierBankDetailStatusEvents  SupplierBankDetailStatusEvent[]
+  bankDetailsCreated              SupplierBankDetail[]      @relation("bdCreated")
+  supplierBankDetailDeactivatedBy SupplierBankDetail[]      @relation("SupplierBankDetail_deactivated_by")
+  bankDetailsVerified             SupplierBankDetail[]      @relation("bdVerified")
+  suppliersCreated                Supplier[]
+  taxVatRateCreatedBy             TaxVatRate[]              @relation("TaxVatRate_created_by")
+  taxVatRateUpdatedBy             TaxVatRate[]              @relation("TaxVatRate_updated_by")
+  taxWithholdingSettings          TaxWithholdingSettings[]
+  treasuryWeekLockedBy            TreasuryWeek[]            @relation("TreasuryWeek_locked_by")
+  treasuryWeekPreparedBy          TreasuryWeek[]            @relation("TreasuryWeek_prepared_by")
+  treasuryWeekStartedBy           TreasuryWeek[]            @relation("TreasuryWeek_started_by")
+  userNotifications               UserNotification[]
+  // SQL: CHECK users_email_check
+  // SQL: triggers users_companies_deactivated, users_identity_guard, users_notify, users_setup_lock, users_system_guard
+  // SQL: row-level security
   @@map("users")
 }
 
 model CompanyMembership {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  companyId String    @map("company_id") @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
-  validFrom DateTime  @default(now()) @map("valid_from") @db.Timestamptz(6)
-  validTo   DateTime? @map("valid_to") @db.Timestamptz(6)
-  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  company   Company   @relation(fields: [companyId], references: [id])
-  user      User      @relation(fields: [userId], references: [id])
+  id        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  companyId String           @map("company_id") @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  validFrom DateTime         @default(now()) @map("valid_from") @db.Timestamptz(6)
+  validTo   DateTime?        @map("valid_to") @db.Timestamptz(6)
+  revokedAt DateTime?        @map("revoked_at") @db.Timestamptz(6)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  company   Company          @relation(fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user      User             @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   roles     MembershipRole[] // replaces the old roles String[] column
-  // SQL: partial unique (company_id, user_id) WHERE revoked_at IS NULL (already exists)
-  @@index([userId])
+  @@index([userId], map: "company_memberships_user_idx")
+  // SQL: unique index company_memberships_one_active btree (company_id, user_id) WHERE (revoked_at IS NULL)
+  // SQL: triggers company_memberships_audit, company_memberships_setup, company_memberships_setup_kept, memberships_reactivate, memberships_system_guard
+  // SQL: row-level security
   @@map("company_memberships")
 }
 
@@ -80,52 +139,60 @@ model CompanyMembership {
 // Admin stays User.isSystemAdmin (global, not company-bound). The roles below are company-scoped.
 // Seed: ACCOUNTANT (maxCompanies 1), FINANCE_MANAGER (configurable), OWNER (null = unlimited).
 model Role {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code         String   @unique                    // ACCOUNTANT | FINANCE_MANAGER | OWNER | custom
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code         String           @unique // ACCOUNTANT | FINANCE_MANAGER | OWNER | custom
   name         String
   description  String?
-  maxCompanies Int?     @map("max_companies")      // null = unlimited. SQL: CHECK (max_companies IS NULL OR max_companies >= 1)
-  isSystem     Boolean  @default(false) @map("is_system") // built-in roles cannot be deleted
-  isActive     Boolean  @default(true) @map("is_active")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  permissions  RolePermission[]
+  maxCompanies Int?             @map("max_companies") // null = unlimited
+  isSystem     Boolean          @default(false) @map("is_system") // built-in roles cannot be deleted
+  isActive     Boolean          @default(true) @map("is_active")
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   memberships  MembershipRole[]
+  permissions  RolePermission[]
+  // SQL: CHECK roles_code_check, roles_max_companies_check, roles_name_check
+  // SQL: triggers roles_accountant_limit, roles_limit_change, roles_setup, roles_setup_kept, roles_setup_lock
+  // SQL: row-level security
   @@map("roles")
 }
 
 model Permission {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code        String   @unique                     // e.g. payment_request:create, payment_request:verify
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code        String           @unique // e.g. payment_request:create, payment_request:verify
   resource    String
   action      String
   description String?
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   roles       RolePermission[]
   @@unique([resource, action])
+  // SQL: CHECK permissions_check
+  // SQL: row-level security
   @@map("permissions")
 }
 
 model RolePermission {
-  roleId       String   @map("role_id") @db.Uuid
-  permissionId String   @map("permission_id") @db.Uuid
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  role         Role       @relation(fields: [roleId], references: [id])
-  permission   Permission @relation(fields: [permissionId], references: [id])
+  roleId       String     @map("role_id") @db.Uuid
+  permissionId String     @map("permission_id") @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   @@id([roleId, permissionId])
   @@index([permissionId])
+  // SQL: triggers role_permissions_guard, role_permissions_setup, role_permissions_setup_kept, role_permissions_setup_lock
+  // SQL: row-level security
   @@map("role_permissions")
 }
 
 // A user's role(s) inside one company. Company-count limits (Role.maxCompanies) are enforced in SQL:
-// SQL: trigger on INSERT - count the user's distinct active memberships that hold this role; reject if > max_companies.
 model MembershipRole {
-  membershipId String   @map("membership_id") @db.Uuid
-  roleId       String   @map("role_id") @db.Uuid
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  membership   CompanyMembership @relation(fields: [membershipId], references: [id])
-  role         Role              @relation(fields: [roleId], references: [id])
+  membershipId String            @map("membership_id") @db.Uuid
+  roleId       String            @map("role_id") @db.Uuid
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  membership   CompanyMembership @relation(fields: [membershipId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  role         Role              @relation(fields: [roleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   @@id([membershipId, roleId])
   @@index([roleId])
+  // SQL: triggers membership_roles_audit, membership_roles_limit, membership_roles_setup, membership_roles_setup_kept
+  // SQL: row-level security
   @@map("membership_roles")
 }
 
@@ -138,198 +205,218 @@ model GroupPermissionGrant {
   validTo    DateTime? @map("valid_to") @db.Timestamptz(6)
   revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  user       User      @relation(fields: [userId], references: [id])
-  company    Company   @relation(fields: [companyId], references: [id])
+  company    Company   @relation(fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user       User      @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  // SQL: CHECK group_permission_grants_permission_check
+  // SQL: unique index group_grants_one_active btree (user_id, permission, company_id) WHERE (revoked_at IS NULL)
+  // SQL: row-level security
   @@map("group_permission_grants")
 }
 
 model Bank {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name      String   @unique
-  code      String?  @unique // SWIFT/BIC or local bank code
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String        @unique
+  code      String?       @unique // SWIFT/BIC or local bank code
+  isActive  Boolean       @default(true) @map("is_active")
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   accounts  BankAccount[]
+  // SQL: CHECK banks_name_check
+  // SQL: row-level security
   @@map("banks")
 }
 
 model BankAccount {
-  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  accountKind           AccountKind @default(BANK) @map("account_kind")
-  walletPhone           String?  @map("wallet_phone")
-  bankId                String?  @map("bank_id") @db.Uuid
-  accountLabel          String   @map("account_label")
-  accountLast4          String?  @map("account_last4") @db.Char(4)
-  accountNumberEnc      Bytes?   @map("account_number_enc")
-  currency              String   @default("ETB") @db.Char(3)
-  isActive              Boolean  @default(true) @map("is_active")
-  minBuffer             Decimal  @default(0) @map("min_buffer") @db.Decimal(19, 4)
-  // Balances. currentBalance is typed in by the Accountant (bank's actual figure).
-  currentBalance        Decimal  @default(0) @map("current_balance") @db.Decimal(19, 4)
-  // Sum of amounts locked by active payment requests (RESERVED/VERIFIED). Maintained by the app inside the
-  // same transaction as the status change. SQL: CHECK (reserved_balance >= 0)
-  reservedBalance       Decimal  @default(0) @map("reserved_balance") @db.Decimal(19, 4)
-  // SQL: GENERATED ALWAYS AS (current_balance - reserved_balance - min_buffer) STORED. Never written by the app.
-  availableBalance      Decimal  @default(dbgenerated("0")) @map("available_balance") @db.Decimal(19, 4)
-  // SQL: GENERATED ALWAYS AS (GREATEST(reserved_balance - current_balance, 0)) STORED. Above zero blocks new submissions.
-  shortfallAmount       Decimal  @default(dbgenerated("0")) @map("shortfall_amount") @db.Decimal(19, 4)
-  balanceUpdatedAt      DateTime? @map("balance_updated_at") @db.Timestamptz(6)
-  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  bank      Bank?               @relation(fields: [bankId], references: [id])
-  companies BankAccountAccess[] // many-to-many with Company via the junction
-  paymentRequests PaymentRequest[]
-  snapshots BankBalanceSnapshot[]
-  ledgerEntries CashLedgerEntry[]
-  reservations  CashReservation[]
-  payments      PaymentTransaction[]
-  useApprovals  AccountUseApproval[]
-  balanceHistory  BankBalanceHistory[]
+  id                           String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountLabel                 String                    @map("account_label")
+  accountLast4                 String?                   @map("account_last4") @db.Char(4)
+  accountNumberEnc             String?                   @map("account_number_enc")
+  currency                     String                    @default(dbgenerated("'ETB'::bpchar")) @db.Char(3)
+  isActive                     Boolean                   @default(true) @map("is_active")
+  minBuffer                    Decimal                   @default(0) @map("min_buffer") @db.Decimal(19, 4)
+  createdAt                    DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  bankId                       String?                   @map("bank_id") @db.Uuid
+  currentBalance               Decimal                   @default(0) @map("current_balance") @db.Decimal(19, 4)
+  reservedBalance              Decimal                   @default(0) @map("reserved_balance") @db.Decimal(19, 4)
+  balanceUpdatedAt             DateTime?                 @map("balance_updated_at") @db.Timestamptz(6)
+  availableBalance             Decimal?                  @default(dbgenerated("((current_balance - reserved_balance) - min_buffer)")) @map("available_balance") @db.Decimal(19, 4) // SQL: GENERATED ALWAYS AS (((current_balance - reserved_balance) - min_buffer)) STORED
+  shortfallAmount              Decimal?                  @default(dbgenerated("GREATEST((reserved_balance - current_balance), (0)::numeric)")) @map("shortfall_amount") @db.Decimal(19, 4) // SQL: GENERATED ALWAYS AS (GREATEST((reserved_balance - current_balance), (0)::numeric)) STORED
+  accountKind                  AccountKind               @default(BANK) @map("account_kind")
+  walletPhone                  String?                   @map("wallet_phone")
+  largeDepositThreshold        Decimal                   @default(500000) @map("large_deposit_threshold") @db.Decimal(19, 4)
+  deactivatedAt                DateTime?                 @map("deactivated_at") @db.Timestamptz(6)
+  deactivatedBy                String?                   @map("deactivated_by") @db.Uuid
+  deactivationReason           AccountDeactivationReason? @map("deactivation_reason")
+  deactivationNote             String?                   @map("deactivation_note")
+  bank                         Bank?                     @relation(fields: [bankId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  deactivatedByUser            User?                     @relation(fields: [deactivatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  accountStatusEvents          AccountStatusEvent[]
+  balanceCheckItems            BalanceCheckItem[]
+  balanceHistory               BankBalanceHistory[]
+  cashForecastItems            CashForecastItem[]
+  companies                    BankAccountAccess[] // many-to-many with Company via the junction
+  paymentRequests              PaymentRequest[]
+  reconciliationLines          ReconciliationLine[]
+  recurringPaymentTemplates    RecurringPaymentTemplate[]
+  removedOwnerApprovalSettings RemovedOwnerApprovalSettings?
+  treasuryWeeks                TreasuryWeek[]
   @@index([bankId])
+  // SQL: CHECK company_bank_accounts_active_chk, company_bank_accounts_currency_check, company_bank_accounts_kind_chk, company_bank_accounts_large_deposit_threshold_check, company_bank_accounts_min_buffer_check, company_bank_accounts_number_enc_chk, company_bank_accounts_other_reason_chk, company_bank_accounts_reserved_chk
+  // SQL: unique index company_bank_accounts_wallet_phone btree (wallet_phone) WHERE (wallet_phone IS NOT NULL)
+  // SQL: triggers company_bank_accounts_setup, company_bank_accounts_setup_kept
+  // SQL: row-level security
   @@map("company_bank_accounts")
 }
 
 // The balance log. Append-only, written only by the balance and workflow functions; no direct INSERT for the app role.
 model BankBalanceHistory {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  accountId       String   @map("account_id") @db.Uuid
-  previousBalance Decimal  @map("previous_balance") @db.Decimal(19, 4)
-  newBalance      Decimal  @map("new_balance") @db.Decimal(19, 4) // the system balance, which an uncashed cheque can take below zero
-  entryKind       BalanceEntryKind @default(CHECK) @map("entry_kind")
-  weekId          String?  @map("week_id") @db.Uuid                // empty only on entries from before the weekly cycle
-  bankFigure      Decimal? @map("bank_figure") @db.Decimal(19, 4)
-  outstandingTotal Decimal? @map("outstanding_total") @db.Decimal(19, 4)
-  impliedDeposit  Decimal? @map("implied_deposit") @db.Decimal(19, 4)
-  anomalies       String[] @default([])
-  updatedById     String   @map("updated_by") @db.Uuid
-  updatedAt       DateTime @default(dbgenerated("clock_timestamp()")) @map("updated_at") @db.Timestamptz(6)
-  account         BankAccount @relation(fields: [accountId], references: [id])
-  updatedBy       User        @relation(fields: [updatedById], references: [id])
+  id                         String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId                  String             @map("account_id") @db.Uuid
+  previousBalance            Decimal            @map("previous_balance") @db.Decimal(19, 4)
+  newBalance                 Decimal            @map("new_balance") @db.Decimal(19, 4) // the system balance, which an uncashed cheque can take below zero
+  updatedById                String             @map("updated_by") @db.Uuid
+  updatedAt                  DateTime           @default(dbgenerated("clock_timestamp()")) @map("updated_at") @db.Timestamptz(6)
+  requestId                  String?            @map("request_id") @db.Uuid
+  entryKind                  BalanceEntryKind   @default(CHECK) @map("entry_kind")
+  weekId                     String?            @map("week_id") @db.Uuid // empty only on entries from before the weekly cycle
+  bankFigure                 Decimal?           @map("bank_figure") @db.Decimal(19, 4)
+  outstandingTotal           Decimal?           @map("outstanding_total") @db.Decimal(19, 4)
+  impliedDeposit             Decimal?           @map("implied_deposit") @db.Decimal(19, 4)
+  anomalies                  String[]           @default([])
+  account                    BankAccount        @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  request                    PaymentRequest?    @relation("BankBalanceHistory_request_id", fields: [requestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  updatedBy                  User               @relation(fields: [updatedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  week                       TreasuryWeek?      @relation("BankBalanceHistory_week_id", fields: [weekId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  balanceCheckItems          BalanceCheckItem[]
+  paymentRequestBalanceCheck PaymentRequest[]   @relation("PaymentRequest_balance_check_id")
+  treasuryWeekOpeningEntry   TreasuryWeek[]     @relation("TreasuryWeek_opening_entry_id")
   @@index([accountId, updatedAt(sort: Desc)])
+  @@index([weekId, updatedAt(sort: Desc)], map: "bank_balance_history_week_idx")
+  // SQL: unique index bank_balance_history_one_debit btree (request_id) WHERE (request_id IS NOT NULL)
+  // SQL: triggers bank_balance_history_no_change, bank_balance_history_no_truncate, bank_balance_history_stamp
+  // SQL: row-level security
   @@map("bank_balance_history")
-}
-
-enum BalanceEntryKind {
-  OPENING
-  CHECK
-  PAYMENT
-  CANCEL_RELEASE
-  RECONCILIATION_ADJUSTMENT
-  @@map("balance_entry_kind")
-}
-enum TreasuryWeekStatus {
-  OPEN
-  RECONCILING
-  LOCKED
-  @@map("treasury_week_status")
-}
-enum ReconciliationLineKind {
-  PAYMENT
-  BANK_CHARGE
-  OTHER
-  CARRY
-  @@map("reconciliation_line_kind")
 }
 
 // One account's week, Monday to Sunday in Addis Ababa. Rows are written only by the database functions; a LOCKED row never changes.
 model TreasuryWeek {
-  id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  accountId               String   @map("account_id") @db.Uuid
-  weekStart               DateTime @map("week_start") @db.Date
-  status                  TreasuryWeekStatus @default(OPEN)
-  openingEntryId          String?  @map("opening_entry_id") @db.Uuid
-  statementClosingBalance Decimal? @map("statement_closing_balance") @db.Decimal(19, 4)
-  statementDepositsTotal  Decimal? @map("statement_deposits_total") @db.Decimal(19, 4)
-  depositExplanation      String?  @map("deposit_explanation")
-  revision                Int      @default(0)
-  startedById             String?  @map("started_by") @db.Uuid
-  startedAt               DateTime? @map("started_at") @db.Timestamptz(6)
-  preparedById            String?  @map("prepared_by") @db.Uuid
-  preparedAt              DateTime? @map("prepared_at") @db.Timestamptz(6)
-  returnReason            String?  @map("return_reason")
-  systemBalance           Decimal? @map("system_balance") @db.Decimal(19, 4)
-  unmatchedTotal          Decimal? @map("unmatched_total") @db.Decimal(19, 4)
-  impliedDepositsTotal    Decimal? @map("implied_deposits_total") @db.Decimal(19, 4)
-  adjustmentsTotal        Decimal? @map("adjustments_total") @db.Decimal(19, 4)
-  adjustmentPosted        Boolean? @map("adjustment_posted")
-  balanceDifference       Decimal? @map("balance_difference") @db.Decimal(19, 4)
-  depositDifference       Decimal? @map("deposit_difference") @db.Decimal(19, 4)
-  lockedById              String?  @map("locked_by") @db.Uuid
-  lockedAt                DateTime? @map("locked_at") @db.Timestamptz(6)
+  id                      String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId               String               @map("account_id") @db.Uuid
+  weekStart               DateTime             @map("week_start") @db.Date
+  status                  TreasuryWeekStatus   @default(OPEN)
+  openingEntryId          String?              @map("opening_entry_id") @db.Uuid
+  statementClosingBalance Decimal?             @map("statement_closing_balance") @db.Decimal(19, 4)
+  statementDepositsTotal  Decimal?             @map("statement_deposits_total") @db.Decimal(19, 4)
+  depositExplanation      String?              @map("deposit_explanation")
+  revision                Int                  @default(0)
+  startedById             String?              @map("started_by") @db.Uuid
+  startedAt               DateTime?            @map("started_at") @db.Timestamptz(6)
+  preparedById            String?              @map("prepared_by") @db.Uuid
+  preparedAt              DateTime?            @map("prepared_at") @db.Timestamptz(6)
+  returnReason            String?              @map("return_reason")
+  systemBalance           Decimal?             @map("system_balance") @db.Decimal(19, 4)
+  unmatchedTotal          Decimal?             @map("unmatched_total") @db.Decimal(19, 4)
+  impliedDepositsTotal    Decimal?             @map("implied_deposits_total") @db.Decimal(19, 4)
+  adjustmentsTotal        Decimal?             @map("adjustments_total") @db.Decimal(19, 4)
+  adjustmentPosted        Boolean?             @map("adjustment_posted")
+  balanceDifference       Decimal?             @map("balance_difference") @db.Decimal(19, 4)
+  depositDifference       Decimal?             @map("deposit_difference") @db.Decimal(19, 4)
+  lockedById              String?              @map("locked_by") @db.Uuid
+  lockedAt                DateTime?            @map("locked_at") @db.Timestamptz(6)
+  account                 BankAccount          @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  lockedByUser            User?                @relation("TreasuryWeek_locked_by", fields: [lockedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  openingEntry            BankBalanceHistory?  @relation("TreasuryWeek_opening_entry_id", fields: [openingEntryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  preparedByUser          User?                @relation("TreasuryWeek_prepared_by", fields: [preparedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  startedByUser           User?                @relation("TreasuryWeek_started_by", fields: [startedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  bankBalanceHistoryWeek  BankBalanceHistory[] @relation("BankBalanceHistory_week_id")
+  paymentRequests         PaymentRequest[]
+  reconciliationLines     ReconciliationLine[]
   @@unique([accountId, weekStart])
+  // SQL: CHECK treasury_weeks_locked_chk, treasury_weeks_statement_closing_balance_check, treasury_weeks_statement_deposits_total_check, treasury_weeks_week_start_check
+  // SQL: triggers treasury_weeks_guard, treasury_weeks_no_delete, treasury_weeks_no_truncate
+  // SQL: row-level security
   @@map("treasury_weeks")
 }
 
 // One row per authenticated payment shown during a check. Append-only.
 model BalanceCheckItem {
-  id               String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  entryId          String  @map("entry_id") @db.Uuid
-  accountId        String  @map("account_id") @db.Uuid
-  requestId        String  @map("request_id") @db.Uuid
-  companyId        String  @map("company_id") @db.Uuid
-  amount           Decimal @db.Decimal(19, 4)
-  defaultProcessed Boolean @map("default_processed")
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entryId          String             @map("entry_id") @db.Uuid
+  accountId        String             @map("account_id") @db.Uuid
+  requestId        String             @map("request_id") @db.Uuid
+  companyId        String             @map("company_id") @db.Uuid
+  amount           Decimal            @db.Decimal(19, 4)
+  defaultProcessed Boolean            @map("default_processed")
   processed        Boolean
+  account          BankAccount        @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  company          Company            @relation(fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  entry            BankBalanceHistory @relation(fields: [entryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  request          PaymentRequest     @relation(fields: [requestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   @@unique([entryId, requestId])
+  @@index([requestId], map: "balance_check_items_request_idx")
+  // SQL: CHECK balance_check_items_amount_check
+  // SQL: triggers balance_check_items_no_change, balance_check_items_no_truncate
+  // SQL: row-level security
   @@map("balance_check_items")
 }
 
 // Matched payments, carried payments and the statement's other items. Never edited: a mistake is voided and entered again.
 model ReconciliationLine {
-  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  weekId           String   @map("week_id") @db.Uuid
-  accountId        String   @map("account_id") @db.Uuid
+  id               String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  weekId           String                 @map("week_id") @db.Uuid
+  accountId        String                 @map("account_id") @db.Uuid
   kind             ReconciliationLineKind
-  requestId        String?  @map("request_id") @db.Uuid
-  companyId        String   @map("company_id") @db.Uuid
-  statementDate    DateTime? @map("statement_date") @db.Date
+  requestId        String?                @map("request_id") @db.Uuid
+  companyId        String                 @map("company_id") @db.Uuid
+  statementDate    DateTime?              @map("statement_date") @db.Date
   reference        String?
-  amount           Decimal  @db.Decimal(19, 4)
-  alreadyInBalance Boolean  @default(false) @map("already_in_balance")
+  amount           Decimal                @db.Decimal(19, 4)
+  alreadyInBalance Boolean                @default(false) @map("already_in_balance")
   reason           String?
-  createdById      String   @map("created_by") @db.Uuid
-  createdAt        DateTime @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
-  voidedById       String?  @map("voided_by") @db.Uuid
-  voidedAt         DateTime? @map("voided_at") @db.Timestamptz(6)
-  voidReason       String?  @map("void_reason")
+  createdById      String                 @map("created_by") @db.Uuid
+  createdAt        DateTime               @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  voidedById       String?                @map("voided_by") @db.Uuid
+  voidedAt         DateTime?              @map("voided_at") @db.Timestamptz(6)
+  voidReason       String?                @map("void_reason")
+  account          BankAccount            @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  company          Company                @relation(fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdByUser    User                   @relation("ReconciliationLine_created_by", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  request          PaymentRequest?        @relation(fields: [requestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  voidedByUser     User?                  @relation("ReconciliationLine_voided_by", fields: [voidedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  week             TreasuryWeek           @relation(fields: [weekId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([weekId], map: "reconciliation_lines_week_idx")
+  // SQL: CHECK reconciliation_lines_charge_chk, reconciliation_lines_other_chk, reconciliation_lines_payment_chk, reconciliation_lines_reason_chk, reconciliation_lines_request_chk, reconciliation_lines_void_chk
+  // SQL: unique index reconciliation_lines_carry_once btree (week_id, request_id) WHERE ((kind = 'CARRY'::reconciliation_line_kind) AND (voided_at IS NULL))
+  // SQL: unique index reconciliation_lines_match_once btree (request_id) WHERE ((kind = 'PAYMENT'::reconciliation_line_kind) AND (voided_at IS NULL))
+  // SQL: triggers reconciliation_lines_guard, reconciliation_lines_no_delete, reconciliation_lines_no_truncate
+  // SQL: row-level security
   @@map("reconciliation_lines")
 }
 
 // Junction: one BankAccount <-> many Companies (and a Company has many accounts).
 // Ownership is now a row here (isOwner), not a column on BankAccount.
-// SQL: partial unique (account_id) WHERE is_owner AND revoked_at IS NULL  -> at most one active owner
 model BankAccountAccess {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  accountId   String    @map("account_id") @db.Uuid
-  companyId   String    @map("company_id") @db.Uuid
-  isOwner     Boolean   @default(false) @map("is_owner")
-  permissions String[]  @default(["USE"])
-  validFrom   DateTime  @default(now()) @map("valid_from") @db.Timestamptz(6)
-  validTo     DateTime? @map("valid_to") @db.Timestamptz(6)
-  grantedById String    @map("granted_by") @db.Uuid
-  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(6)
-  revokedById String?   @map("revoked_by") @db.Uuid
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  account     BankAccount @relation(fields: [accountId], references: [id])
-  company     Company     @relation(fields: [companyId], references: [id])
-  grantedBy   User        @relation("grantedBy", fields: [grantedById], references: [id])
-  revokedBy   User?       @relation("revokedBy", fields: [revokedById], references: [id])
-  @@index([accountId])
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId   String      @map("account_id") @db.Uuid
+  companyId   String      @map("company_id") @db.Uuid
+  permissions String[]    @default(dbgenerated("ARRAY['USE'::text]"))
+  validFrom   DateTime    @default(now()) @map("valid_from") @db.Timestamptz(6)
+  validTo     DateTime?   @map("valid_to") @db.Timestamptz(6)
+  grantedById String      @map("granted_by") @db.Uuid
+  revokedAt   DateTime?   @map("revoked_at") @db.Timestamptz(6)
+  revokedById String?     @map("revoked_by") @db.Uuid
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  isOwner     Boolean     @default(false) @map("is_owner")
+  account     BankAccount @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  grantedBy   User        @relation("grantedBy", fields: [grantedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  revokedBy   User?       @relation("revokedBy", fields: [revokedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([accountId], map: "account_access_account_idx")
+  // SQL: CHECK company_bank_account_access_permissions_check
+  // SQL: unique index account_access_one_active btree (account_id, company_id) WHERE (revoked_at IS NULL)
+  // SQL: unique index account_access_one_owner btree (account_id) WHERE (is_owner AND (revoked_at IS NULL))
+  // SQL: triggers account_access_guard_trg, account_access_no_delete, account_access_no_truncate, account_access_notify, account_access_owner_setup, account_access_owner_setup_kept
+  // SQL: row-level security
   @@map("company_bank_account_access")
-}
-
-model BankBalanceSnapshot {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  accountId   String   @map("account_id") @db.Uuid
-  asOf        DateTime @map("as_of") @db.Timestamptz(6)
-  balance     Decimal  @db.Decimal(19, 4)
-  currency    String   @default("ETB") @db.Char(3)
-  status      String   @default("ACCEPTED")
-  enteredById String   @map("entered_by") @db.Uuid
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  account     BankAccount @relation(fields: [accountId], references: [id])
-  enteredBy   User        @relation(fields: [enteredById], references: [id])
-  @@unique([accountId, asOf])
-  @@map("bank_balance_snapshots")
 }
 
 model AuditEvent {
@@ -340,47 +427,66 @@ model AuditEvent {
   action        String
   entityType    String   @map("entity_type")
   entityId      String?  @map("entity_id") @db.Uuid
-  metadata      Json     @default("{}")
+  metadata      Json     @default(dbgenerated("'{}'::jsonb"))
   correlationId String   @default(dbgenerated("gen_random_uuid()")) @map("correlation_id") @db.Uuid
-  actor         User     @relation(fields: [actorId], references: [id])
-  company       Company? @relation(fields: [companyId], references: [id])
-  @@index([companyId, occurredAt(sort: Desc)])
+  actor         User     @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  company       Company? @relation(fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([companyId, occurredAt(sort: Desc)], map: "audit_company_time_idx")
+  // SQL: CHECK audit_events_restricted_chk
+  // SQL: triggers audit_events_append_only, audit_events_no_truncate
+  // SQL: row-level security
   @@map("audit_events")
 }
 
 model Supplier {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  legalName   String   @map("legal_name")
-  tin         String?  @unique
-  isActive    Boolean  @default(true) @map("is_active")
-  createdById String   @map("created_by") @db.Uuid
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdBy   User     @relation(fields: [createdById], references: [id])
-  bankDetails SupplierBankDetail[]
-  companies   CompanySupplier[]
-  requests    PaymentRequest[]
+  id                             String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  legalName                      String                    @map("legal_name")
+  tin                            String?                   @unique
+  isActive                       Boolean                   @default(true) @map("is_active")
+  createdById                    String                    @map("created_by") @db.Uuid
+  createdAt                      DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  phone                          String?
+  createdBy                      User                      @relation(fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  companies                      CompanySupplier[]
+  requests                       PaymentRequest[]
+  recurringPaymentTemplates      RecurringPaymentTemplate[]
+  supplierBankDetailStatusEvents SupplierBankDetailStatusEvent[]
+  bankDetails                    SupplierBankDetail[]
+  // SQL: CHECK suppliers_phone_check, suppliers_tin_check
+  // SQL: triggers suppliers_phone_normalize
+  // SQL: row-level security
   @@map("suppliers")
 }
 
 model SupplierBankDetail {
-  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  supplierId       String    @map("supplier_id") @db.Uuid
-  version          Int
-  bankName         String    @map("bank_name")
-  accountLast4     String    @map("account_last4") @db.Char(4)
-  accountNumberEnc Bytes?    @map("account_number_enc")
-  currency         String    @default("ETB") @db.Char(3)
-  status           String    @default("PENDING")
-  createdById      String    @map("created_by") @db.Uuid
-  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  verifiedById     String?   @map("verified_by") @db.Uuid
-  verifiedAt       DateTime? @map("verified_at") @db.Timestamptz(6)
-  rejectionReason  String?   @map("rejection_reason")
-  supplier   Supplier @relation(fields: [supplierId], references: [id])
-  createdBy  User     @relation("bdCreated", fields: [createdById], references: [id])
-  verifiedBy User?    @relation("bdVerified", fields: [verifiedById], references: [id])
-  requests   PaymentRequest[]
+  id                             String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  supplierId                     String                    @map("supplier_id") @db.Uuid
+  version                        Int
+  bankName                       String                    @map("bank_name")
+  accountLast4                   String                    @map("account_last4") @db.Char(4)
+  accountNumberEnc               String?                   @map("account_number_enc")
+  currency                       String                    @default(dbgenerated("'ETB'::bpchar")) @db.Char(3)
+  status                         String                    @default("PENDING")
+  createdById                    String                    @map("created_by") @db.Uuid
+  createdAt                      DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  verifiedById                   String?                   @map("verified_by") @db.Uuid
+  verifiedAt                     DateTime?                 @map("verified_at") @db.Timestamptz(6)
+  rejectionReason                String?                   @map("rejection_reason")
+  isActive                       Boolean                   @default(true) @map("is_active")
+  deactivatedAt                  DateTime?                 @map("deactivated_at") @db.Timestamptz(6)
+  deactivatedBy                  String?                   @map("deactivated_by") @db.Uuid
+  deactivationReason             String?                   @map("deactivation_reason")
+  createdBy                      User                      @relation("bdCreated", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  deactivatedByUser              User?                     @relation("SupplierBankDetail_deactivated_by", fields: [deactivatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  supplier                       Supplier                  @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  verifiedBy                     User?                     @relation("bdVerified", fields: [verifiedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  requests                       PaymentRequest[]
+  supplierBankDetailStatusEvents SupplierBankDetailStatusEvent[]
   @@unique([supplierId, version])
+  // SQL: CHECK supplier_bank_details_active_chk, supplier_bank_details_currency_check, supplier_bank_details_number_enc_chk, supplier_bank_details_status_check
+  // SQL: unique index supplier_bank_one_verified btree (supplier_id) WHERE (status = 'VERIFIED'::text)
+  // SQL: triggers supplier_bank_details_guard, supplier_bank_details_no_delete, supplier_bank_details_notify
+  // SQL: row-level security
   @@map("supplier_bank_details")
 }
 
@@ -392,66 +498,640 @@ model CompanySupplier {
   paymentTermsDays Int      @default(30) @map("payment_terms_days")
   createdById      String   @map("created_by") @db.Uuid
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  company   Company  @relation(fields: [companyId], references: [id])
-  supplier  Supplier @relation(fields: [supplierId], references: [id])
-  createdBy User     @relation(fields: [createdById], references: [id])
+  company          Company  @relation(fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdBy        User     @relation(fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  supplier         Supplier @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   @@unique([companyId, supplierId])
+  // SQL: CHECK company_suppliers_payment_terms_days_check, company_suppliers_status_check
+  // SQL: row-level security
   @@map("company_suppliers")
 }
 
 model PaymentRequest {
-  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  requestNo            String   @unique @default(dbgenerated("('PR-' || lpad(nextval('payment_request_seq')::text, 6, '0'))")) @map("request_no")
-  debtorCompanyId      String   @map("debtor_company_id") @db.Uuid
-  payeeType            PayeeType @default(SUPPLIER) @map("payee_type")
-  supplierId           String?  @map("supplier_id") @db.Uuid
-  personPayeeId        String?  @map("person_payee_id") @db.Uuid
-  personPaymentDetailId String? @map("person_payment_detail_id") @db.Uuid
-  supplierBankDetailId String?  @map("supplier_bank_detail_id") @db.Uuid
-  debitAccountId       String?  @map("debit_account_id") @db.Uuid   // SQL: CHECK (status = 'DRAFT' OR debit_account_id IS NOT NULL)
-  createdById          String   @map("created_by") @db.Uuid         // the Accountant
-  verifiedById         String?  @map("verified_by") @db.Uuid        // the Finance Manager
-  verifiedAt           DateTime? @map("verified_at") @db.Timestamptz(6)
-  authenticatedById    String?  @map("authenticated_by") @db.Uuid   // the Owner
-  authenticatedAt      DateTime? @map("authenticated_at") @db.Timestamptz(6)
-  paymentMethod        PaymentMethod @default(TRANSFER) @map("payment_method")
-  chequeNo             String?  @map("cheque_no")
-  bankReference        String?  @map("bank_reference")
-  bankProcessedAt      DateTime? @map("bank_processed_at") @db.Timestamptz(6)
-  bankProcessedById    String?  @map("bank_processed_by") @db.Uuid
-  balanceCheckId       String?  @map("balance_check_id") @db.Uuid
-  paidAt               DateTime? @map("paid_at") @db.Timestamptz(6)
-  paidById             String?  @map("paid_by") @db.Uuid
-  reconciliationId     String?  @map("reconciliation_id") @db.Uuid
-  currency             String   @default("ETB") @db.Char(3)
-  priority             String   @default("NORMAL")
-  invoiceRef           String?  @map("invoice_ref")
-  invoiceDate          DateTime? @map("invoice_date") @db.Date
-  description          String?
-  amount               Decimal  @map("total_amount") @db.Decimal(19, 4) // SQL: CHECK (total_amount > 0); <= debit account availableBalance checked at reservation
-  status               PaymentRequestStatus @default(DRAFT) @map("workflow_state")
-  version              Int      @default(1)
-  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt            DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-  debtorCompany Company  @relation(fields: [debtorCompanyId], references: [id])
-  supplier      Supplier? @relation(fields: [supplierId], references: [id])
-  bankDetail    SupplierBankDetail? @relation(fields: [supplierBankDetailId], references: [id])
-  debitAccount  BankAccount? @relation(fields: [debitAccountId], references: [id])
-  createdBy     User     @relation("requestCreator", fields: [createdById], references: [id])
-  verifiedBy    User?    @relation("requestVerifier", fields: [verifiedById], references: [id])
-  authenticatedBy User?  @relation("requestAuthenticator", fields: [authenticatedById], references: [id])
-  installments  PaymentInstallment[]
-  attachments   Attachment[]
-  events        RequestEvent[]
-  approvalEvents ApprovalEvent[]
-  adjustments    AdjustmentHistory[]
-  outbox         NotificationOutbox[]
-  @@index([debtorCompanyId, status])
+  id                        String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestNo                 String                    @unique @default(dbgenerated("('PR-'::text || lpad((nextval('payment_request_seq'::regclass))::text, 6, '0'::text))")) @map("request_no")
+  debtorCompanyId           String                    @map("debtor_company_id") @db.Uuid
+  supplierId                String?                   @map("supplier_id") @db.Uuid
+  supplierBankDetailId      String?                   @map("supplier_bank_detail_id") @db.Uuid
+  createdById               String                    @map("created_by") @db.Uuid // the Accountant
+  currency                  String                    @default(dbgenerated("'ETB'::bpchar")) @db.Char(3)
+  priority                  String                    @default("NORMAL")
+  invoiceRef                String?                   @map("invoice_ref")
+  invoiceDate               DateTime?                 @map("invoice_date") @db.Date
+  description               String?
+  amount                    Decimal                   @map("total_amount") @db.Decimal(19, 4)
+  status                    PaymentRequestStatus      @default(DRAFT) @map("workflow_state")
+  version                   Int                       @default(1)
+  createdAt                 DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime                  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  debitAccountId            String?                   @map("debit_account_id") @db.Uuid
+  verifiedById              String?                   @map("verified_by") @db.Uuid // the Finance Manager
+  verifiedAt                DateTime?                 @map("verified_at") @db.Timestamptz(6)
+  authenticatedById         String?                   @map("authenticated_by") @db.Uuid // the Owner
+  authenticatedAt           DateTime?                 @map("authenticated_at") @db.Timestamptz(6)
+  paymentMethod             PaymentMethod             @default(TRANSFER) @map("payment_method")
+  chequeNo                  String?                   @map("cheque_no")
+  bankReference             String?                   @map("bank_reference")
+  bankProcessedAt           DateTime?                 @map("bank_processed_at") @db.Timestamptz(6)
+  bankProcessedById         String?                   @map("bank_processed_by") @db.Uuid
+  balanceCheckId            String?                   @map("balance_check_id") @db.Uuid
+  paidAt                    DateTime?                 @map("paid_at") @db.Timestamptz(6)
+  paidById                  String?                   @map("paid_by") @db.Uuid
+  reconciliationId          String?                   @map("reconciliation_id") @db.Uuid
+  payeeType                 PayeeType                 @default(SUPPLIER) @map("payee_type")
+  personPayeeId             String?                   @map("person_payee_id") @db.Uuid
+  personPaymentDetailId     String?                   @map("person_payment_detail_id") @db.Uuid
+  scheduledFor              DateTime?                 @map("scheduled_for") @db.Date
+  scheduleError             String?                   @map("schedule_error")
+  scheduleErrorAt           DateTime?                 @map("schedule_error_at") @db.Timestamptz(6)
+  scheduleNotifiedAt        DateTime?                 @map("schedule_notified_at") @db.Timestamptz(6)
+  recurringTemplateId       String?                   @map("recurring_template_id") @db.Uuid
+  recurringOccurrence       DateTime?                 @map("recurring_occurrence") @db.Date
+  amountIsEstimate          Boolean                   @default(false) @map("amount_is_estimate")
+  amountConfirmedAt         DateTime?                 @map("amount_confirmed_at") @db.Timestamptz(6)
+  amountConfirmedBy         String?                   @map("amount_confirmed_by") @db.Uuid
+  oneTimePayeeId            String?                   @map("one_time_payee_id") @db.Uuid
+  destinationReview         String?                   @map("destination_review")
+  amountInputMode           String?                   @map("amount_input_mode")
+  enteredAmount             Decimal?                  @map("entered_amount") @db.Decimal(19, 4)
+  vatRateId                 String?                   @map("vat_rate_id") @db.Uuid
+  vatRateName               String?                   @map("vat_rate_name")
+  vatRatePercent            Decimal?                  @map("vat_rate_percent") @db.Decimal(5, 2)
+  amountBeforeVat           Decimal?                  @map("amount_before_vat") @db.Decimal(19, 4)
+  vatAmount                 Decimal?                  @map("vat_amount") @db.Decimal(19, 4)
+  grossAmount               Decimal?                  @map("gross_amount") @db.Decimal(19, 4)
+  withholdingApplied        Boolean?                  @map("withholding_applied")
+  withholdingRatePercent    Decimal?                  @map("withholding_rate_percent") @db.Decimal(5, 2)
+  withholdingThreshold      Decimal?                  @map("withholding_threshold") @db.Decimal(19, 4)
+  withholdingAmount         Decimal?                  @map("withholding_amount") @db.Decimal(19, 4)
+  scheduleHeldVersion       Int?                      @map("schedule_held_version")
+  amountConfirmedByUser     User?                     @relation("PaymentRequest_amount_confirmed_by", fields: [amountConfirmedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  authenticatedBy           User?                     @relation("requestAuthenticator", fields: [authenticatedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  balanceCheck              BankBalanceHistory?       @relation("PaymentRequest_balance_check_id", fields: [balanceCheckId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "payment_requests_balance_check_fkey")
+  bankProcessedByUser       User?                     @relation("PaymentRequest_bank_processed_by", fields: [bankProcessedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdBy                 User                      @relation("requestCreator", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  debitAccount              BankAccount?              @relation(fields: [debitAccountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  debtorCompany             Company                   @relation(fields: [debtorCompanyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  debtorCompany2            OneTimePayee?             @relation(fields: [debtorCompanyId, oneTimePayeeId], references: [companyId, id], onDelete: NoAction, onUpdate: NoAction, map: "payment_requests_one_time_company_fkey")
+  paidByUser                User?                     @relation("PaymentRequest_paid_by", fields: [paidById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  debtorCompany3            PersonPayee?              @relation(fields: [debtorCompanyId, personPayeeId], references: [companyId, id], onDelete: NoAction, onUpdate: NoAction, map: "payment_requests_person_company_fkey")
+  personPayee               PersonPaymentDetail?      @relation(fields: [personPayeeId, personPaymentDetailId], references: [personId, id], onDelete: NoAction, onUpdate: NoAction, map: "payment_requests_person_detail_fkey")
+  reconciliation            TreasuryWeek?             @relation(fields: [reconciliationId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "payment_requests_reconciliation_fkey")
+  recurringTemplate         RecurringPaymentTemplate? @relation(fields: [recurringTemplateId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  bankDetail                SupplierBankDetail?       @relation(fields: [supplierBankDetailId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  supplier                  Supplier?                 @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  vatRate                   TaxVatRate?               @relation(fields: [vatRateId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  verifiedBy                User?                     @relation("requestVerifier", fields: [verifiedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  adjustments               AdjustmentHistory[]
+  approvalEvents            ApprovalEvent[]
+  attachments               Attachment[]
+  balanceCheckItems         BalanceCheckItem[]
+  bankBalanceHistoryRequest BankBalanceHistory[]      @relation("BankBalanceHistory_request_id")
+  outbox                    NotificationOutbox[]
+  installments              PaymentInstallment[]
+  reconciliationLines       ReconciliationLine[]
+  events                    RequestEvent[]
+  userNotifications         UserNotification[]
+  @@unique([recurringTemplateId, recurringOccurrence], map: "payment_requests_recurring_once")
   @@index([debitAccountId, status])
+  @@index([debtorCompanyId, status])
+  // SQL: CHECK payment_requests_amount_input_mode_check, payment_requests_authenticator_chk, payment_requests_bank_reference_chk, payment_requests_cheque_no_chk, payment_requests_currency_check, payment_requests_debit_account_chk, payment_requests_destination_review_check, payment_requests_destination_review_chk, payment_requests_paid_chk, payment_requests_payee_chk, payment_requests_priority_check, payment_requests_recurring_chk, payment_requests_scheduled_date_chk, payment_requests_tax_snapshot_chk, payment_requests_total_amount_check, payment_requests_verifier_chk
+  // SQL: unique index payment_requests_invoice_once btree (supplier_id, lower(invoice_ref)) WHERE ((invoice_ref IS NOT NULL) AND (workflow_state <> ALL (ARRAY['DRAFT'::payment_request_status, 'REJECTED'::payment_request_status, 'CANCELLED'::payment_request_status])))
+  // SQL: unique index payment_requests_one_time_payee_once btree (one_time_payee_id) WHERE (one_time_payee_id IS NOT NULL)
+  // SQL: index payment_requests_outstanding_idx btree (debit_account_id) WHERE (workflow_state = 'AUTHENTICATED'::payment_request_status)
+  // SQL: unique index payment_requests_person_invoice_once btree (person_payee_id, lower(invoice_ref)) WHERE ((person_payee_id IS NOT NULL) AND (invoice_ref IS NOT NULL) AND (workflow_state <> ALL (ARRAY['DRAFT'::payment_request_status, 'REJECTED'::payment_request_status, 'CANCELLED'::payment_request_status])))
+  // SQL: index payment_requests_person_payee_idx btree (person_payee_id) WHERE (person_payee_id IS NOT NULL)
+  // SQL: index payment_requests_scheduled_due_idx btree (scheduled_for) WHERE (workflow_state = 'SCHEDULED'::payment_request_status)
+  // SQL: triggers payment_requests_active_company, payment_requests_amount_tax, payment_requests_cash_processed, payment_requests_debit_account_guard, payment_requests_events, payment_requests_funds_guard, payment_requests_guard, payment_requests_no_delete, payment_requests_one_time_guard, payment_requests_paid_ends_review
+  // SQL: row-level security
   @@map("payment_requests")
 }
 
-// SQL: replaces the text CHECK on workflow_state (old values SUBMITTED/AUTHORIZED/RETURNED/CANCELLED must be mapped first).
+model PaymentInstallment {
+  id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId String         @map("request_id") @db.Uuid
+  seq       Int
+  dueDate   DateTime       @map("due_date") @db.Date
+  amount    Decimal        @db.Decimal(19, 4)
+  currency  String         @default(dbgenerated("'ETB'::bpchar")) @db.Char(3)
+  request   PaymentRequest @relation(fields: [requestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@unique([requestId, seq])
+  // SQL: CHECK payment_installments_amount_check, payment_installments_currency_check, payment_installments_seq_check
+  // SQL: triggers installments_guard
+  // SQL: row-level security
+  @@map("payment_installments")
+}
+
+model Attachment {
+  id                   String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId            String         @map("request_id") @db.Uuid
+  kind                 String
+  objectKey            String         @unique @map("object_key")
+  filename             String
+  mimeType             String         @map("mime_type")
+  sizeBytes            BigInt         @map("size_bytes")
+  sha256               String         @db.Char(64)
+  supersedesId         String?        @map("supersedes_id") @db.Uuid
+  uploadedById         String         @map("uploaded_by") @db.Uuid
+  uploadedAt           DateTime       @default(now()) @map("uploaded_at") @db.Timestamptz(6)
+  request              PaymentRequest @relation(fields: [requestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  supersedes           Attachment?    @relation("replaces", fields: [supersedesId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  uploadedBy           User           @relation(fields: [uploadedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  attachmentSupersedes Attachment[]   @relation("replaces")
+  @@index([requestId], map: "attachments_request_idx")
+  // SQL: CHECK attachments_kind_check, attachments_mime_type_check, attachments_object_key_check, attachments_sha256_check, attachments_size_bytes_check
+  // SQL: triggers attachments_append_only, attachments_guard, attachments_no_truncate
+  // SQL: row-level security
+  @@map("attachments")
+}
+
+model RequestEvent {
+  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId  String         @map("request_id") @db.Uuid
+  fromState  String?        @map("from_state")
+  toState    String         @map("to_state")
+  actorId    String?        @map("actor_id") @db.Uuid
+  version    Int
+  occurredAt DateTime       @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  request    PaymentRequest @relation(fields: [requestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([requestId, occurredAt], map: "request_events_request_idx")
+  // SQL: triggers request_events_append_only, request_events_no_truncate
+  // SQL: row-level security
+  @@map("request_events")
+}
+
+model ApprovalEvent {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId      String         @map("request_id") @db.Uuid
+  requestVersion Int            @map("request_version")
+  stage          String
+  action         String
+  actorId        String         @map("actor_id") @db.Uuid
+  actorRole      String         @map("actor_role")
+  reason         String?
+  correlationId  String         @map("correlation_id") @db.Uuid
+  occurredAt     DateTime       @default(dbgenerated("clock_timestamp()")) @map("occurred_at") @db.Timestamptz(6)
+  actor          User           @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  request        PaymentRequest @relation(fields: [requestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([requestId, occurredAt], map: "approval_events_request_idx")
+  // SQL: CHECK approval_events_action_check, approval_events_stage_check
+  // SQL: triggers approval_events_append_only, approval_events_no_truncate
+  // SQL: row-level security
+  @@map("approval_events")
+}
+
+model AdjustmentHistory {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId      String         @map("request_id") @db.Uuid
+  entityType     String         @map("entity_type")
+  entityId       String         @map("entity_id") @db.Uuid
+  field          String
+  oldValue       String?        @map("old_value")
+  newValue       String?        @map("new_value")
+  reason         String
+  actorId        String         @map("actor_id") @db.Uuid
+  actorRole      String         @map("actor_role")
+  workflowStage  String         @map("workflow_stage")
+  requestVersion Int            @map("request_version")
+  correlationId  String         @map("correlation_id") @db.Uuid
+  occurredAt     DateTime       @default(dbgenerated("clock_timestamp()")) @map("occurred_at") @db.Timestamptz(6)
+  actor          User           @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  request        PaymentRequest @relation(fields: [requestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([requestId, occurredAt], map: "adjustment_history_request_idx")
+  // SQL: CHECK adjustment_history_entity_type_check, adjustment_history_reason_check
+  // SQL: triggers adjustment_history_append_only, adjustment_history_no_truncate
+  // SQL: row-level security
+  @@map("adjustment_history")
+}
+
+model NotificationOutbox {
+  id                     String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  eventType              String                 @map("event_type")
+  requestId              String?                @map("request_id") @db.Uuid
+  payload                Json                   @default(dbgenerated("'{}'::jsonb"))
+  createdAt              DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  availableAt            DateTime               @default(now()) @map("available_at") @db.Timestamptz(6)
+  attempts               Int                    @default(0)
+  deliveredAt            DateTime?              @map("delivered_at") @db.Timestamptz(6)
+  lastError              String?                @map("last_error")
+  deadAt                 DateTime?              @map("dead_at") @db.Timestamptz(6)
+  outcome                String?
+  leaseToken             String?                @map("lease_token") @db.Uuid
+  inAppAt                DateTime?              @map("in_app_at") @db.Timestamptz(6)
+  request                PaymentRequest?        @relation(fields: [requestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  notificationDeliveries NotificationDelivery[]
+  userNotifications      UserNotification[]
+  @@index([outcome, createdAt(sort: Desc)], map: "notification_outbox_outcome_created_idx")
+  // SQL: CHECK notification_outbox_outcome_check, notification_outbox_subject_chk
+  // SQL: index notification_outbox_delivered_idx btree (delivered_at) WHERE (outcome = 'DELIVERED'::text)
+  // SQL: index notification_outbox_in_app_idx btree (created_at) WHERE (in_app_at IS NULL)
+  // SQL: unique index notification_outbox_opening_overdue_once btree (((payload ->> 'account_id'::text)), ((payload ->> 'week_start'::text))) WHERE (event_type = 'ACCOUNT_OPENING_OVERDUE'::text)
+  // SQL: index notification_outbox_pending_idx btree (available_at) WHERE (outcome IS NULL)
+  // SQL: row-level security
+  @@map("notification_outbox")
+}
+
+model TreasurySettings {
+  id                Boolean @id @default(true)
+  staleWarnHours    Int     @default(24) @map("stale_warn_hours")
+  staleBlockHours   Int     @default(72) @map("stale_block_hours")
+  allowSplitFunding Boolean @default(false) @map("allow_split_funding")
+  // SQL: CHECK treasury_settings_check, treasury_settings_id_check, treasury_settings_stale_warn_hours_check
+  @@map("treasury_settings")
+}
+
+model IdempotencyKey {
+  scope       String
+  key         String
+  requestHash String   @map("request_hash")
+  result      Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@id([scope, key])
+  // SQL: triggers idempotency_no_delete
+  // SQL: row-level security
+  @@map("idempotency_keys")
+}
+
+model AccountStatusEvent {
+  id             String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId      String                    @map("account_id") @db.Uuid
+  ownerCompanyId String?                   @map("owner_company_id") @db.Uuid
+  action         String
+  previousActive Boolean                   @map("previous_active")
+  newActive      Boolean                   @map("new_active")
+  reason         AccountDeactivationReason?
+  note           String?
+  openItems      Json                      @default(dbgenerated("'{}'::jsonb")) @map("open_items")
+  actorId        String                    @map("actor_id") @db.Uuid
+  occurredAt     DateTime                  @default(dbgenerated("clock_timestamp()")) @map("occurred_at") @db.Timestamptz(6)
+  account        BankAccount               @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  actor          User                      @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ownerCompany   Company?                  @relation(fields: [ownerCompanyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([accountId, occurredAt(sort: Desc)], map: "account_status_events_account_idx")
+  // SQL: CHECK account_status_events_action_check, account_status_events_shape_chk
+  // SQL: triggers account_status_events_no_change, account_status_events_no_truncate
+  // SQL: row-level security
+  @@map("account_status_events")
+}
+
+model AuthEvent {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  occurredAt DateTime @default(dbgenerated("clock_timestamp()")) @map("occurred_at") @db.Timestamptz(6)
+  userId     String?  @map("user_id") @db.Uuid
+  email      String?
+  event      String
+  ip         String?
+  detail     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([occurredAt(sort: Desc)], map: "auth_events_time_idx")
+  // SQL: CHECK auth_events_event_check
+  // SQL: triggers auth_events_append_only, auth_events_no_truncate
+  // SQL: row-level security
+  @@map("auth_events")
+}
+
+model CashForecastItem {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId     String      @map("account_id") @db.Uuid
+  kind          String
+  amount        Decimal     @db.Decimal(19, 4)
+  currency      String      @default(dbgenerated("'ETB'::bpchar")) @db.Char(3)
+  expectedDate  DateTime    @map("expected_date") @db.Date
+  description   String
+  status        String      @default("EXPECTED")
+  cancelReason  String?     @map("cancel_reason")
+  createdBy     String      @map("created_by") @db.Uuid
+  createdAt     DateTime    @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  cancelledAt   DateTime?   @map("cancelled_at") @db.Timestamptz(6)
+  account       BankAccount @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdByUser User        @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  // SQL: CHECK cash_forecast_items_amount_check, cash_forecast_items_currency_check, cash_forecast_items_description_check, cash_forecast_items_kind_check, cash_forecast_items_status_check
+  // SQL: index cash_forecast_account_idx btree (account_id, expected_date) WHERE (status = 'EXPECTED'::text)
+  // SQL: triggers cash_forecast_guard, cash_forecast_no_delete
+  // SQL: row-level security
+  @@map("cash_forecast_items")
+}
+
+model CompanyLogo {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  companyId      String    @map("company_id") @db.Uuid
+  objectKey      String    @unique @map("object_key")
+  mimeType       String    @map("mime_type")
+  sizeBytes      Int       @map("size_bytes")
+  sha256         String
+  width          Int
+  height         Int
+  uploadedBy     String    @map("uploaded_by") @db.Uuid
+  uploadedAt     DateTime  @default(now()) @map("uploaded_at") @db.Timestamptz(6)
+  endedAt        DateTime? @map("ended_at") @db.Timestamptz(6)
+  endedBy        String?   @map("ended_by") @db.Uuid
+  endReason      String?   @map("end_reason")
+  company        Company   @relation(fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  endedByUser    User?     @relation("CompanyLogo_ended_by", fields: [endedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  uploadedByUser User      @relation("CompanyLogo_uploaded_by", fields: [uploadedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([companyId, uploadedAt(sort: Desc)], map: "company_logos_company_idx")
+  // SQL: CHECK company_logos_end_chk, company_logos_end_reason_check, company_logos_height_check, company_logos_mime_type_check, company_logos_object_key_check, company_logos_sha256_check, company_logos_size_bytes_check, company_logos_width_check
+  // SQL: unique index company_logos_one_current btree (company_id) WHERE (ended_at IS NULL)
+  // SQL: triggers company_logos_guard
+  // SQL: row-level security
+  @@map("company_logos")
+}
+
+model CompanySetupBaseline {
+  xid       BigInt   @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  companyId String   @map("company_id") @db.Uuid
+  failed    String[]
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@id([xid, companyId])
+  // SQL: row-level security
+  @@map("company_setup_baseline")
+}
+
+model EmailSettings {
+  id              Boolean  @id @default(true)
+  smtpHost        String   @map("smtp_host")
+  smtpPort        Int      @map("smtp_port")
+  smtpUsername    String?  @map("smtp_username")
+  smtpPasswordEnc String?  @map("smtp_password_enc")
+  security        String
+  tlsVerify       Boolean  @default(true) @map("tls_verify")
+  senderName      String   @map("sender_name")
+  senderEmail     String   @map("sender_email")
+  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedBy       String   @map("updated_by") @db.Uuid
+  updatedByUser   User     @relation(fields: [updatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  // SQL: CHECK email_settings_id_check, email_settings_login_chk, email_settings_password_needs_tls, email_settings_security_check, email_settings_sender_email_check, email_settings_sender_name_check, email_settings_smtp_host_check, email_settings_smtp_password_enc_check, email_settings_smtp_port_check, email_settings_smtp_username_check
+  // SQL: row-level security
+  @@map("email_settings")
+}
+
+model NotificationDelivery {
+  eventId    String             @map("event_id") @db.Uuid
+  userId     String             @map("user_id") @db.Uuid
+  email      String
+  status     String
+  attempts   Int                @default(0)
+  leaseToken String?            @map("lease_token") @db.Uuid
+  startedAt  DateTime?          @map("started_at") @db.Timestamptz(6)
+  sentAt     DateTime?          @map("sent_at") @db.Timestamptz(6)
+  lastError  String?            @map("last_error")
+  event      NotificationOutbox @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user       User               @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@id([eventId, userId])
+  // SQL: CHECK notification_deliveries_check, notification_deliveries_status_check
+  // SQL: row-level security
+  @@map("notification_deliveries")
+}
+
+model OneTimePayee {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  companyId        String           @map("company_id") @db.Uuid
+  fullName         String           @map("full_name")
+  phone            String?
+  bankName         String?          @map("bank_name")
+  accountLast4     String?          @map("account_last4") @db.Char(4)
+  accountNumberEnc String?          @map("account_number_enc")
+  createdBy        String           @map("created_by") @db.Uuid
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  company          Company          @relation(fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdByUser    User             @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  paymentRequests  PaymentRequest[]
+  @@unique([companyId, id], map: "one_time_payees_company_id_key")
+  @@index([companyId], map: "one_time_payees_company_idx")
+  // SQL: CHECK one_time_payees_bank_chk, one_time_payees_name_chk, one_time_payees_phone_chk
+  // SQL: triggers one_time_payees_no_delete, one_time_payees_no_truncate, one_time_payees_no_update
+  // SQL: row-level security
+  @@map("one_time_payees")
+}
+
+model PersonPayee {
+  id                        String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  companyId                 String                    @map("company_id") @db.Uuid
+  fullName                  String                    @map("full_name")
+  phone                     String?
+  idNumberEnc               String                    @map("id_number_enc")
+  idLast4                   String                    @map("id_last4")
+  idHash                    String                    @map("id_hash")
+  preferredMethod           PaymentMethod             @default(TRANSFER) @map("preferred_method")
+  isActive                  Boolean                   @default(true) @map("is_active")
+  createdBy                 String                    @map("created_by") @db.Uuid
+  createdAt                 DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  company                   Company                   @relation(fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdByUser             User                      @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  paymentRequests           PaymentRequest[]
+  personPaymentDetails      PersonPaymentDetail[]
+  recurringPaymentTemplates RecurringPaymentTemplate[]
+  @@unique([companyId, id], map: "person_payees_company_id_key")
+  @@unique([companyId, idHash], map: "person_payees_id_hash_key")
+  @@unique([companyId, phone], map: "person_payees_phone_key")
+  // SQL: CHECK person_payees_full_name_check, person_payees_id_hash_check, person_payees_id_last4_check, person_payees_id_number_enc_check, person_payees_phone_check
+  // SQL: triggers person_payees_no_delete, person_payees_no_truncate
+  // SQL: row-level security
+  @@map("person_payees")
+}
+
+model PersonPaymentDetail {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  personId         String           @map("person_id") @db.Uuid
+  version          Int
+  kind             String
+  bankName         String?          @map("bank_name")
+  accountLast4     String?          @map("account_last4") @db.Char(4)
+  telebirrPhone    String?          @map("telebirr_phone")
+  status           String           @default("PENDING")
+  createdBy        String           @map("created_by") @db.Uuid
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  verifiedBy       String?          @map("verified_by") @db.Uuid
+  verifiedAt       DateTime?        @map("verified_at") @db.Timestamptz(6)
+  rejectionReason  String?          @map("rejection_reason")
+  accountNumberEnc String?          @map("account_number_enc")
+  createdByUser    User             @relation("PersonPaymentDetail_created_by", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  person           PersonPayee      @relation(fields: [personId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  verifiedByUser   User?            @relation("PersonPaymentDetail_verified_by", fields: [verifiedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  paymentRequests  PaymentRequest[]
+  @@unique([personId, id], map: "person_payment_details_person_id_key")
+  @@unique([personId, version])
+  // SQL: CHECK person_payment_details_kind_check, person_payment_details_kind_chk, person_payment_details_number_enc_chk, person_payment_details_status_check
+  // SQL: unique index person_detail_one_verified btree (person_id, kind) WHERE (status = 'VERIFIED'::text)
+  // SQL: triggers person_payment_details_guard, person_payment_details_no_delete, person_payment_details_no_truncate, person_payment_details_notify
+  // SQL: row-level security
+  @@map("person_payment_details")
+}
+
+model RecurringPaymentTemplate {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  companyId        String           @map("company_id") @db.Uuid
+  createdBy        String           @map("created_by") @db.Uuid
+  name             String
+  payeeType        PayeeType        @map("payee_type")
+  supplierId       String?          @map("supplier_id") @db.Uuid
+  personPayeeId    String?          @map("person_payee_id") @db.Uuid
+  debitAccountId   String           @map("debit_account_id") @db.Uuid
+  paymentMethod    PaymentMethod    @map("payment_method")
+  amount           Decimal          @db.Decimal(18, 2)
+  amountIsEstimate Boolean          @default(false) @map("amount_is_estimate")
+  frequency        String
+  anchorDay        Int              @map("anchor_day")
+  nextDate         DateTime         @map("next_date") @db.Date
+  endDate          DateTime?        @map("end_date") @db.Date
+  dueDays          Int              @default(0) @map("due_days")
+  priority         String           @default("NORMAL")
+  description      String?
+  isActive         Boolean          @default(true) @map("is_active")
+  lastGeneratedOn  DateTime?        @map("last_generated_on") @db.Date
+  lastError        String?          @map("last_error")
+  lastErrorAt      DateTime?        @map("last_error_at") @db.Timestamptz(6)
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime         @default(now()) @map("updated_at") @db.Timestamptz(6)
+  company          Company          @relation(fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdByUser    User             @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  debitAccount     BankAccount      @relation(fields: [debitAccountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  personPayee      PersonPayee?     @relation(fields: [personPayeeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  supplier         Supplier?        @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  paymentRequests  PaymentRequest[]
+  @@index([companyId], map: "recurring_templates_company_idx")
+  // SQL: CHECK recurring_payment_templates_amount_check, recurring_payment_templates_anchor_day_check, recurring_payment_templates_check, recurring_payment_templates_due_days_check, recurring_payment_templates_frequency_check, recurring_payment_templates_name_check, recurring_payment_templates_priority_check
+  // SQL: index recurring_templates_due_idx btree (next_date) WHERE is_active
+  // SQL: row-level security
+  @@map("recurring_payment_templates")
+}
+
+model RemovedOwnerApprovalSettings {
+  accountId String      @id @map("account_id") @db.Uuid
+  removedAt DateTime    @default(now()) @map("removed_at") @db.Timestamptz(6)
+  account   BankAccount @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  // SQL: row-level security
+  @@map("removed_owner_approval_settings")
+}
+
+model Session {
+  tokenHash  String   @id @map("token_hash")
+  userId     String   @map("user_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
+  ip         String?
+  userAgent  String?  @map("user_agent")
+  user       User     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([userId], map: "sessions_user_idx")
+  // SQL: row-level security
+  @@map("sessions")
+}
+
+model SupplierBankDetailStatusEvent {
+  id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  detailId     String             @map("detail_id") @db.Uuid
+  supplierId   String             @map("supplier_id") @db.Uuid
+  action       String
+  reason       String
+  detailStatus String             @map("detail_status")
+  openRequests Json               @default(dbgenerated("'{}'::jsonb")) @map("open_requests")
+  actorId      String             @map("actor_id") @db.Uuid
+  occurredAt   DateTime           @default(dbgenerated("clock_timestamp()")) @map("occurred_at") @db.Timestamptz(6)
+  actor        User               @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  detail       SupplierBankDetail @relation(fields: [detailId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  supplier     Supplier           @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([detailId, occurredAt(sort: Desc)], map: "supplier_bank_detail_status_events_detail_idx")
+  // SQL: CHECK supplier_bank_detail_status_events_action_check, supplier_bank_detail_status_events_reason_check
+  // SQL: triggers supplier_bank_detail_status_events_no_change, supplier_bank_detail_status_events_no_truncate
+  // SQL: row-level security
+  @@map("supplier_bank_detail_status_events")
+}
+
+model TaxVatRate {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name            String
+  ratePercent     Decimal          @map("rate_percent") @db.Decimal(5, 2)
+  isActive        Boolean          @default(true) @map("is_active")
+  isDefault       Boolean          @default(false) @map("is_default")
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy       String?          @map("created_by") @db.Uuid
+  updatedAt       DateTime         @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedBy       String?          @map("updated_by") @db.Uuid
+  createdByUser   User?            @relation("TaxVatRate_created_by", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  updatedByUser   User?            @relation("TaxVatRate_updated_by", fields: [updatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  paymentRequests PaymentRequest[]
+  // SQL: CHECK tax_vat_rates_default_active, tax_vat_rates_name_check, tax_vat_rates_rate_percent_check
+  // SQL: unique index tax_vat_rates_name_once btree (lower(name))
+  // SQL: unique index tax_vat_rates_one_default btree (is_default) WHERE is_default
+  // SQL: triggers tax_vat_rates_no_delete, tax_vat_rates_no_truncate
+  // SQL: row-level security
+  @@map("tax_vat_rates")
+}
+
+model TaxWithholdingSettings {
+  id              Boolean  @id @default(true)
+  ratePercent     Decimal  @map("rate_percent") @db.Decimal(5, 2)
+  thresholdAmount Decimal? @map("threshold_amount") @db.Decimal(19, 4)
+  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedBy       String?  @map("updated_by") @db.Uuid
+  updatedByUser   User?    @relation(fields: [updatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  // SQL: CHECK tax_withholding_settings_id_check, tax_withholding_settings_rate_percent_check, tax_withholding_settings_threshold_amount_check
+  // SQL: triggers tax_withholding_no_delete, tax_withholding_no_truncate
+  // SQL: row-level security
+  @@map("tax_withholding_settings")
+}
+
+model UserNotification {
+  id        String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String              @map("user_id") @db.Uuid
+  eventId   String?             @map("event_id") @db.Uuid
+  eventType String              @map("event_type")
+  requestId String?             @map("request_id") @db.Uuid
+  payload   Json                @default(dbgenerated("'{}'::jsonb"))
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  readAt    DateTime?           @map("read_at") @db.Timestamptz(6)
+  event     NotificationOutbox? @relation(fields: [eventId], references: [id], onUpdate: NoAction)
+  request   PaymentRequest?     @relation(fields: [requestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user      User                @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@unique([eventId, userId])
+  @@index([userId, createdAt(sort: Desc)], map: "user_notifications_user_idx")
+  // SQL: index user_notifications_unread_idx btree (user_id) WHERE (read_at IS NULL)
+  // SQL: row-level security
+  @@map("user_notifications")
+}
+
+enum AccountDeactivationReason {
+  PROVIDER_SUSPENDED
+  COMPANY_DECISION
+  PERMANENTLY_CLOSED
+  OTHER
+  @@map("account_deactivation_reason")
+}
+
+enum AccountKind {
+  BANK
+  WALLET
+  CASH
+  @@map("account_kind")
+}
+
+enum BalanceEntryKind {
+  OPENING
+  CHECK
+  PAYMENT
+  CANCEL_RELEASE
+  RECONCILIATION_ADJUSTMENT
+  @@map("balance_entry_kind")
+}
+
+enum PayeeType {
+  SUPPLIER
+  PERSON
+  ONE_TIME
+  @@map("payee_type")
+}
+
+// SQL only, see migration 20261106000000: person_payees and person_payment_details (raw SQL, reached through database functions).
+enum PaymentMethod {
+  TRANSFER
+  CHEQUE
+  CASH
+  TELEBIRR
+  @@map("payment_method")
+}
+
+
 enum PaymentRequestStatus {
   DRAFT
   SCHEDULED
@@ -464,234 +1144,17 @@ enum PaymentRequestStatus {
   @@map("payment_request_status")
 }
 
-enum PayeeType {
-  SUPPLIER
-  PERSON
-  @@map("payee_type")
+enum ReconciliationLineKind {
+  PAYMENT
+  BANK_CHARGE
+  OTHER
+  CARRY
+  @@map("reconciliation_line_kind")
 }
 
-enum AccountKind {
-  BANK
-  WALLET
-  CASH
-  @@map("account_kind")
-}
-
-// SQL only, see migration 20261106000000: person_payees and person_payment_details (raw SQL, reached through database functions).
-enum PaymentMethod {
-  TRANSFER
-  CHEQUE
-  CASH
-  TELEBIRR
-  @@map("payment_method")
-}
-
-model PaymentInstallment {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  requestId String   @map("request_id") @db.Uuid
-  seq       Int
-  dueDate   DateTime @map("due_date") @db.Date
-  amount    Decimal  @db.Decimal(19, 4)
-  currency  String   @default("ETB") @db.Char(3)
-  request   PaymentRequest @relation(fields: [requestId], references: [id])
-  reservations CashReservation[]
-  payments     PaymentTransaction[]
-  useApprovals AccountUseApproval[]
-  @@unique([requestId, seq])
-  @@map("payment_installments")
-}
-
-model Attachment {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  requestId    String   @map("request_id") @db.Uuid
-  kind         String
-  objectKey    String   @unique @map("object_key")
-  filename     String
-  mimeType     String   @map("mime_type")
-  sizeBytes    BigInt   @map("size_bytes")
-  sha256       String   @db.Char(64)
-  supersedesId String?  @map("supersedes_id") @db.Uuid
-  uploadedById String   @map("uploaded_by") @db.Uuid
-  uploadedAt   DateTime @default(now()) @map("uploaded_at") @db.Timestamptz(6)
-  request      PaymentRequest @relation(fields: [requestId], references: [id])
-  supersedes   Attachment?    @relation("replaces", fields: [supersedesId], references: [id])
-  replacedBy   Attachment[]   @relation("replaces")
-  uploadedBy   User           @relation(fields: [uploadedById], references: [id])
-  @@index([requestId])
-  @@map("attachments")
-}
-
-model RequestEvent {
-  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  requestId  String   @map("request_id") @db.Uuid
-  fromState  String?  @map("from_state")
-  toState    String   @map("to_state")
-  actorId    String?  @map("actor_id") @db.Uuid
-  version    Int
-  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
-  request    PaymentRequest @relation(fields: [requestId], references: [id])
-  @@index([requestId, occurredAt])
-  @@map("request_events")
-}
-
-model ApprovalEvent {
-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  requestId      String   @map("request_id") @db.Uuid
-  requestVersion Int      @map("request_version")
-  stage          String
-  action         String
-  actorId        String   @map("actor_id") @db.Uuid
-  actorRole      String   @map("actor_role")
-  reason         String?
-  correlationId  String   @map("correlation_id") @db.Uuid
-  occurredAt     DateTime @default(dbgenerated("clock_timestamp()")) @map("occurred_at") @db.Timestamptz(6)
-  request        PaymentRequest @relation(fields: [requestId], references: [id])
-  actor          User           @relation(fields: [actorId], references: [id])
-  @@index([requestId, occurredAt])
-  @@map("approval_events")
-}
-
-model AdjustmentHistory {
-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  requestId      String   @map("request_id") @db.Uuid
-  entityType     String   @map("entity_type")
-  entityId       String   @map("entity_id") @db.Uuid
-  field          String
-  oldValue       String?  @map("old_value")
-  newValue       String?  @map("new_value")
-  reason         String
-  actorId        String   @map("actor_id") @db.Uuid
-  actorRole      String   @map("actor_role")
-  workflowStage  String   @map("workflow_stage")
-  requestVersion Int      @map("request_version")
-  correlationId  String   @map("correlation_id") @db.Uuid
-  occurredAt     DateTime @default(dbgenerated("clock_timestamp()")) @map("occurred_at") @db.Timestamptz(6)
-  request        PaymentRequest @relation(fields: [requestId], references: [id])
-  actor          User           @relation(fields: [actorId], references: [id])
-  @@index([requestId, occurredAt])
-  @@map("adjustment_history")
-}
-
-model NotificationOutbox {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  eventType   String    @map("event_type")
-  requestId   String    @map("request_id") @db.Uuid
-  payload     Json      @default("{}")
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  availableAt DateTime  @default(now()) @map("available_at") @db.Timestamptz(6)
-  attempts    Int       @default(0)
-  deliveredAt DateTime? @map("delivered_at") @db.Timestamptz(6)
-  lastError   String?   @map("last_error")
-  deadAt      DateTime? @map("dead_at") @db.Timestamptz(6)
-  request     PaymentRequest @relation(fields: [requestId], references: [id])
-  @@map("notification_outbox")
-}
-
-model TreasurySettings {
-  id                Boolean @id @default(true)
-  staleWarnHours    Int     @default(24) @map("stale_warn_hours")
-  staleBlockHours   Int     @default(72) @map("stale_block_hours")
-  allowSplitFunding Boolean @default(false) @map("allow_split_funding")
-  @@map("treasury_settings")
-}
-
-model PaymentTransaction {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  installmentId String   @map("installment_id") @db.Uuid
-  accountId     String   @map("account_id") @db.Uuid
-  reservationId String?  @map("reservation_id") @db.Uuid
-  amount        Decimal  @db.Decimal(19, 4)
-  currency      String   @default("ETB") @db.Char(3)
-  paidAt        DateTime @map("paid_at") @db.Timestamptz(6)
-  reference     String?
-  createdById   String   @map("created_by") @db.Uuid
-  createdAt     DateTime @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
-  installment   PaymentInstallment @relation(fields: [installmentId], references: [id])
-  account       BankAccount        @relation(fields: [accountId], references: [id])
-  reservation   CashReservation?   @relation(fields: [reservationId], references: [id])
-  createdBy     User               @relation(fields: [createdById], references: [id])
-  ledgerEntries CashLedgerEntry[]
-  reversal      PaymentReversal?
-  @@unique([accountId, reference])
-  @@index([installmentId])
-  @@map("payment_transactions")
-}
-
-model CashLedgerEntry {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  accountId   String   @map("account_id") @db.Uuid
-  effectiveAt DateTime @map("effective_at") @db.Timestamptz(6)
-  amount      Decimal  @db.Decimal(19, 4)
-  currency    String   @default("ETB") @db.Char(3)
-  entryType   String   @map("entry_type")
-  paymentId   String?  @map("payment_id") @db.Uuid
-  reversalOf  String?  @unique @map("reversal_of") @db.Uuid
-  description String?
-  createdById String   @map("created_by") @db.Uuid
-  createdAt   DateTime @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
-  account     BankAccount         @relation(fields: [accountId], references: [id])
-  payment     PaymentTransaction? @relation(fields: [paymentId], references: [id])
-  reverses    CashLedgerEntry?    @relation("reverses", fields: [reversalOf], references: [id])
-  reversedBy  CashLedgerEntry?    @relation("reverses")
-  createdBy   User                @relation(fields: [createdById], references: [id])
-  @@index([accountId, effectiveAt])
-  @@map("cash_ledger_entries")
-}
-
-model PaymentReversal {
-  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  paymentId  String   @unique @map("payment_id") @db.Uuid
-  reason     String
-  reversedById String @map("reversed_by") @db.Uuid
-  createdAt  DateTime @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
-  payment    PaymentTransaction @relation(fields: [paymentId], references: [id])
-  reversedBy User               @relation(fields: [reversedById], references: [id])
-  @@map("payment_reversals")
-}
-
-model CashReservation {
-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  installmentId  String    @map("installment_id") @db.Uuid
-  accountId      String    @map("account_id") @db.Uuid
-  amount         Decimal   @db.Decimal(19, 4)
-  consumedAmount Decimal   @default(0) @map("consumed_amount") @db.Decimal(19, 4)
-  currency       String    @default("ETB") @db.Char(3)
-  plannedDate    DateTime  @map("planned_date") @db.Date
-  status         String    @default("ACTIVE")
-  overrideReason String?   @map("override_reason")
-  createdById    String    @map("created_by") @db.Uuid
-  createdAt      DateTime  @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
-  closedAt       DateTime? @map("closed_at") @db.Timestamptz(6)
-  closeReason    String?   @map("close_reason")
-  installment    PaymentInstallment @relation(fields: [installmentId], references: [id])
-  account        BankAccount        @relation(fields: [accountId], references: [id])
-  createdBy      User               @relation(fields: [createdById], references: [id])
-  payments       PaymentTransaction[]
-  @@map("cash_reservations")
-}
-
-model IdempotencyKey {
-  scope       String
-  key         String
-  requestHash String   @map("request_hash")
-  result      Json?
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  @@id([scope, key])
-  @@map("idempotency_keys")
-}
-
-model AccountUseApproval {
-  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  accountId     String    @map("account_id") @db.Uuid
-  installmentId String    @map("installment_id") @db.Uuid
-  approvedById  String    @map("approved_by") @db.Uuid
-  approvedAt    DateTime  @default(dbgenerated("clock_timestamp()")) @map("approved_at") @db.Timestamptz(6)
-  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
-  revokedById   String?   @map("revoked_by") @db.Uuid
-  revokeReason  String?   @map("revoke_reason")
-  account       BankAccount        @relation(fields: [accountId], references: [id])
-  installment   PaymentInstallment @relation(fields: [installmentId], references: [id])
-  approvedBy    User               @relation("approvedBy", fields: [approvedById], references: [id])
-  revokedBy     User?              @relation("revokedByApproval", fields: [revokedById], references: [id])
-  @@map("account_use_approvals")
+enum TreasuryWeekStatus {
+  OPEN
+  RECONCILING
+  LOCKED
+  @@map("treasury_week_status")
 }
