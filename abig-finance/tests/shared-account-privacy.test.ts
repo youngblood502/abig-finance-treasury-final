@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
-import { actAs, authorized, BERBERO, CBE, fails, fn, rows, setupDb, user } from "./helpers";
+import { actAs, authorized, BERBERO, CBE, fails, fn, integritySql, rows, setupDb, user } from "./helpers";
 
 // One shared account, BEES CBE, with a payment from Berbero and one from ASKU. Every read below runs as the real application role.
 //   BEES owns it. Berbero may use it and enter its balance. ASKU may only use it. Selam reports on ASKU and BEES, not Berbero. Bereket has no link.
@@ -174,14 +172,14 @@ describe("nothing else moved", () => {
   });
   it("the log is complete underneath, and the integrity check is clean", async () => {
     expect((await rows(owner, "SELECT count(*)::int n FROM bank_balance_history WHERE account_id = $1", [CBE]))[0].n).toBe(4);
-    const sql = readFileSync(join(__dirname, "../ops/verify-integrity.sql"), "utf8").replace(/^\\set.*$/m, "");
+    const sql = integritySql();
     expect((await owner.query(sql)).rows.filter((r) => Number(r.violations) > 0)).toEqual([]);
   });
   it("the integrity check notices if direct access comes back", async () => {
     await owner.query("BEGIN");
     try {
       await owner.query("GRANT SELECT ON bank_balance_history TO abig_app");
-      const sql = readFileSync(join(__dirname, "../ops/verify-integrity.sql"), "utf8").replace(/^\\set.*$/m, "");
+      const sql = integritySql();
       expect((await owner.query(sql)).rows.filter((r) => Number(r.violations) > 0).map((r) => r.name)).toEqual(["application role can read the balance log or statement figures directly"]);
     } finally { await owner.query("ROLLBACK"); }
   });

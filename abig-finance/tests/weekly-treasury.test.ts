@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
-import { actAs, ASKU, authorized, AWASH, BERBERO, CBE, fails, fn, mk, rows, setupDb, user } from "./helpers";
+import { actAs, ASKU, authorized, AWASH, BERBERO, CBE, fails, fn, integritySql, mk, rows, setupDb, user } from "./helpers";
 
 let owner: Client; let as: Awaited<ReturnType<typeof setupDb>>["as"];
 let mon: string;   // Monday of the real current week: payments are stamped with the real date, so statement dates are given as its Sunday
@@ -27,7 +25,7 @@ const outstanding = (c: Client, account: string) => rows(c, "SELECT * FROM outst
 const balance = async (c: Client, account: string) => Number((await rows(c, "SELECT current_balance c FROM company_bank_accounts WHERE id = $1", [account]))[0].c);
 const state = async (c: Client, id: string) => (await rows(c, "SELECT workflow_state::text s, paid_by, paid_at, reconciliation_id, bank_processed_at, debtor_company_id FROM payment_requests WHERE id=$1", [id]))[0];
 const summary = async (c: Client, week: string) => (await rows(c, "SELECT * FROM reconciliation_summary($1)", [week]))[0];
-const integrity = async (c: Client) => { const sql = readFileSync(join(__dirname, "../ops/verify-integrity.sql"), "utf8").replace(/^\\set.*$/m, ""); return (await c.query(sql)).rows.filter((r) => Number(r.violations) > 0); };
+const integrity = async (c: Client) => { const sql = integritySql(); return (await c.query(sql)).rows.filter((r) => Number(r.violations) > 0); };
 const num = (v: unknown) => (v === null ? null : Number(v));
 
 /** Awash, ASKU: Meron prepares, Dawit locks. Opens the test's week at the given figure. */

@@ -7,21 +7,22 @@ document disagree, this document wins. Technical detail lives in `02-implementat
 
 Legend: **Approved** = decided by the business owner (Q1–Q15, D1–D8, R1–R6, A1–A3, N1–N3, C1–C6, the installment rules I1–I2, O1–O9,
 U1–U9, IC1–IC11, E1, T1–T4, T3a–T3c, T1a, C5a, the clean-start baseline T5 (revised 2026-11-22), the 2026-11-22 audit decisions H1, M1, M2 and M3, the accounting principles F1–F2 and the System Admin rule SA; see the decision register at the end). For R1–R3 the
-wording is Finance-approved (R1, R2) and the templates are approved subject to Finance's sample-letter review, which is pending (R3); for R4 the interim
-rule is approved and active and Ethio Telecom's confirmation is still pending; for F1–F2 the accounting principle is approved and Finance's
-chart-of-accounts mapping is still required. The implementation gate (T5: verified clean development baseline, met on 2026-11-22; separate
-implementation authorization, not given) and what remains before production are listed in §15. Two Finance decisions found by the
+wording is Finance-approved (R1, R2) and the templates are approved subject to Finance's sample-letter review, which is pending (R3); R4's rule is
+approved and active and needs no external confirmation for the first release; for F1–F2 the accounting principles are approved, and F1's automated
+journal feature is deferred to the next update. The implementation gate (T5: verified clean development baseline, met on 2026-11-22; separate
+implementation authorization, given on 2026-11-23 for Phase 1 only) and what remains before production are listed in §15. Two Finance decisions found by the
 2026-11-22 audit, X5 and X6, were decided by Finance on 2026-11-23 (Option A and Option B), with R1, R2, R3, F1 and F2, the recovery
 rules and the Recovery module: see [07-finance-decision-register.md](07-finance-decision-register.md) (the register).
 
 **Status of Finance decisions (labels of the register, used in all seven documents).**
-- **Finance-approved:** R1, R2, R3 (templates), F1, F2, X5 Option A, X6 Option B with its replacement, recovery and hold rules, the separate
+- **Finance-approved:** R1, R2, R3 (templates), R4, F1, F2, X5 Option A for shared and unshared accounts (P1), X6 Option B with its replacement,
+  recovery and hold rules, including P3, P10 and P11, controlled future wording changes (P12), the phased release approach (P13), the separate
   Recovery module and its roles, emergency replacement, rejected requests. Recorded from Finance's feedback; signed evidence is not held yet.
-- **Project recommendation, pending Finance confirmation (provisional):** the X5 shortfall block on **unshared** accounts (P1); the changed
-  **amount wording** (R1, marked † in `04` §8), instructed by the project user on 2026-11-23; the **emergency letter wording** (§6e), drafted by
-  the project and approved by the project user on 2026-11-23.
-- **Pending conditions:** Finance's review and acceptance of sample normal and emergency letters; missing chart-of-accounts mappings (F1, F2);
-  Ethio Telecom's confirmation (R4); production acceptance and release checks; the questions in §15 E.
+- **Project recommendation (not Finance-approved):** the changed **amount wording** (R1, † in `04` §8) and the **emergency letter wording** (§6e), both put
+  to Finance in the sample-letter acceptance; the composition of the first release (`02` §1b).
+- **Deferred feature:** F1's automated unrecoverable-payment journal (next update).
+- **Outstanding Finance acceptance, the only remaining Finance approval blocker:** the sample letters (§15 C).
+- **Mandatory production-release conditions** (not Finance approval blockers, equally mandatory): §15 H. **Open points:** §15 E.
 - **Development permission** for X5/X6 and the Recovery module in an isolated development/demo environment; **not** production approval (§15 G).
 
 ---
@@ -65,8 +66,9 @@ rules and the Recovery module: see [07-finance-decision-register.md](07-finance-
 - Three destination identifiers, always stored separately: bank account number, Telebirr mobile number, Telebirr B2B short code.
 - **Mobile:** `^\+251[79][0-9]{8}$` (unchanged).
 - **Short code (R4, approved and active):** required (never empty), no spaces or other whitespace. No numeric-only, prefix or length
-  restriction. Ethio Telecom's confirmation is pending; if official requirements are obtained later, the rule is updated through a
-  separately reviewed change, without a data change.
+  restriction. A short code has variable length: depending on Telebirr it may contain 6, 8 or 10 digits, and no length is enforced. No external
+  confirmation is needed for the first release; if official requirements are obtained later, the rule is updated through a separately
+  reviewed change, without a data change.
 - **Not sensitive.** Anyone already allowed to see an account or payment record sees its full identifiers. No extra reveal permission
   and no reveal audit event. Existing record access rules stay. Passwords, credentials and keys remain protected.
 - **Defaults** (the route matrix always overrides them):
@@ -197,15 +199,13 @@ destination's bank shows it).
   2. The current balance is not changed by the reversal (C5).
   3. A resulting **reservation shortfall** is recorded (amount, account, reversal, time) and displayed while it lasts; a negative available
      balance is displayed as its own condition.
-  4. While the shortfall is unresolved, **new payment submissions on the account are blocked**, for every company using a shared account,
-     including companies that did not initiate the reversed payment; `LEGACY_NOT_DEBITED` re-authorization on it is blocked too.
+  4. While the shortfall is unresolved, **new payment submissions on the account are blocked**, whether the account is shared or unshared
+     (P1), and for every company using a shared account, including companies that did not initiate the reversed payment; `LEGACY_NOT_DEBITED` re-authorization on it is blocked too.
   5. **Finance Managers receive shortfall alerts** and coordinate the resolution. The shortfall, the notifications, its resolution and the
      release of the block are recorded in the audit history. (Today the notifications are not audit records: `02` Phase 4.)
-  6. **Unshared accounts: provisional, pending Finance confirmation** (register §3, §9). The project recommends the same block for every
-     account. **This is already how the current application behaves:** it refuses every new or larger reservation on any account in
-     shortfall, of any kind (bank, wallet, cash), shared or not, and alerts the Finance Managers of every linked company. Confirming it
-     keeps an existing control; a narrower answer would relax one. Until Finance answers, the scope for unshared accounts is a setting
-     whose default keeps the current behaviour; the shared-account block is not configurable.
+  6. **Unshared accounts are included (P1, Finance-approved).** The current application already refuses every new or larger reservation on any account
+     in shortfall, of any kind (bank, wallet, cash), shared or not; that control is kept and no setting relaxes it. A negative available balance
+     without a shortfall is not a shortfall and does not trigger this block.
   7. Exact `NUMERIC` arithmetic, account-row serialization (`04` §5), audit and the separation of reversal from recovery (C6) are kept.
 - **Closed requests with executions (for X6).** An authorized request with executed installments can be cancelled (`02` Phase 4; `04`
   Example B). Finance confirmed (register §7) that the same reversal and recovery rules apply when a request is **rejected** after an
@@ -218,21 +218,40 @@ destination's bank shows it).
   3. A replacement payment uses a **new payment request** under normal verification and authorization (and installment approval, O4, I2);
      nothing is inherited. Emergency replacements follow the emergency process instead (§6e).
   4. The underlying obligation is counted **once**.
-  5. **Partial replacement requests are allowed and several may refer to the same reversal.** Cumulative replacement amounts are tracked
-     and may not exceed the eligible reversed amount or the underlying outstanding obligation (both limits hold, so the lower applies).
+  5. **Partial replacement requests are allowed and several may refer to the same reversal.** **Cumulative cap (P11):** across all linked replacement
+     requests, the cumulative amount may not exceed the **lower** of (a) the reversed execution amount still eligible after confirmed recoveries
+     and previous allocations and (b) the remaining outstanding underlying obligation. It is one cap; it does not reset for each
+     replacement. **P14.1:** (a) = reversed amount − confirmed recoveries − previous replacement allocations; confirmed recoveries reduce the cap and
+     never increase it; a bank-confirmed cancellation (the debit did not occur) is not a recovery. (b): P14.5, below.
   6. The restored reservation (C5a; in full, X5) is kept as a **reservation hold** on the original account: not spendable by any
      installment. A confirmed **partial recovery reduces it proportionally**; the unrecovered portion stays protected. Each recovery and
      its hold adjustment are recorded separately. A confirmed cancellation (the debit did not occur) releases it.
   7. When Finance formally classifies the remaining amount as `NOT_RECOVERABLE`, the remaining hold **may** be released, by a separate audited
      step, once the required Finance approval and accounting treatment are **completed first**; a replacement payment may then proceed
-     through a new payment request and normal controls.
-  8. **No replacement is executed** until recovery is confirmed or the bank confirms that the original debit did not occur. How this
-     meets item 7 (a conflict, P3) and partial recoveries (P2) is open (§15 E); until answered, execution needs Fully recovered or
-     Cancellation confirmed.
-  9. Cancelling a replacement request does **not** release the hold: it is released **only** when recovery is confirmed or the bank
-     confirms that the original debit did not occur. How this meets item 7 is open (a conflict, P10).
+     through a new payment request and the normal verification and authorization workflow (P3).
+  8. **No replacement is executed** until recovery is confirmed or the bank confirms that the original debit did not occur, **except (P3,
+     Finance-approved)** when all three have happened: formal `NOT_RECOVERABLE` classification of the remaining amount, the required Finance
+     approval, and the completed accounting treatment; this exception stays off until P4 is resolved (P14.6). A replacement never executes while recovery
+     is pending or only partly recovered (P14.3); after full recovery the linked route is closed (P14.2).
+  9. Cancelling a replacement request does **not** release the hold: it remains until recovery is confirmed or the bank confirms that the original
+     debit did not occur, **except (P10, Finance-approved)** that it may be released under the same three `NOT_RECOVERABLE` conditions. Any later
+     replacement uses a new request and the normal workflow.
   10. Reopening a completed recovery preserves all original recovery and bank records; corrections are recorded separately (U8, F2).
   No journal mapping is defined for the hold or its release.
+- **Paying again after recovery, and the recovery-case lock (P14, register §4).**
+  - **Full recovery (P14.2):** linked eligibility is zero and the linked route closes; an open linked request is cancelled, releasing only its own
+    reservation. The outstanding obligation may be paid through an **ordinary new payment request** under normal verification and
+    authorization; it references the original request, reversal and recovery case and never reuses the original request or reservation.
+  - **Partial recovery (P14.3):** a recovered portion, confirmed **before** the request is submitted, may be paid to the correct beneficiary through a
+    separate ordinary new request that references the original request and recovery case. The unrecovered portion stays under the linked-replacement
+    controls, the cap and the hold.
+  - **Lock (P14.4):** while recovery is pending or partial, no ordinary request may be used for the **same underlying obligation** outside these rules,
+    whatever its request ID. A request relating to an open recovery case references the original request and reversal and is classified as a linked
+    replacement, a confirmed recovered portion or a payment after full recovery. Enforced by the server and inside the database transaction,
+    concurrent submissions included; the audit references are retained. How the same obligation is recognized when not declared: P18.
+  - **Remaining obligation (P14.5):** original underlying obligation − amounts successfully paid to the correct beneficiary (original valid payments where
+    applicable, linked replacements, ordinary requests for recovered portions, ordinary requests after full recovery). A reversal or a recovery alone does
+    not fulfil it.
 
 **Recovery module (Finance-approved, register §5).**
 - Recovery is a **separate module**, explicitly requested by Finance. A recovery case links the original payment request, execution, reversal,
@@ -282,7 +301,7 @@ destination's bank shows it).
   audit trail.
 - **Reopening** a `NOT_RECOVERABLE` closure is a **new, audited action** (who, when, reason); the closing record stays in the history and is
   never edited or deleted. Once reopened, the amount is no longer reported as a loss/write-off. The accounting treatment of withdrawing the
-  write-off is pending Finance confirmation (F1, §15 B).
+  write-off belongs to F1's deferred journal feature (§15 B).
 - **Accounting principle (F1, Finance-approved 2026-11-23).** Only the outstanding unrecovered amount is written off:
 
   | Account | Debit | Credit |
@@ -292,8 +311,9 @@ destination's bank shows it).
 
   Example: reversed payment ETB 100,000, recovery actually received ETB 30,000, written off ETB 70,000 (Dr Unrecoverable payment loss
   70,000 / Cr Recovery receivable 70,000). No bank balance is increased and no recovery credit is created; the original execution, reversal,
-  recovery history, evidence and audit records are preserved. **Finance must confirm before production** the actual chart-of-accounts
-  codes, the account mapping and the journal implementation (§15); no ledger code is specified here.
+  recovery history, evidence and audit records are preserved. The **automated journal feature is deferred to the next
+  update**: the initial release posts no such journal, and no chart-of-accounts mapping is invented or hardcoded (§15 B). The classification, its
+  evidence and its reporting as a loss (O6, U2) are not deferred.
 
 **Reopening completed recovery outcomes (U8).**
 - A Finance Manager may reopen an outcome previously closed as **fully recovered** or **cancellation confirmed**.
@@ -304,8 +324,8 @@ destination's bank shows it).
 - Every later recovery record needs its own evidence and confirmation, as any recovery record does.
 - **Accounting principle (F2, Finance-approved 2026-11-23).** The original recovery entries are preserved. Separate accounting correction
   (reversal) entries are created for the recovery amounts previously recognized, where applicable. Reopening a status alone never changes a
-  bank balance, and original bank transactions and historical recovery records are never modified. **Finance must confirm before
-  production** the exact journal accounts, correction entries and ledger mapping (§15).
+  bank balance, and original bank transactions and historical recovery records are never modified. No journal account or
+  ledger mapping is invented (§15 B).
 
 **Recovery into a different account and recovery entitlement (O7, U9).**
 - Recovered money may be received into an account other than the original source account, provided that:
@@ -375,10 +395,10 @@ A legacy request can therefore never be debited twice, and no letter is ever gen
      and one user added by hand through the application) with their memberships, roles and group grants, banks, the four accounts and
      their access grants, company logos, suppliers with their bank details and company links, authentication events and configuration
      audit events.
-  3. **ABIG-PMS implementation authorization: not given.** The reset is not implementation authorization. Implementation begins only when
-     the user separately authorizes it (GO/NO-GO in `02` §0a).
-  4. **Production readiness: separate and outstanding.** §15 B, C and E, the fresh production database with controlled master-data
-     provisioning and its go-live clean-start verification (M3, §15), the rehearsal and Finance acceptance (`02` §10) come later. The
+  3. **ABIG-PMS implementation authorization: given by the user on 23 November 2026 for Phase 1 only, in the isolated development/test environment** (GO/NO-GO in `02` §0a). Later phases need further review. The reset itself is not
+     implementation authorization.
+  4. **Production readiness: separate and outstanding.** §15 C, E and H, the fresh production database with controlled master-data
+     provisioning and its go-live clean-start verification (M3, §15), the rehearsal and the sample-letter acceptance (`02` §10) come later. The
      development reset is neither a production reconciliation nor production readiness.
 - **Keeping the baseline.** The development baseline holds only while no payment request reaches AUTHENTICATED or PAID in `abig_treasury`
   under the current request-level model before the ABIG-PMS migrations run on it: such a request would be a legacy obligation (D6). The
@@ -590,16 +610,16 @@ a normal execution of ETB 200,000.
 - Each number is **allocated and recorded in the register before its letter is issued** (number, date and time, beneficiary, amount,
   authorizer). Numbers are never reused.
 - A spoiled number is marked **`VOID`**, with the void reason, date, responsible person and **supporting evidence** (M2); a spoiled letter
-  is retained if it was printed. What evidence is required where no letter was printed is pending Finance confirmation.
+  is retained if it was printed. What evidence is required where no letter was printed is settled in the sample-letter acceptance (register §9, SL7).
 - Emergency letters use an **approved emergency letter template** carrying the company-specific `EMG-PMS` number. Every emergency template
   needs Finance approval before production (R3 as extended by M2); how many emergency templates there are and their final wording are
-  pending Finance confirmation. **Proposed wording (approved by the project user 2026-11-23, pending Finance approval; not Finance-approved):** the
+  settled in the sample-letter acceptance (register §9, SL2). **Proposed wording (approved by the project user 2026-11-23; not Finance-approved):** the
   company's normal letter with the heading `አስቸኳይ የክፍያ ደብዳቤ`, the subject `ጉዳዩ፡- አስቸኳይ የገንዘብ ዝውውር እንዲፈጸምልን ስለመጠየቅ፡፡` and `በአስቸኳይ` before
   `እንዲገባልን`; proposed templates per company: one for a bank account and one for a Telebirr short code, each also as a blank form.
 - **Offline availability (M2):** approved emergency templates are kept as **controlled, printable offline copies**, so that emergency
   letters can be prepared while ABIG-PMS is unavailable. An offline copy is a blank form of one approved template version: it never
   generates or allocates a number; the number is written on it from the paper register, where it was allocated before the letter. Who
-  holds the controlled copies and how superseded copies are withdrawn are pending Finance confirmation.
+  holds the controlled copies and how superseded copies are withdrawn are settled in the sample-letter acceptance (register §9, SL7).
 - Emergency numbers are kept separate from the normal system-generated numbers (§11); a duplicate emergency number is refused.
 - The original emergency letter and number are **never silently changed**; the number is preserved when the letter is registered and is
   **never** converted into a normal `{abbreviation}-PMS-` number.
@@ -740,11 +760,13 @@ states, and never claims execution before confirmation. Styled like the existing
   amounts in words, ETB and santim wording, and thousand, million and billion wording, consistently across ASKU, Berbero, Daily and BEES.
   Fixed choices: `ሚያዚያ` for the eighth month (April–May), `ሚሊዮን` for million. Company-specific letterheads, branding and layout stay
   unchanged. **Finance approved the wording without corrections on 2026-11-23 (R1)**; the approved wording is kept unchanged, except the
-  **amount wording** (santim in words, closing `ብቻ`, `ሺህ`, `ሃያ`; † in `04` §8), which the project user changed on 2026-11-23 and which is
-  **pending Finance confirmation**: it is not Finance-approved and not used in production until Finance confirms it. Templates
+  **amount wording** (santim in words, closing `ብቻ`, `ሺህ`, `ሃያ`; † in `04` §8), which the project user changed on 2026-11-23; it is
+  **not Finance-approved** and is decided in the sample-letter acceptance (§15 C). Templates
   must stay easy to customize: wording (this common table included) and layout are configuration, changed without rebuilding the application,
-  through controlled, versioned and audited versions whose approval history is preserved. Who approves a later change to the common table, and whether it
-  requires every template to be approved again, is open (P12). The billion wording is missing from the recorded table (`04` §8; §15 C).
+  through controlled, versioned and audited versions whose approval history is preserved. **Later wording changes (P12,
+  Finance-approved):** authorized Finance personnel propose the change, a designated Finance approver approves it before activation, and the
+  wording version, proposer, approver, approval record and effective date are retained; existing letters and historical records remain unchanged
+  (roles: P15). The billion wording is missing from the recorded table (`04` §8; §15 C).
 - **Beneficiary wording (R2, T4):** identical standardized Amharic wording in all four templates for the beneficiary bank and branch, and for
   the Telebirr B2B beneficiary's **short code**; company branding and layouts preserved. **Finance
   approved the wording without corrections on 2026-11-23 (R2)**; the exact approved sentences are to be kept on file (§15 C).
@@ -820,7 +842,31 @@ states, and never claims execution before confirmation. Styled like the existing
 - Bank letters additionally need an approved template, a configured company abbreviation (O8, U4) and a numbering register, only for
   bank-originated transfers. A wallet-only company never needs a letter template or abbreviation. Missing optional features never block
   activation.
-- The four existing companies are recorded as active.
+- The four existing companies are recorded as active. One that does not meet the setup **stays active and is reported** (CA7); it can be repaired and loses
+  nothing it has.
+
+**Keeping it so (CA1–CA7 and P20–P22, Finance decisions supplied by the project user, 24 November 2026; `07` §12a).**
+- **Details and status are separate (CA2).** Editing a company's name, TIN or phone never changes whether it is active. Activating, deactivating and
+  reactivating are explicit actions; a page left open never overrules a newer decision.
+- **An active company keeps its setup (CA4).** A change that would take away its last qualifying account, one of the three steps or the three different
+  people (an account, a membership, a role given, a role or its permissions) is refused; deactivating a person is P21. A replacement comes first, or the company is deactivated
+  first. Changes that keep the setup are allowed.
+- **Reactivation needs the full setup (CA6)**, like the first activation.
+- **A company in setup takes people, and so does a deactivated one, to be repaired (P20, which replaces that part of CA3).** A System Administrator adds people
+  and corrects roles; what nobody changes stays as it is; every change is audited. The company stays deactivated: only the explicit reactivation, with the
+  full setup, makes it active, and until then it submits and releases nothing.
+- **A person can be deactivated at once, also one an active company depends on (P21).** Every active company that loses a required step, or its three different
+  people, with them is deactivated in the same transaction, also when it has open payments; companies that do not depend on them are not touched. Memberships,
+  roles, requests, financial records and history stay. Requests already Reserved, Verified or Authorized go on through their usual controls; nothing new is
+  submitted or released. **Told, each person once, chosen when the notice is made:** the active system administrators and the company's active Inputters, Verifiers,
+  Authorizers and Finance Managers. **The reason is mandatory, kept permanently in the audit history, and read by system administrators only:** not by the
+  company's people or audit readers, not in notices, reports or downloads, and not by a former administrator who wrote it. Each company is repaired and
+  reactivated explicitly. Reactivating the person reactivates no company. A password or two-step reset is not a deactivation. **Roles are unchanged:** a role
+  an active company depends on still cannot be switched off.
+- **Scheduled requests of a deactivated company are held (CA1).** They stay Scheduled with their date and details, are not submitted, reserved or cancelled,
+  the reason is recorded, and they go on by the normal rules after reactivation.
+  **Told once (P22):** the creator, the Verifiers of the company that pays, and that company's Finance Managers, chosen when the request is held. The notice names
+  the request, company, scheduled date and reason, and says that nothing was executed, reserved or debited.
 
 ### 12a. System Administrator authority (SA, Approved)
 
@@ -886,7 +932,7 @@ states, and never claims execution before confirmation. Styled like the existing
 | Q12 | Internal transfers use the ordinary wording | §10 |
 | Q13 | Owner without template or register blocks bank transfers from its shared account | §9 |
 | Q14 | Telebirr execution needs reference, date and explicit success confirmation | §6 |
-| Q15 | Short-code format pending Ethio Telecom; interim rule non-empty, no whitespace (confirmed as R4) | §3 |
+| Q15 | ~~Short-code format pending Ethio Telecom~~ (superseded 2026-11-23); rule non-empty, no whitespace (confirmed as R4) | §3 |
 | D1 | PDF A4 + preview; no DOCX; Word templates are references | §8, §10 |
 | D2 | One wording table; `ሚያዚያ`, `ሚሊዮን`; Finance approval | §10 |
 | D3 | Four standardized templates; beneficiary bank/branch; short-code wording (short code only, T4); Daily `ቅርንጫፍ`; Finance approval | §5, §10 |
@@ -941,12 +987,12 @@ states, and never claims execution before confirmation. Styled like the existing
 | IC9 | Destination change returning a request to verification: unexecuted installments return to awaiting approval, earlier approvals invalidated, re-approval after re-verification and re-authorization; drafts stay drafts until authorization; executed installments, letters, records and history unchanged | §4, §6d |
 | IC10 | Recovery entitlement follows the request's single `debtor_company_id`; source-account ownership does not establish entitlement; no multi-company funding allocation in this feature; future model needs separate design and approval; historical contributions never guessed | §6c |
 | IC11 | Outage declarations group-wide by default or company-specific; record start, reason, declaring person, affected services and companies, restoration and end time; each company keeps its own emergency register | §6e |
-| F1 | **Finance-approved 2026-11-23:** write off only the outstanding unrecovered amount, Dr Unrecoverable payment loss / Cr Recovery receivable; no bank balance increase or fictitious recovery credit; all history preserved; Finance to confirm chart-of-accounts codes, mapping and journal implementation before production; the accounting treatment of withdrawing a write-off when a `NOT_RECOVERABLE` outcome is reopened (O6) is also pending Finance confirmation | §6c, §15 |
-| F2 | **Finance-approved 2026-11-23:** on reopening a fully recovered or cancellation-confirmed outcome, original entries preserved, separate correction entries for previously recognized recovery amounts where applicable, outstanding restored, status recalculated, later updates need evidence, reopening alone changes no bank balance; Finance to confirm journal accounts, correction entries and mapping before production | §6c, §15 |
-| R1 | One common standardized Amharic wording table for all four templates (Ethiopian dates and months, amounts in words, ETB and santim, thousand, million and billion), consistent across ASKU, Berbero, Daily and BEES; letterheads, branding and layout unchanged; **wording approved by Finance without corrections 2026-11-23**, except the later amount wording (†, `04` §8), **pending Finance confirmation**; templates easy to customize without rebuilding the application, controlled versions, approval history preserved | §10, §15 |
+| F1 | **Finance-approved 2026-11-23:** write off only the outstanding unrecovered amount, Dr Unrecoverable payment loss / Cr Recovery receivable; no bank balance increase or fictitious recovery credit; all history preserved; **automated journal feature deferred to the next update**, with its mapping and the accounting treatment of withdrawing a write-off; no mapping invented | §6c, §15 |
+| F2 | **Finance-approved 2026-11-23:** on reopening a fully recovered or cancellation-confirmed outcome, original entries preserved, separate correction entries for previously recognized recovery amounts where applicable, outstanding restored, status recalculated, later updates need evidence, reopening alone changes no bank balance; no journal account or mapping is invented | §6c, §15 |
+| R1 | One common standardized Amharic wording table for all four templates (Ethiopian dates and months, amounts in words, ETB and santim, thousand, million and billion), consistent across ASKU, Berbero, Daily and BEES; letterheads, branding and layout unchanged; **wording approved by Finance without corrections 2026-11-23**, except the later amount wording (†, `04` §8), decided in the sample-letter acceptance; templates easy to customize without rebuilding the application, controlled versions, approval history preserved | §10, §15 |
 | R2 | Identical standardized Amharic wording in all four templates for the beneficiary bank and branch, and for the Telebirr B2B beneficiary's short code (registered name not printed, T4); branding and layouts kept; **approved by Finance without corrections 2026-11-23** | §10, §15 |
 | R3 | Finance approval mandatory for all four rendered PDF templates before production (company name, letterhead and branding; beneficiary and bank information; Amharic wording and amount conversion; embedded Noto Serif Ethiopic; alignment, spacing, wrapping and layout; A4 print quality; correct company-specific numbering); no template activated before its rendered sample is approved; **extended by M2** to every emergency letter template and its controlled offline copy; **approved by Finance 2026-11-23 subject to its review of sample letters before production use (pending)** | §10, §6e, §15 |
-| R4 | Interim short-code rule approved and active: required, no whitespace, no numeric-only, prefix or length restriction; Ethio Telecom confirmation pending; any official format is adopted through a separately reviewed change | §3, §15 |
+| R4 | Interim short-code rule approved and active: required, no whitespace, no numeric-only, prefix or length restriction; variable length (6, 8 or 10 digits depending on Telebirr); no external confirmation needed for the first release (2026-11-23); any official format is adopted through a separately reviewed change | §3, §15 |
 | E1 | System Admin may initiate and approve its own company abbreviation correction; no Finance Manager approval required; old and new abbreviation, reason, evidence, System Admin identity, date and time recorded; prospective only; historical numbers and issued PDFs never changed; complete audit trail | §11 |
 | T1 | Legacy obligations classified from verified historical records and bank evidence as `LEGACY_ALREADY_DEBITED` (never another debit; historical debit and letter references kept) or `LEGACY_NOT_DEBITED` (new authorization and execution; exactly one debit per new execution; new company-specific number); documentary installments never debit or generate letters; missing, conflicting or ambiguous evidence flagged for manual review, never guessed; no exactly-one-debit assumption; integrity checks prevent duplicate debits; request-level reconciliation distinguishes historical debits, documentary records and new executions | §6a |
 | T2 | All emergency letters take their number from the issuing company's controlled pre-numbered paper register, during an outage and in the urgency case alike; number allocated before the letter; never reused; registered in ABIG-PMS after restoration or when normal processing resumes; original number and records preserved | §6e |
@@ -957,14 +1003,14 @@ states, and never claims execution before confirmation. Styled like the existing
 | T1a | Emergency payments linked to legacy obligations: `LEGACY_ALREADY_DEBITED` never debited again; `LEGACY_NOT_DEBITED` debited only through the approved authorization and execution workflow, exactly once; unclassified obligations neither executed nor debited until classification is supported by evidence; emergency transaction, link and audit history preserved without duplicate payment or tax reporting (clarifications X1, X2: not applicable to the verified clean-start baseline, T5) | §6e |
 | C5a | Reversal restores only the reservation consumed by the original execution; none created when none was consumed (no-debit legacy executions, emergency payments without a linked request); original execution and reversal remain separate immutable records | §6c |
 | T4 | Telebirr B2B letters print only the beneficiary's short code, never the registered name, which is not required; same in all four templates; short code mandatory, non-empty, no whitespace, no other restriction | §3, §10 |
-| T5 | ~~Clean-start prerequisite: `abig_treasury` cleaned and reconciled before implementation, evidenced by a Finance-approved reconciliation report~~ **Revised 2026-11-22 by the user:** (1) authorized reset of the development database `abig_treasury`, executed 2026-11-22 after a verified backup and a passing rehearsal; (2) verified clean testing baseline: no payment request, balance log entry, reservation or legacy obligation, integrity checks zero, structure and migration history unchanged, demo master data retained as test fixtures; (3) ABIG-PMS implementation needs the user's separate authorization (not given); (4) production-readiness requirements separate and unchanged. A legacy obligation discovered or proposed for migration fails the clean-start condition (implementation stops until it is resolved or a separate exception decision is explicitly approved); T1, T1a, C5a and T3c safeguards retained (production target set by M3) | §6a, §15 |
+| T5 | ~~Clean-start prerequisite: `abig_treasury` cleaned and reconciled before implementation, evidenced by a Finance-approved reconciliation report~~ **Revised 2026-11-22 by the user:** (1) authorized reset of the development database `abig_treasury`, executed 2026-11-22 after a verified backup and a passing rehearsal; (2) verified clean testing baseline: no payment request, balance log entry, reservation or legacy obligation, integrity checks zero, structure and migration history unchanged, demo master data retained as test fixtures; (3) ABIG-PMS implementation needs the user's separate authorization (given 2026-11-23 for Phase 1 only); (4) production-readiness requirements separate and unchanged. A legacy obligation discovered or proposed for migration fails the clean-start condition (implementation stops until it is resolved or a separate exception decision is explicitly approved); T1, T1a, C5a and T3c safeguards retained (production target set by M3) | §6a, §15 |
 | H1 | Current roles (approved 2026-11-22): `VERIFIER` is an obsolete role name since the 2026-10-27 role refactor; `FINANCE_MANAGER` carries the Verifier function; `OWNER_FM` is a deliberately defined combined role with the combined permissions of `OWNER` and `FINANCE_MANAGER`, including reversal, recovery and template approval; I2 preserved absolutely: a user holding the Authorizer function never approves installment amounts, whatever combined role it holds; separation of duties unchanged | §12b |
 | M1 | Emergency request lifecycle (approved 2026-11-22): an `EMERGENCY` request is a separate emergency transaction record, never marked authorized to satisfy normal execution rules; reversing a linked emergency execution restores the linked normal request's remaining amount; reversing an unlinked one changes no normal request's remaining amount; a replacement is a new emergency execution with a new paper-register number, separate execution and audit records and the emergency authorization controls applied again; C5a preserved | §6e |
 | M2 | Emergency templates (approved 2026-11-22): R3 Finance approval covers the four normal company templates and every emergency letter template before production; approved emergency templates available as controlled printable offline copies when ABIG-PMS is unavailable; Finance Manager custodian of the paper register; numbers allocated before the letter and never reused; spoiled and voided numbers need supporting evidence; offline templates never generate or allocate numbers | §6e, §10, §15 |
 | M3 | Production target (approved 2026-11-22): go-live starts with a fresh, dedicated production database, never a restore or clone of the development database; approved master data (companies, users, roles, bank accounts, suppliers, access grants) provisioned or migrated through a controlled, verified process; no historical payment requests, installments, executions or legacy obligations imported; rehearsal on a production-like fresh database; before go-live production is verified to contain no unresolved legacy obligation, and go-live stops and the legacy safeguards apply if one is found | §6a, §15 |
-| X5 | **Finance-approved 2026-11-23, Option A:** full consumed reservation restored; current balance unchanged; shortfall recorded and displayed; submissions blocked on an affected shared account for every company; `LEGACY_NOT_DEBITED` re-authorization blocked; Finance Managers alerted and coordinate; audited. Unshared accounts: project recommendation, **pending Finance confirmation** (current application behaviour) | §6c, §15 E |
-| X6 | **Finance-approved 2026-11-23, Option B:** closed request stays closed, restored amount historical and excluded; new request under normal approvals; partial and several replacements allowed within a tracked cumulative limit; obligation counted once; no execution until recovery is confirmed or the bank confirms the debit did not occur; same rules for rejected requests | §6c, §15 E |
-| RM | **Finance-approved 2026-11-23:** separate Recovery module linked to the original payment, execution, reversal, debtor company and bank account; Accountants record, Finance Managers manage and confirm; partial recovery reduces the hold proportionally, each recovery and hold adjustment recorded separately; `NOT_RECOVERABLE` hold release only after Finance approval and accounting treatment are completed; cancelled replacement keeps the hold; reopening preserves originals; recovery reporting; no automatic replacement execution | §6c |
+| X5 | **Finance-approved 2026-11-23, Option A:** full consumed reservation restored; current balance unchanged; shortfall recorded and displayed; submissions blocked on an affected shared account for every company; `LEGACY_NOT_DEBITED` re-authorization blocked; Finance Managers alerted and coordinate; audited. **Unshared accounts included (P1, Finance-approved)** | §6c, §15 E |
+| X6 | **Finance-approved 2026-11-23, Option B:** closed request stays closed, restored amount historical and excluded; new request under normal approvals; partial and several replacements allowed within one cumulative cap (P11, P14); ordinary new requests after full recovery or for a confirmed recovered portion, with the recovery-case lock (P14); obligation counted once; no execution until recovery is confirmed or the bank confirms the debit did not occur, except under the three `NOT_RECOVERABLE` conditions (P3); same rules for rejected requests | §6c, §15 E |
+| RM | **Finance-approved 2026-11-23:** separate Recovery module linked to the original payment, execution, reversal, debtor company and bank account; Accountants record, Finance Managers manage and confirm; partial recovery reduces the hold proportionally, each recovery and hold adjustment recorded separately; `NOT_RECOVERABLE` hold release only after Finance approval and accounting treatment are completed; cancelled replacement keeps the hold, with the `NOT_RECOVERABLE` exception (P10); reopening preserves originals; recovery reporting; no automatic replacement execution | §6c |
 | EM | **Finance-approved 2026-11-23:** emergency replacement through the emergency process: own authorization, new manually allocated number, never reused; relationship between the original emergency payment, reversal and replacement maintained (confirms M1) | §6e |
 | DV | **Finance permission 2026-11-23:** implementation and testing of X5/X6 behaviour and the Recovery module in an isolated development/demo environment, urgently; not production approval, and not the user's implementation authorization (T5) | §15 G |
 
@@ -972,8 +1018,8 @@ states, and never claims execution before confirmation. Styled like the existing
 ### 15. Implementation gate and remaining items before production
 
 Every business decision listed in §14 is made, including IC1–IC11, E1, T1–T5, T3a–T3c with its two clarifications, T1a, C5a, H1 and M1–M3. Before any
-implementation begins, the T5 gate (G) must be met. What remains before production is listed below by kind: Finance confirmations (B),
-external sign-offs (C), clarifications (D), remaining X5/X6 confirmations (E) and the production go-live requirements (M3). Nothing here is answered by assumption in this specification.
+implementation begins, the T5 gate (G) must be met. What remains before production is listed below by kind: deferred accounting (B), the
+one Finance approval blocker (C), clarifications (D), decisions and open points (E) and the mandatory production-release conditions (H). Nothing here is answered by assumption in this specification.
 
 **G. Implementation gate (T5): before any implementation begins** (not a production-release item; GO/NO-GO in `02` §0a)
 
@@ -981,31 +1027,34 @@ external sign-offs (C), clarifications (D), remaining X5/X6 confirmations (E) an
 |---|---|---|
 | Development database `abig_treasury` reset on the user's explicit authorization | Verified backup and disposable restore, passing rehearsal, execution log; committed 2026-11-22 16:00:02 EAT (`03` §7a) | **Done** |
 | Verified clean testing baseline: no payment request, balance log entry, reservation or legacy obligation; integrity checks zero; no orphaned rows; structure and migration history unchanged | Post-reset verification, 2026-11-22 (§6a, `03` §7a) | **Met**; re-verified by the migration pre-check (`03` §7a) |
-| ABIG-PMS implementation separately authorized by the user | Finance's permission for isolated development and testing of X5/X6 and the Recovery module is recorded (register §8); the user's own authorization of ABIG-PMS implementation, which T5 requires, is separate | **Not given** |
+| ABIG-PMS implementation separately authorized by the user | Finance's permission for isolated development and testing of X5/X6 and the Recovery module is recorded (register §8); the user's own authorization of ABIG-PMS implementation, which T5 requires, is separate | **Given for Phase 1 only** (2026-11-23), isolated development/test environment; later phases after further review |
 
 If an unresolved legacy obligation is discovered or proposed for migration, the clean-start condition fails and implementation does not
 proceed until it is resolved or the user explicitly approves a separate exception-handling decision.
 
 **Urgency (Finance, 2026-11-23).** Finance wants to start using the application as soon as possible. A proposed first usable release, its
-dependencies and its blockers are in `02` §1b; its scope is to be confirmed (P13). Urgency removes no control: separation of duties, verification and authorization,
+dependencies and its blockers are in `02` §1b; Finance approved a phased approach (P13), the composition is the project's recommendation. Urgency removes no control: separation of duties, verification and authorization,
 financial-integrity and duplicate-payment protections, immutable audit history, shared-account protections, Finance acceptance and the
 production release controls all stay.
 
-**B. Approved business rule; Finance confirmation required before production**
+**B. Accounting scope of the initial release** (no Finance approval blocker)
 
-| Ref | Approved principle | Finance must confirm |
+| Ref | Approved principle | Initial release |
 |---|---|---|
-| F1 | `NOT_RECOVERABLE` write-off of the outstanding amount only: Dr Unrecoverable payment loss / Cr Recovery receivable (§6c); **principle Finance-approved 2026-11-23** | Actual chart-of-accounts codes, account mapping and journal implementation; how and when the "Recovery receivable" named in the principle is carried for an outstanding recovery; the accounting treatment of withdrawing a write-off when a `NOT_RECOVERABLE` outcome is reopened (O6) |
-| F2 | Reopening a fully recovered or cancellation-confirmed outcome creates separate correction entries for previously recognized recovery amounts; reopening alone changes no bank balance (§6c); **principle Finance-approved 2026-11-23** | Exact journal accounts, correction entries and ledger mapping |
+| F1 | `NOT_RECOVERABLE` write-off of the outstanding amount only: Dr Unrecoverable payment loss / Cr Recovery receivable (§6c); **principle Finance-approved 2026-11-23** | **Automated journal feature deferred to the next update**, with the chart-of-accounts codes, mapping, the carrying of the Recovery receivable and the withdrawal of a write-off on reopening (O6). No mapping is invented or hardcoded. Dependencies: `02` §1b |
+| F2 | Reopening a fully recovered or cancellation-confirmed outcome: originals preserved, separate auditable correction entries; reopening alone changes no bank balance (§6c); **principle Finance-approved 2026-11-23** | Applies. No journal account or ledger mapping is invented; missing mappings are not a release blocker |
 
-**C. Finance approval recorded or external sign-off pending**
+**C. The only remaining Finance approval blocker: sample-letter review and acceptance (R3)**
 
-| Ref | Approved | Still required | Until then |
+Status: **pending; no Finance review or acceptance recorded.** One acceptance covers the review items SL1–SL8 of the register (§9). No template is activated,
+no production letter and no controlled offline emergency copy is issued before it.
+
+| Ref | Approved | Settled by the sample-letter acceptance | Until then |
 |---|---|---|---|
-| R1 | One common standardized Amharic wording table for all four templates (**Finance-approved without corrections, 2026-11-23**) | The billion wording (`04` §8 records none) and the exact approved table kept on file; **confirmation of the changed amount wording** (†, `04` §8: santim in words, closing `ብቻ` also for whole amounts, `ሺህ`, `ሃያ`; whether `ሀምሳ` changes too); P12 for later changes | No billion word is invented; the † wording is not approved for production; letters not used in production until the sample review (R3) |
-| R2 | Identical standardized wording for beneficiary bank and branch, and for the Telebirr B2B beneficiary's short code only (T4) (**Finance-approved without corrections, 2026-11-23**) | The exact approved sentences kept on file: this specification does not contain them | Templates cannot be built to unrecorded sentences |
-| R3 | Finance approval of every rendered PDF template before production: the four normal company templates and every emergency letter template (M2) (**approved 2026-11-23 subject to sample review**) | Sample letters reviewed and accepted by Finance (normal and emergency drafts prepared 2026-11-23, with open wording points; the emergency wording is the project's proposal, §6e), for each normal and emergency template, with its controlled offline copy; the number and final wording of the emergency templates are pending Finance confirmation | No template activated; no production letters; no controlled offline emergency copy issued |
-| R4 | Interim short-code rule: required, no whitespace, no other restriction (approved and **active**) | Ethio Telecom confirms the official format | Not a production blocker: the interim rule stays in force; any change through a separately reviewed specification change |
+| R1 | One common standardized Amharic wording table for all four templates (**Finance-approved without corrections, 2026-11-23**) | The approved table kept on file and the billion wording (`04` §8 records none); the changed amount wording (†, `04` §8: santim in words, closing `ብቻ` also for whole amounts, `ሺህ`, `ሃያ`; whether `ሀምሳ` changes too) (SL5) | No billion word is invented; the † wording is not Finance-approved |
+| R2 | Identical standardized wording for beneficiary bank and branch, and for the Telebirr B2B beneficiary's short code only (T4) (**Finance-approved without corrections, 2026-11-23**) | The exact approved sentences kept on file: this specification does not contain them (SL3, SL4) | Templates cannot be built to unrecorded sentences |
+| R3 | Finance approval of every rendered PDF template before production: the four normal company templates and every emergency letter template (M2) (**approved 2026-11-23 subject to sample review**) | Review and acceptance of every normal and emergency sample; the proposed emergency wording and the number of emergency templates; company differences; blank forms and offline-copy controls; printed check (SL1, SL2, SL6–SL8) | Samples stay samples |
+| R4 | Short-code rule: required, no whitespace, no length, prefix or numeric-format restriction (**active**) | Only the short-code sentence (SL4); **no external confirmation is needed** | The rule stays in force; any change through a separately reviewed specification change |
 
 **D. Clarifications** (the specification assumes no answer; the affected behaviour is not built until confirmed)
 
@@ -1022,26 +1071,36 @@ before any affected path is built. The T1 and T1a refusals stay specified in eve
 | X3 | **Clean-start cut-off.** A reconciliation report is prepared as at a point in time while `abig_treasury` stays in use; how activity after the report is brought within the baseline was not stated | T5 (original) | No reconciliation report is used: the baseline is the database as verified after the reset. Activity after the reset is re-checked by the migration pre-check (`03` §7a) |
 | X4 | **Resolution criteria and requests in process at cut-over.** The data by which an obligation is verified as resolved, and the treatment of AUTHENTICATED requests not yet reconciled and of RESERVED and VERIFIED requests at cut-over, were not stated | T5 (original), D6 | No payment request of any state existed after the reset, so nothing was in process and nothing needs resolution criteria |
 
-**E. X5 and X6: decided by Finance on 2026-11-23; remaining confirmations**
+**E. X5, X6 and recovery: decided points and open points**
 
-X5 (Option A) and X6 (Option B) are Finance-approved (register; `06` keeps the alternatives put to Finance and records the decision). Production release stays blocked until the confirmations below that concern built behaviour are settled, the tests (`05` §6d)
-pass and every other gate is met. Nothing below is answered by assumption; the interim behaviour named is the stricter one or today's.
+X5 (Option A) and X6 (Option B) are Finance-approved (register; `06` keeps the alternatives put to Finance and records the decision). **Decided
+since (Finance-approved, 2026-11-23):** P1 (unshared accounts included), P3 (replacement after `NOT_RECOVERABLE` under three conditions), P10 (hold after a
+cancelled replacement), P11 (cumulative cap), P12 (wording changes), P13 (phased release), P14 (recovery, eligibility, lock and remaining obligation; it also settles P2).
 
-| Ref | Still to confirm with Finance | Until confirmed |
+**Open points.** They are not Finance approval blockers; nothing is answered by assumption, and the interim behaviour named is the stricter one or today's.
+A function whose open point leaves it unusable is not enabled in production until the point is clarified.
+
+| Ref | Open point | Interim behaviour |
 |---|---|---|
-| P1 | Whether the shortfall block also applies to **unshared accounts** (register §9), and that "account" covers wallets and cash accounts as well as bank accounts | Current application behaviour kept as the default of a setting (§6c); not described as Finance-approved |
-| P2 | Whether a partial replacement may be **executed** after only a partial recovery | Not executed before Fully recovered or Cancellation confirmed |
-| P3 | **Conflict between two Finance-approved rules:** after `NOT_RECOVERABLE` and hold release a replacement "may then proceed" (register §5 item 4), but no replacement is executed until recovery is confirmed or the bank confirms that the debit did not occur (§4 item 7). Whether `NOT_RECOVERABLE` permits **execution** | May be initiated, verified and authorized; not executed |
-| P4 | Finance approval and accounting treatment must be completed before a `NOT_RECOVERABLE` hold is released (register §5 item 3). Who gives that approval (the confirming Finance Manager alone, or a second person), and what counts as completed accounting treatment (the recorded F1 event, or the journal posted to mapped accounts) | Release not enabled |
+| P4 | Who gives the "required Finance approval" of the `NOT_RECOVERABLE` conditions (the confirming Finance Manager alone, or a second person), and what evidences **completed accounting treatment** while F1's journal feature is deferred | The P3 and P10 exceptions are specified and tested, but not enabled in production |
 | P5 | Whether reopening a completed recovery (U8) re-creates a hold already released | No hold re-created |
-| P6 | A request cancelled **after** one of its executions was reversed releases its whole remainder, restored amount included (`CANCEL_RELEASE`). Register §5 item 6 speaks of a **replacement** request being cancelled; whether it was meant to cover the original request too | Only the replacement-request case follows register §5 item 6 |
-| P7 | Whether the execution condition (X6 item 8) and the cumulative limit also apply to **emergency** replacements | Emergency process as approved; not assumed either way |
+| P6 | A request cancelled **after** one of its executions was reversed releases its whole remainder, restored amount included (`CANCEL_RELEASE`). P10 and register §5 item 6 speak of a **replacement** request; whether the original request is meant too | Only the replacement-request case follows register §5 item 6 |
+| P7 | Whether the execution condition (X6 item 8) and the cumulative cap also apply to **emergency** replacements | Emergency process as approved; not assumed either way |
 | P8 | Whether a Finance Manager may confirm recovery information that the same person recorded | C6 unchanged: one Finance Manager confirms |
 | P9 | How the proportional hold reduction is rounded where the hold differs from the reversed amount | `04` §9 states a proposal; equal amounts need no rounding |
-| P10 | **Conflict between two Finance-approved rules:** after a replacement request is cancelled the hold is released "only" on confirmed recovery or on the bank's confirmation (register §5 item 6); §5 item 3 also allows release after `NOT_RECOVERABLE`. Whether §5 item 3 still applies once a replacement was cancelled | Hold kept (release after `NOT_RECOVERABLE` is not enabled, P4) |
-| P11 | How the "eligible reversed amount" (for example after a recovery, a partial write-off or a cancellation) and the "underlying outstanding obligation" of a closed request are calculated for the cumulative limit | Neither formula is assumed: the reversed amount is the upper limit in development, and replacement requests are not used in production until this is answered |
-| P12 | Who approves a later change to the wording table common to all templates, and whether it requires every template to be approved again (R1, Q9) | Any change is a new version, and no template uses it until that template has been approved again |
-| P13 | Scope of the first usable release (`02` §1b), including whether the emergency procedure may follow it and whether F1/F2 mapping may wait while the functions that need it are switched off | Nothing is released on a reduced scope; every blocker in `02` §10 stands |
+| P15 | P12: which roles are "authorized Finance personnel" and the "designated Finance approver"; whether they must be two people; whether a change to the common wording requires every template to be approved again | Two different people; no role granted yet; a template keeps its wording version until it is approved again (Q9) |
+| P18 | P14.4: by what facts two requests are recognized as the **same underlying obligation** when the second does not declare it (for example debtor company, payee, invoice) | To be settled before Phase 4a is built; no linked or recovered-portion route is enabled without the lock |
+| P19 | Effect of reopening a recovery (U8) after an ordinary request under P14.2 or P14.3 was submitted or paid | The reopening is recorded (U8); no new ordinary or linked request beyond the recalculated amounts |
+| P16 | "Finance-approved reconciliation evidence" as a release condition, although T5 (revised 2026-11-22) replaced the reconciliation report by the reset and M3 imports no historical data | Listed as a condition in H; not marked complete |
+| P17 | `docs/OPERATIONS.md` requires a written Treasury and Finance sign-off of the policy defaults before go-live; whether that counts as a Finance approval | Kept in H as an existing release check |
+
+**H. Mandatory production-release conditions** (register §9 B). Technical and operational, not Finance approval blockers, and not met by the sample-letter
+acceptance. Each is complete only when its evidence is recorded (`05` §15); **none is complete now.**
+- Technical testing and test evidence; migration and deployment checks; production-like rehearsal (`02` Phase 8).
+- Fresh, dedicated production database and controlled, verified master-data provisioning (below).
+- Legacy cleanup/reconciliation prerequisite and documented Finance-approved reconciliation evidence (P16).
+- Backup and restore readiness; security, access-control and operational checks; the other checks of `docs/OPERATIONS.md` (P17).
+- Operational readiness of the offline emergency procedure; owner approval of the release.
 
 **Production go-live requirements (M3)**
 - A fresh, dedicated ABIG-PMS production database, never a restore or clone of the development database.
@@ -1054,7 +1113,7 @@ pass and every other gate is met. Nothing below is answered by assumption; the i
   (T1, T1a, C5a, T3c) apply before proceeding.
 - None of this has happened yet.
 
-All other design points are decided: T1–T5, T3a–T3c, T1a, C5a, H1, M1–M3, X5 and X6 (§14), except the confirmations in E. X1–X4
+All other design points are decided: T1–T5, T3a–T3c, T1a, C5a, H1, M1–M3, X5, X6, P1–P3 and P10–P14 (§14, register), except the open points in E. X1–X4
 are not applicable to the verified clean-start baseline. A separate exception-handling decision would be needed only if a legacy
 obligation is ever carried into ABIG-PMS.
 

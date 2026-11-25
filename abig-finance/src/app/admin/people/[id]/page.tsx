@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageHeader } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { companyList, isUuid, personDetail, roleLimit, roleList, signedInLocked, type AdminRole } from "@/lib/admin";
+import { companyLabel, companyList, companyStatus, deactivationImpact, isUuid, joinableCompanies, personDetail, roleLimit, roleList, signedInLocked, type AdminRole } from "@/lib/admin";
 import { withUser } from "@/lib/db";
 import { requireAccess } from "@/lib/rbac";
 import { requireMe } from "@/lib/session";
@@ -21,10 +21,11 @@ const RoleChoices = ({ roles, chosen }: { roles: AdminRole[]; chosen: string[] }
 export default async function Person({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { id } = await params; const sp = await searchParams; const me = await requireMe(); requireAccess(me, "/admin");
   if (!isUuid(id)) notFound();
-  const d = await withUser(me.id, async (tx) => ({ person: await personDetail(tx, id), roles: await roleList(tx), companies: await companyList(tx) }));
+  const d = await withUser(me.id, async (tx) => ({ person: await personDetail(tx, id), roles: await roleList(tx), companies: await companyList(tx), impact: await deactivationImpact(tx, id) }));
   if (!d.person) notFound();
   const { user: u, members, grants } = d.person, self = u.id === me.id, active = d.roles.filter((r) => r.is_active), locked = signedInLocked(u);
-  const open = d.companies.filter((c) => c.is_active && !members.some((m) => m.company_id === c.id));
+  const closed = new Set(d.companies.filter((c) => companyStatus(c) === "INACTIVE").map((c) => c.id));   // deactivated: its people can be corrected, which does not reactivate it
+  const open = joinableCompanies(d.companies, members.map((m) => m.company_id));
   return (
     <>
       <p className="mute mb-2"><Link href="/admin?tab=users">Administration</Link> / {u.full_name}</p>
@@ -49,7 +50,7 @@ export default async function Person({ params, searchParams }: { params: Promise
         {members.length === 0 ? <p className="mt-0 text-sm text-muted-foreground">No company access.</p> : (
           <ul className="m-0 mb-3 flex list-none flex-col gap-2 p-0">{members.map((m) => (
             <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background p-3 text-sm">
-              <span><b>{m.company}</b><span className="block text-xs text-muted-foreground">{m.roles.join(", ") || "No role"}</span></span>
+              <span><b>{m.company}</b><span className="block text-xs text-muted-foreground">{m.roles.join(", ") || "No role"}{closed.has(m.company_id) && " · company deactivated"}</span></span>
               <span className="flex flex-wrap gap-2">
                 <ConfirmDialog title={`Roles in ${m.company}`} description={`Saving replaces ${u.full_name}'s roles in this company. A role limited to fewer companies is refused.`} confirmLabel="Save roles" cancelLabel="Leave them" action={setMembershipRoles} fields={{ user: u.id, company: m.company_id }} trigger={<Button variant="outline" size="sm">Change roles</Button>}><RoleChoices roles={active} chosen={m.role_ids} /></ConfirmDialog>
                 <ConfirmDialog title={`Remove ${m.company} access?`} description={`${u.full_name} will lose this company and everything in it. Their past actions stay on the record.`} confirmLabel="Remove access" cancelLabel="Keep access" destructive action={revokeMembership} fields={{ id: m.id, user: u.id }} trigger={<Button variant="outline" size="sm">Remove</Button>} />
@@ -59,7 +60,7 @@ export default async function Person({ params, searchParams }: { params: Promise
         )}
         {open.length > 0 && active.length > 0 && (
           <form action={setMembershipRoles} className="flex flex-col gap-3 border-t pt-3"><input type="hidden" name="user" value={u.id} />
-            <label className="f">Add to company<select name="company">{open.map((c) => <option key={c.id} value={c.id}>{c.legal_name}</option>)}</select></label>
+            <label className="f">Add to company<select name="company">{open.map((c) => <option key={c.id} value={c.id}>{companyLabel(c)}</option>)}</select></label>
             <RoleChoices roles={active} chosen={[]} /><div><SubmitButton variant="outline">Add to company</SubmitButton></div></form>
         )}
       </Card>
@@ -80,7 +81,9 @@ export default async function Person({ params, searchParams }: { params: Promise
           {locked && <ConfirmDialog title={`Unlock ${u.full_name}?`} description="They can try to sign in again straight away." confirmLabel="Unlock" cancelLabel="Leave locked" action={unlockUser} fields={{ user: u.id }} trigger={<Button variant="outline" size="sm">Unlock</Button>} />}
           {u.totp_enabled && <ConfirmDialog title={`Reset ${u.full_name}'s two-step sign-in?`} description="Their current device stops working. They set it up again at next sign-in." confirmLabel="Reset two-step" cancelLabel="Keep it" destructive action={resetMfa} fields={{ user: u.id }} trigger={<Button variant="outline" size="sm">Reset two-step</Button>} />}
           {!self && (u.is_active
-            ? <ConfirmDialog title={`Deactivate ${u.full_name}?`} description="They are signed out everywhere and cannot sign in. Their past actions stay on the record." confirmLabel="Deactivate" cancelLabel="Keep active" destructive action={setUserActive} fields={{ user: u.id, active: "0" }} trigger={<Button variant="outline" size="sm">Deactivate</Button>} />
+            ? <ConfirmDialog title={`Deactivate ${u.full_name}?`} description={`They are signed out everywhere and cannot sign in. Their past actions, access and roles stay on the record.${d.impact.length > 0 ? " These companies depend on them and are deactivated at the same moment. Their requests and history are kept, and their scheduled payments are held until each is repaired and reactivated." : " No active company depends on them."}`}
+                effect={d.impact.map((i) => ({ label: i.company, value: "will be deactivated" }))} confirmLabel="Deactivate" cancelLabel="Keep active" destructive action={setUserActive} fields={{ user: u.id, active: "0" }} trigger={<Button variant="outline" size="sm">Deactivate</Button>}>
+                <label className="f">Why<textarea name="reason" rows={2} required minLength={3} maxLength={1000} /></label></ConfirmDialog>
             : <ConfirmDialog title={`Reactivate ${u.full_name}?`} description="They can sign in again with the access they had." confirmLabel="Reactivate" cancelLabel="Leave deactivated" action={setUserActive} fields={{ user: u.id, active: "1" }} trigger={<Button variant="outline" size="sm">Reactivate</Button>} />)}
           {!self && (u.is_system_admin
             ? <ConfirmDialog title={`Remove ${u.full_name}'s administrator rights?`} description="They keep any company access they hold." confirmLabel="Remove admin" cancelLabel="Keep admin" destructive action={setAdmin} fields={{ user: u.id, on: "0" }} trigger={<Button variant="outline" size="sm">Remove admin</Button>} />

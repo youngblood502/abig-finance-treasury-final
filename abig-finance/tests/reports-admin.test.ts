@@ -169,8 +169,8 @@ describe("reports as each person", () => {
       expect(await fails(c, "INSERT INTO users (email, full_name) VALUES ('x@abig.test','X')")).toMatch(/row-level security/);
       expect(await fails(c, "INSERT INTO company_memberships (company_id, user_id) VALUES ($1,$2)", [BERBERO, user.meron])).toMatch(/row-level security/);
       expect(await fails(c, "INSERT INTO group_permission_grants (user_id, permission, company_id) VALUES ($1,'GROUP_REPORT_VIEW',$2)", [user.meron, BERBERO])).toMatch(/row-level security/);
-      expect(await fails(c, "SELECT admin_update_company($1,'X','0011223344','0911000000',true)", [ASKU])).toMatch(/./);
-      expect(await fails(c, "SELECT admin_create_company('NEWCO','New','0011223344','0911000000')")).toMatch(/./);
+      expect(await fails(c, "SELECT admin_update_company($1,'X','0011223344','0911000000')", [ASKU])).toMatch(/only a system administrator/);
+      expect(await fails(c, "SELECT admin_create_company('NEWCO','New','0011223344','0911000000')")).toMatch(/only a system administrator/);
     });
   });
   it("only an administrator can change roles, and no role can take what it must not hold", async () => {

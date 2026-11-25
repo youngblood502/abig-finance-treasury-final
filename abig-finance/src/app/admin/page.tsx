@@ -3,6 +3,7 @@ import { Flash } from "@/components";
 import { addVatRate, clearEmailSettings, createCompany, createRole, createUser, saveEmailSettings, saveWithholding, sendEmailTest, setDefaultVatRate, setVatRateActive, updateVatRate } from "../admin-actions";
 import { percentLabel } from "@/lib/tax";
 import { CompanyPanel, RolePanel, SecretNotice } from "@/components/admin/admin-parts";
+import { CompanyStatusBadge } from "@/components/admin/company-status";
 import { CompanyMark } from "@/components/company-mark";
 import { currentLogos } from "@/lib/company-logo";
 import { TabLinks } from "@/components/layout/tab-links";
@@ -13,7 +14,7 @@ import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-t
 import { PageHeader } from "@/components/ui/page-header";
 import { SidePanel } from "@/components/ui/side-panel";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { activity, companyList, emailSettings, notificationFilters, notificationList, notificationSummary, peopleList, permissionList, roleLimit, roleList, signedInLocked, systemSettings, taxSettings } from "@/lib/admin";
+import { activity, companyList, companyStatus, emailSettings, notificationFilters, notificationList, notificationSummary, peopleList, permissionList, roleLimit, roleList, signedInLocked, systemSettings, taxSettings } from "@/lib/admin";
 import { NotificationMonitor } from "@/components/admin/notifications";
 import { EMAIL_SECURITY } from "@/lib/mail-settings";
 import { withUser } from "@/lib/db";
@@ -48,9 +49,9 @@ async function People({ uid }: { uid: string }) {
 async function Companies({ uid }: { uid: string }) {
   const { companies, logos } = await withUser(uid, async (tx) => ({ companies: await companyList(tx), logos: await currentLogos(tx) }));
   const columns: DataColumn[] = [{ key: "logo", header: "Logo" }, { key: "name", header: "Company", primary: true, sortable: true }, { key: "code", header: "Code", sortable: true }, { key: "tin", header: "TIN" }, { key: "phone", header: "Phone" }, { key: "status", header: "Status" }, { key: "open", header: "" }];
-  const rows: DataRow[] = companies.map((c) => ({ id: c.id, search: `${c.legal_name} ${c.code} ${c.tin_number ?? ""}`, sort: { name: c.legal_name, code: c.code }, filters: { status: c.is_active ? "active" : "inactive" },
-    cells: { logo: <CompanyMark companyId={c.id} code={c.code} logo={logos.get(c.id) ?? null} size={32} />, name: <b>{c.legal_name}</b>, code: c.code, tin: c.tin_number ?? "", phone: c.phone ?? "", status: <Badge variant={c.is_active ? "default" : "destructive"}>{c.is_active ? "Active" : "Inactive"}</Badge>, open: <CompanyPanel c={c} logo={logos.get(c.id) ?? null} /> } }));
-  return <Panel><DataTable caption="Companies" columns={columns} rows={rows} searchable filters={[{ key: "status", label: "Status", options: [{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }] }]} emptyMessage="No companies yet." /></Panel>;
+  const rows: DataRow[] = companies.map((c) => ({ id: c.id, search: `${c.legal_name} ${c.code} ${c.tin_number ?? ""}`, sort: { name: c.legal_name, code: c.code }, filters: { status: companyStatus(c) },
+    cells: { logo: <CompanyMark companyId={c.id} code={c.code} logo={logos.get(c.id) ?? null} size={32} />, name: <b>{c.legal_name}</b>, code: c.code, tin: c.tin_number ?? "", phone: c.phone ?? "", status: <CompanyStatusBadge c={c} />, open: <CompanyPanel c={c} logo={logos.get(c.id) ?? null} /> } }));
+  return <Panel><DataTable caption="Companies" columns={columns} rows={rows} searchable filters={[{ key: "status", label: "Status", options: [{ value: "ACTIVE", label: "Active" }, { value: "SETUP_REQUIRED", label: "Setup required" }, { value: "INACTIVE", label: "Inactive" }] }]} emptyMessage="No companies yet." /></Panel>;
 }
 
 async function Roles({ uid }: { uid: string }) {
@@ -167,7 +168,7 @@ function AddAction({ tab }: { tab: string }) {
       <form action={createUser} className="mt-3 flex flex-col gap-3"><Field label="Full name" name="name" required /><Field label="Work email" name="email" type="email" required /><div><SubmitButton>Create with a temporary password</SubmitButton></div></form>
     </SidePanel>);
   if (tab === "companies") return (
-    <SidePanel title="Add a company" description="The code cannot be changed afterwards." trigger={<Button>Add a company</Button>}>
+    <SidePanel title="Add a company" description="The code cannot be changed afterwards. The company starts inactive: give it an account of its own and its people, then activate it." trigger={<Button>Add a company</Button>}>
       <form action={createCompany} className="mt-3 flex flex-col gap-3"><Field label="Code (capitals)" name="code" required pattern="[A-Z0-9_]{2,20}" /><Field label="Company name" name="name" required /><Field label="TIN number" name="tin" required pattern="[0-9A-Za-z\-]{6,20}" /><Field label="Phone" name="phone" required /><div><SubmitButton>Add company</SubmitButton></div></form>
     </SidePanel>);
   if (tab === "roles") return (

@@ -17,9 +17,8 @@ this note and the register differ, the register wins. Applied in `01` §6c, `02`
 
 | Part | Status |
 |---|---|
-| X5 Option A, for shared accounts; X6 Option B; partial and multiple replacements; recovery and hold rules; Recovery module; emergency replacement; rejected requests | **Finance-approved** |
-| X5 shortfall block on unshared accounts | **Project recommendation, pending Finance confirmation** (P1) |
-| Questions the decisions leave open | **Pending Finance confirmation** (register §12; `01` §15 E) |
+| X5 Option A, for shared and unshared accounts (P1); X6 Option B, with P3, P10 and P11; partial and multiple replacements; recovery and hold rules; Recovery module; emergency replacement; rejected requests | **Finance-approved** |
+| Open points the decisions leave (P4–P9, P18, P19) | **Open points**, not Finance approval blockers; interim behaviour in `01` §15 E |
 | Development and testing of X5/X6 and the Recovery module | Permitted by Finance in an isolated development/demo environment; **not production approval** |
 
 The facts below come from the specification documents. Where this note draws a consequence that the documents do not state in so many
@@ -45,8 +44,8 @@ no others:
   application already records this as the account's **shortfall**, `shortfall_amount = reserved balance − current balance` when positive
   (integrity check in `ops/verify-integrity.sql`; the specification refers to it as a "shortfall" in `01` §6c).
   **Correction (23 November 2026):** this note did not say that the application **already** refuses every new or larger reservation on any
-  account in shortfall, bank, wallet or cash, shared or unshared, and alerts the Finance Managers of every company with access. Finance's
-  open answer on unshared accounts (P1) therefore keeps or relaxes an existing control.
+  account in shortfall, bank, wallet or cash, shared or unshared, and alerts the Finance Managers of every company with access. Finance has
+  since decided that the block covers unshared accounts too (P1), which keeps that control.
 - **Current balance below the minimum buffer:** current balance < minimum buffer, regardless of reservations.
 
 A reversal never changes the current balance (C5); it changes only the reserved balance. So a reversal can make the available balance
@@ -282,8 +281,9 @@ Under the decisions taken, the following stay in force and may not be weakened:
 | Approving Finance representative | Not supplied | Not supplied |
 | Date | Feedback received 23 November 2026 | Feedback received 23 November 2026 |
 | Evidence | Recorded from the decision review; signed approval not held | Recorded from the decision review; signed approval not held |
-| Status | **Finance-approved** (Option A, shared accounts). Block on unshared accounts: **project recommendation, pending Finance confirmation** (P1) | **Finance-approved** (Option B and its additional rules) |
-| Still to confirm | P1 | P2–P7 and P9–P11 (P8 for the Recovery module); conflicts P3 and P10 (register §12) |
+| Status | **Finance-approved** (Option A, shared and unshared accounts, P1; the earlier "pending" status of unshared accounts is superseded) | **Finance-approved** (Option B and its additional rules; since extended by P3, P10 and P11) |
+| Later decisions (23 November 2026) | P1: the block applies to unshared accounts too | P3: replacement after `NOT_RECOVERABLE` under three conditions; P10: hold after a cancelled replacement, with the `NOT_RECOVERABLE` exception; P11 and P14: one cumulative cap, which confirmed recoveries reduce; ordinary new requests after full recovery or for a confirmed recovered portion; recovery-case lock; remaining obligation. P2 is settled by P14.3. The earlier conflicts P3 and P10 are resolved |
+| Open points | None | P4–P9, P18 and P19 (register §12); the `NOT_RECOVERABLE` exception waits for P4 |
 
-The decisions are incorporated in `01`–`05`. They authorize no production use: the sample-letter review, the accounting mappings, the open
-questions and every release check remain (register §9; `05` §15).
+The decisions are incorporated in `01`–`05`. They authorize no production use: the sample-letter acceptance (the only
+remaining Finance approval blocker) and every mandatory release condition remain (register §9; `05` §15).

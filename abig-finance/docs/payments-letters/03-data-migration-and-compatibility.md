@@ -9,13 +9,15 @@ Records that need a person's decision go to a **review list** (a read-only repor
 
 **Clean-start baseline (T5).** The development database `abig_treasury` was reset on the user's authorization on 2026-11-22 and verified
 as a clean testing baseline (§7a). These migrations are written only once ABIG-PMS implementation is separately authorized (`02` §0a;
-not given); they run on that baseline, and in production on a fresh, dedicated database (M3, §0); neither carries an unresolved legacy
+given on 2026-11-23 for Phase 1 only); they run on that baseline, and in production on a fresh, dedicated database (M3, §0); neither carries an unresolved legacy
 obligation.
 
-**Status of Finance decisions** ([07, the register](07-finance-decision-register.md)). **Finance-approved:** X5 Option A, X6 Option B, recovery and
-hold rules, Recovery module, emergency replacement, rejected requests, R1, R2, R3 (templates), F1, F2. **Project recommendation, pending Finance
-confirmation:** the X5 block on unshared accounts (P1). **Pending conditions:** sample-letter review, accounting mappings, Telebirr confirmation,
-production acceptance, P1–P13 (`01` §15 E). Development permission is **not** production approval and authorizes no migration run.
+**Status of Finance decisions** ([07, the register](07-finance-decision-register.md), source of truth). **Finance-approved:** X5 Option A for shared and unshared accounts
+(P1), X6 Option B with P3, P10, P11 and P14, recovery and hold rules, Recovery module, emergency replacement, rejected requests, R1, R2, R3 (templates), R4,
+F1, F2, wording changes (P12), phased release (P13). **Deferred feature:** F1's automated journal. **Only remaining Finance approval blocker:**
+sample-letter acceptance. The migration, rehearsal, provisioning and reconciliation steps here are **mandatory production-release conditions**, not
+Finance approval blockers; none is complete. **Open points:** `01` §15 E. Development permission is **not** production approval and authorizes no
+migration run.
 
 ---
 
@@ -35,6 +37,9 @@ production acceptance, P1–P13 (`01` §15 E). Development permission is **not**
 - **Go-live check:** before go-live the §7a pre-check verifies that production holds no unresolved legacy obligation; if one is found,
   go-live stops and the legacy safeguards (§7, T1, T1a, C5a, T3c) apply before proceeding.
 - None of this has happened: no production database exists yet, and the development reset (§7a) is not a production reconciliation.
+- **Reconciliation evidence (P16, open):** the release conditions name a legacy cleanup/reconciliation prerequisite with documented Finance-approved
+  reconciliation evidence. T5 (revised 2026-11-22) replaced the reconciliation report by the reset, and nothing historical is imported; how the
+  condition applies is to be clarified. It is not marked complete.
 
 ## 1. `destination_type` on payment requests
 
@@ -197,6 +202,23 @@ new. Whether each legacy obligation was actually debited is **not** assumed: it 
 - `activated_at`/`activated_by` added. The four existing active companies: `activated_at = created_at`, `activated_by = NULL`, audit entry
   `COMPANY_ACTIVATION_BACKFILLED`. Inactive (deactivated) companies: `activated_at = created_at`, still inactive.
 - New companies are created inactive from the release onward.
+- `20261124000000_company_activation_corrections` (CA1–CA7): adds `companies.activation_version` (0) and the table `company_setup_baseline` (empty between
+  transactions). It changes no stored row. It stops before any change if the first migration is missing or if it is already there.
+- **Existing active companies without the full setup (CA7)** stay active. `ops/verify-integrity.sql` lists them; they can be repaired and lose nothing they have.
+- `20261124000100_company_repair_and_person_deactivation` (P20–P22): functions, triggers and privileges only; no stored row is changed. The application role loses
+  `UPDATE (is_active)` on `users`, and on `company_memberships` `UPDATE (valid_to)` and `INSERT` of anything but company and person. The previous application
+  therefore cannot deactivate a person on the new schema (it fails, changing nothing).
+- `20261124000200_person_deactivation_hardening`: policies, functions, triggers, one check and one empty column (`payment_requests.schedule_held_version`); no stored row is
+  changed. It stops if an audit entry of a person's deactivation already names a company.
+- **Order of a release:** stop the website and the worker, back up, migrate, start the new version. The previous version must not run on the new schema: it cannot
+  edit or activate a company or deactivate a person (it fails and changes nothing). The migrations take short exclusive locks on `companies`, `users`,
+  `payment_requests`, `audit_events` and others; with the application stopped they take seconds. Downtime is needed; it is short. Details: [OPERATIONS.md](../OPERATIONS.md).
+- **Application and schema go together.** The corrections drop `admin_update_company` with five arguments and `admin_activate_company` with one. The
+  previous application on the new schema cannot edit or activate a company (it fails, changing nothing).
+- **Forward-only (CA5A).** No down migration. Backup, failure handling, decision points and restore: [RECOVERY.md](../RECOVERY.md), rehearsed on disposable
+  databases only.
+- **`prisma/schema.prisma` (CA5B)** describes the migrated database again and is compared with it by `tests/prisma-schema.test.ts`. It creates nothing: no
+  `prisma db push`, `migrate dev` or `migrate deploy`.
 
 ## 9. Letter numbering initialization
 
@@ -245,12 +267,14 @@ new. Whether each legacy obligation was actually debited is **not** assumed: it 
   `app_has_permission` already returns true for an active System Administrator); no `users.is_system_admin` value is changed by migration.
   The separation-of-duties exemption for the System Administrator (U3) is a function change, not a data change; no historical approval
   row is altered.
-- **X5, X6 and the Recovery module (Finance-approved 2026-11-23, except the unshared-account scope, P1).** No backfill and no change to existing rows: the new
+- **X5, X6 and the Recovery module (Finance-approved 2026-11-23).** No backfill and no change to existing rows: the new
   `execution_reversals` columns, `payment_requests.replaces_reversal_id` (NULL for every existing request), the `HOLD_RELEASE` entry kind,
-  `recovery_cases`, `recovery_entries`, `recovery_entry_reviews` and `recovery_hold_releases` start empty or unused. No historical
+  `recovery_cases`, `recovery_entries`, `recovery_entry_reviews`, `not_recoverable_clearances`, `recovery_hold_releases` and `underlying_obligations` start empty or unused, and the
+  P14 columns (`obligation_id`, `recovery_class` and its references) are NULL for every existing request; no obligation is inferred from history. No historical
   cancelled or rejected request receives a hold, a restored amount or a replacement link. `shortfall_amount`, the submission block and the
   shortfall alerts already exist and are kept; no shortfall is reconstructed for a past period, and an account already in shortfall is
-  listed (§12 item 12) and stays blocked as today. `shortfall_block_unshared` is added with the value that keeps today's behaviour (on).
+  listed (§12 item 12) and stays blocked as today. No setting is added: the block keeps applying to shared and
+  unshared accounts (P1).
   Permission `recovery:record` is granted to `ACCOUNTANT`, `FINANCE_MANAGER` and `OWNER_FM`; no Accountant receives
   `execution:recovery_confirm`. Outstanding reports gain the "open requests only" rule without any data change.
   Compatibility rules:
@@ -263,10 +287,12 @@ new. Whether each legacy obligation was actually debited is **not** assumed: it 
     are new records (F2).
   - **Notifications:** `ACCOUNT_SHORTFALL_ALERTED` is written only for alerts sent after the migration; past alerts are not reconstructed.
 - **Letter wording (R1).** `letter_wording_versions` starts with one `DRAFT` version. Entering the Finance-approved wording, unchanged, is an
-  audited step once the approved texts are on file; no migration approves a version or supplies a missing word (billion).
+  audited step once the approved texts are on file (sample-letter acceptance); no migration approves a version, grants the P12 permissions (P15) or
+  supplies a missing word (billion).
 - **Recovery entitlement (U9, IC10).** `execution_recoveries.entitled_company_id` (= the request's `debtor_company_id`) exists from the start;
   with no recovery rows at go-live there is nothing to backfill. No funding contributions are recorded or guessed. `recovery_accounting_events`
-  (F1, F2) starts empty, and its chart-of-accounts code columns stay empty until Finance confirms the mapping.
+  starts empty; in the initial release it holds F2 correction records only (the F1 journal feature is deferred), and no chart-of-accounts mapping is
+  created.
 - **Emergency payments (O9, U1, U5, IC2–IC6, IC11).** `emergency_outages`, `emergency_register_entries`, `emergency_payments` and
   `emergency_investigations` start empty. `payment_requests.request_kind` is backfilled `NORMAL` for every existing request; no existing
   request becomes `EMERGENCY` and no historical payment is converted into an emergency payment. The `workflow_state` value `EMERGENCY` and

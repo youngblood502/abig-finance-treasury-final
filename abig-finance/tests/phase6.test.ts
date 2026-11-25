@@ -48,7 +48,7 @@ describe("administration", () => {
   it("only an administrator can add or edit companies; TIN and phone are required, validated and audited", async () => {
     await as(user.meron, async (c) => {
       expect(await fails(c, "SELECT admin_create_company('NEWCO','New Co','5550001111','+251911223344')")).toMatch(/only a system administrator/);
-      expect(await fails(c, "SELECT admin_update_company($1,'X','5550001111','+251911223344',true)", [ASKU])).toMatch(/only a system administrator/);
+      expect(await fails(c, "SELECT admin_update_company($1,'X','5550001111','+251911223344')", [ASKU])).toMatch(/only a system administrator/);
     });
     await as(user.admin, async (c) => {
       expect(await fn(c, "admin_create_company", "NEWCO", "New Co PLC", "5550001111", "+251911223344")).toBeTruthy();
@@ -56,7 +56,7 @@ describe("administration", () => {
       expect(await fails(c, "SELECT admin_create_company('NEWC2','New Co 2','','+251911223344')")).toMatch(/TIN number is required/);
       expect(await fails(c, "SELECT admin_create_company('NEWC3','New Co 3','5550001113',' ')")).toMatch(/phone number is required/);
       expect(await fails(c, "SELECT admin_create_company('NEWC4','New Co 4','5550001111','+251911223344')")).toMatch(/duplicate key/); // TIN is unique
-      await c.query("SELECT admin_update_company($1,'ASKU Trading PLC','0099887766','+251 11 123 4567',true)", [ASKU]);
+      await c.query("SELECT admin_update_company($1,'ASKU Trading PLC','0099887766','+251 11 123 4567')", [ASKU]);
       expect((await rows(c, "SELECT legal_name, tin_number, phone FROM companies WHERE id=$1", [ASKU]))[0]).toEqual({ legal_name: "ASKU Trading PLC", tin_number: "0099887766", phone: "+251 11 123 4567" });
       expect(await rows(c, "SELECT 1 FROM audit_events WHERE action IN ('COMPANY_CREATED','COMPANY_UPDATED')")).toHaveLength(2);
     });

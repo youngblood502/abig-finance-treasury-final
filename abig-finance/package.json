@@ -4,11 +4,13 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build && npm run build:worker",
+    "build:isolated": "node ops/build-isolated.mjs",
     "build:worker": "esbuild src/worker/outbox.ts --bundle --platform=node --target=node20 --packages=external --outfile=dist/worker.js",
     "start": "next start",
     "worker": "node dist/worker.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "testdb:init": "node ops/test-db.mjs init",
     "testdb:start": "node ops/test-db.mjs start",
     "testdb:stop": "node ops/test-db.mjs stop",

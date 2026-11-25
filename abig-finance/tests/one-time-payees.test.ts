@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Client } from "pg";
-import { actAs, ASKU, AWASH, BD_HAWASSA, CBE, enterFigure, fails, fn, rows, S_ADDIS, S_HAWASSA, setupDb, user } from "./helpers";
+import { actAs, ASKU, AWASH, BD_HAWASSA, CBE, enterFigure, fails, fn, integritySql, rows, S_ADDIS, S_HAWASSA, setupDb, user } from "./helpers";
 import { protectAccountNumber } from "../src/lib/account-numbers";
 import { decryptSecret } from "../src/lib/crypto";
 import { protectIdNumber } from "../src/lib/payees";
@@ -341,7 +339,7 @@ describe("integrity check", () => {
     await tx(async (c) => {
       await approve(c, (await oneTimeDraft(c)).id);
       await approve(c, await supplierDraft(c, await bareSupplier(c), { method: "CASH", account: cash }));
-      const sql = readFileSync(join(__dirname, "../ops/verify-integrity.sql"), "utf8").replace(/^\\set.*$/m, "");
+      const sql = integritySql();
       expect((await c.query(sql)).rows.filter((r) => Number(r.violations) > 0)).toEqual([]);
     });
   });

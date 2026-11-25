@@ -6,15 +6,14 @@ import { auditRows, cashRows, outstandingRows, paymentRows, pendingRows, reportF
 import { listRequests, loadRequest, parseRequestFilters } from "../src/lib/requests";
 import { reconciliationWeek } from "../src/lib/reconciliation";
 import { accountList } from "../src/lib/treasury-screens";
-import { actAs, ASKU, authorized, AWASH, BERBERO, CBE, fails, fn, mk, rows, setupDb, user } from "./helpers";
+import { actAs, ASKU, authorized, AWASH, BERBERO, CBE, DEACTIVATE, fails, fn, mk, REACTIVATE, rows, setupDb, user } from "./helpers";
 
 // ASKU's history: a cheque from its own Awash account, paid and closed in a locked reconciliation. BEES owns the CBE account that Berbero and ASKU also use;
 // Berbero has a payment on it that is authenticated and not yet paid. Deactivating a company must keep all of that readable and the CBE payment payable.
 const BEES = "c0000000-0000-4000-8000-000000000003";
 const tx = (c: Client): Tx => ({ q: async (sql, p) => (await c.query(sql, p as unknown[])).rows });
-const deactivate = (company: string, name: string, tin: string, phone: string) => `SELECT admin_update_company('${company}', '${name}', '${tin}', '${phone}', false)`;
-const ASKU_OFF = deactivate(ASKU, "ASKU PLC", "0011223344", "+251911000001"), BEES_OFF = deactivate(BEES, "BEES PLC", "0033445566", "+251911000003");
-const BERBERO_OFF = deactivate(BERBERO, "Berbero Petrochemical PLC", "0022334455", "+251911000002");
+const deactivate = (company: string) => DEACTIVATE.replaceAll("$1", `'${company}'`);
+const ASKU_OFF = deactivate(ASKU), BEES_OFF = deactivate(BEES), BERBERO_OFF = deactivate(BERBERO);
 
 let owner: Client; let as: Awaited<ReturnType<typeof setupDb>>["as"];
 let paid: string, paidNo: string, week: string, berberoPay: string;
@@ -34,7 +33,7 @@ const seen = (who: string) => as(who, async (c) => {
     request: r && { restricted: r.restricted, state: r.r.workflow_state, payee: r.r.payee, approvals: r.approvals.map((a) => [a.action, a.full_name]) },
     list: (await listRequests(t, parseRequestFilters({}), null)).map((x) => [x.request_no, x.payee, x.workflow_state]).sort(),
     pending: await pendingRows(t), payments: await paymentRows(t, f), outstanding: await outstandingRows(t), weeks: await weekRows(t, f), cash: await cashRows(t),
-    audit: (await auditRows(t, { q: null }, 5000)).filter((e) => e.action !== "COMPANY_UPDATED").map((e) => JSON.stringify(e)).sort(),         // one transaction shares a timestamp, so the order among them is not fixed
+    audit: (await auditRows(t, { q: null }, 5000)).filter((e) => e.action !== "COMPANY_DEACTIVATED").map((e) => JSON.stringify(e)).sort(),         // one transaction shares a timestamp, so the order among them is not fixed
   };
 });
 const PEOPLE = { admin: user.admin, meron: user.meron, dawit: user.dawit, kebede: user.kebede, samuel: user.samuel, abebe: user.abebe, nardos: user.nardos, selam: user.selam };
@@ -112,7 +111,7 @@ describe("a deactivated company's records", () => {
 
   it("are deactivated, with the change in the audit trail", async () => {
     expect((await rows(owner, "SELECT is_active a FROM companies WHERE id IN ($1,$2) ORDER BY code", [ASKU, BEES])).map((r) => r.a)).toEqual([false, false]);
-    expect((await rows(owner, "SELECT count(*)::int n FROM audit_events WHERE action = 'COMPANY_UPDATED' AND metadata->'active' = '[true,false]'"))[0].n).toBe(2);
+    expect((await rows(owner, "SELECT count(*)::int n FROM audit_events WHERE action = 'COMPANY_DEACTIVATED' AND metadata->'active' = '[true,false]'"))[0].n).toBe(2);
   });
   it("stored data is untouched: requests, balances, weeks, lines, approvals and accounts", async () => { expect(await ledger()).toEqual(stored); });
   it.each(Object.keys(PEOPLE))("%s reads exactly what they read before", async (n) => {
@@ -123,7 +122,7 @@ describe("a deactivated company's records", () => {
       expect((await rows(c, "SELECT app_account_access($1) a, app_account_access($2) b", [AWASH, CBE]))[0]).toEqual({ a: "FULL", b: "FULL" });
       const w = (await reconciliationWeek(tx(c), week, user.admin))!;
       expect([w.access, w.summary.status, Number(w.summary.closing), w.payments.map((p) => [p.request_no, p.reference])]).toEqual(["FULL", "LOCKED", 2900000, [[paidNo, "STMT-DEACT"]]]);
-      const audit = (await auditRows(tx(c), { q: null }, 200, ASKU)).filter((e) => e.action !== "COMPANY_UPDATED");
+      const audit = (await auditRows(tx(c), { q: null }, 200, ASKU)).filter((e) => e.action !== "COMPANY_DEACTIVATED");
       expect(audit.length).toBeGreaterThan(0); expect(audit.every((e) => e.actor !== null)).toBe(true);
     });
   });
@@ -153,7 +152,7 @@ describe("a deactivated company's records", () => {
   });
   it("can be reactivated", async () => {
     await owner.query("BEGIN"); await actAs(owner, user.admin);
-    await owner.query("SELECT admin_update_company($1,'ASKU PLC','0011223344','+251911000001',true)", [ASKU]); await owner.query("COMMIT");
+    await owner.query(REACTIVATE, [ASKU]); await owner.query("COMMIT");
     expect((await rows(owner, "SELECT is_active a FROM companies WHERE id = $1", [ASKU]))[0].a).toBe(true);
   });
 });
