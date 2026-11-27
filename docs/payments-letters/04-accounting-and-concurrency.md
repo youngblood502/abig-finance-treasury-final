@@ -266,7 +266,8 @@ Per request (new model, I1, O1):
 - `active planned = Σ amount of executable installments that are ACTIVE` (draft, awaiting approval or approved, not executed; executed,
   reversed and deleted installments excluded; drafts included, IC8; legacy documentary installments never included, U6);
   drafts move automatically to awaiting approval at authorization (IC8), and an IC9 destination-change return sends approved unexecuted
-  installments back to awaiting approval; neither change alters either figure;
+  installments back to awaiting approval; neither change alters either figure. (Before Phase 4 there is no such return: an authorized request is held, DM1, and
+  its debit, reservation and balance log are not touched);
 - **`Remaining payment amount = Net Payment − effectively executed`** (I1);
 - **`Available for new installment planning = Net Payment − effectively executed − active planned`** (O1);
 - `paid = Σ effective executions with paid_at`.

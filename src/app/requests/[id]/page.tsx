@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { DetailStatus } from "@/components/payees/detail-status";
 import { AccountNumber, AccountPlaceNumber } from "@/components/ui/reveal-number";
 import { notFound } from "next/navigation";
 import { Flash } from "@/components";
-import { recordExecution, workflowAction, confirmRequestAmount, reauthorizeDestination, reverifyDestination, useActiveBankDetails } from "../../actions";
+import { changeDestination, confirmDestination, correctOneTime, recordExecution, workflowAction, confirmRequestAmount, reauthorizeDestination, reverifyDestination } from "../../actions";
 import { AdjustForm } from "@/components/requests/adjust-form";
 import { TaxBreakdown } from "@/components/requests/amount-entry";
 import { loadTaxOptions } from "@/lib/tax";
@@ -19,21 +20,24 @@ import { StatusTracker } from "@/components/ui/status-tracker";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Timeline } from "@/components/ui/timeline";
 import { withUser } from "@/lib/db";
+import { DESTINATION_LABEL, DESTINATION_WARNING, oneTimeLabel, ONE_TIME_CLASSES, optionText, usableDestinations } from "@/lib/destinations";
+import { OneTimeFields } from "@/components/requests/destination-field";
 import { DEACTIVATION_REASONS, dstr, dtime, etb, INACTIVE_ACCOUNT_NOTE, PAYMENT_METHODS } from "@/lib/format";
 import { maskId, revealIdNumber } from "@/lib/payees";
 import { requireAccess } from "@/lib/rbac";
 import { loadRequest, requestActions, requestHistory, stopReason } from "@/lib/requests";
 import { currentUserId, hasPermission, requireMe } from "@/lib/session";
+import { lettersOf } from "@/lib/transfer-letter";
 
 const Card = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="mb-3 rounded-xl border bg-card p-4"><h2 className="mt-0">{title}</h2>{children}</section>;
 const Fact = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="min-w-0"><dt className="text-xs font-semibold text-muted-foreground">{label}</dt><dd className="m-0 text-sm break-words">{children}</dd></div>;
-/** What happens to an open request whose supplier bank details were deactivated, by state. Paid, rejected and cancelled requests keep them as they were. */
-const DEACTIVATED_DETAILS_NOTE: Record<string, string> = {
-  DRAFT: "It cannot be submitted with them. Editing and saving the draft takes the supplier's active verified details.",
-  SCHEDULED: "It is not submitted on its date with them. Change it, save the draft to take the supplier's active verified details, and schedule it again.",
-  RESERVED: "It cannot be verified with them. A Finance Manager can move it to the supplier's active verified details; it is then verified and authorized again.",
-  VERIFIED: "It cannot be authorized with them. An Owner can move it to the supplier's active verified details; it then goes back to verification.",
-  AUTHENTICATED: "The amount is debited, but the payment cannot be sent to them. A Finance Manager chooses the supplier's active verified details, another Finance Manager verifies them and an Owner authorizes them.",
+/** What has to happen to an open request whose details can no longer be used as they are, by state. Closed requests keep theirs. */
+const DETAILS_NOTE: Record<string, string> = {
+  DRAFT: "It cannot be submitted with them. Edit the draft and choose the payee's current details.",
+  SCHEDULED: "It is not submitted on its date with them. An Accountant chooses the current details; it stays scheduled for the same date.",
+  RESERVED: "It cannot be verified with them. An Accountant chooses the current details; it is then verified and authorized.",
+  VERIFIED: "It cannot be authorized with them. An Accountant chooses the current details; it then goes back to verification, and the reservation stays.",
+  AUTHENTICATED: "The amount is debited, but the payment cannot be sent to them. An Accountant chooses the current details; someone else verifies them and an Owner authorizes them.",
 };
 const INSTALLMENTS: DataColumn[] = [{ key: "seq", header: "Installment", primary: true }, { key: "due", header: "Due" }, { key: "amount", header: "Amount", align: "right" }];
 
@@ -47,7 +51,7 @@ export default async function RequestDetail({ params, searchParams }: { params: 
     const found = await loadRequest(tx, id);
     if (!found) return null;
     const enc = found.r.person_payee_id && !found.restricted ? (await tx.q<{ v: string | null }>("SELECT reveal_person_id($1) AS v", [id]))[0].v : null;   // logged; empty if this person may not see it
-    return { ...found, fullId: enc ? revealIdNumber(enc) : null, tax: found.stage ? await loadTaxOptions(tx) : null };
+    return { ...found, fullId: enc ? revealIdNumber(enc) : null, tax: found.stage ? await loadTaxOptions(tx) : null, letters: found.restricted ? [] : await lettersOf(tx, id) };
   });
   if (!d) notFound();
   const { r } = d, mine = r.created_by === me.id;
@@ -55,15 +59,43 @@ export default async function RequestDetail({ params, searchParams }: { params: 
   const holds = r.workflow_state === "RESERVED" || r.workflow_state === "VERIFIED";
   const stopped = stopReason(r.workflow_state, d.approvals);
   const field = (action: string) => ({ id, version: String(r.version), action });
-  const canDoSomething = Object.values(can).some(Boolean);
   const instRows: DataRow[] = d.installments.map((i) => ({ id: String(i.seq), cells: { seq: i.seq, due: dstr(i.due_date), amount: etb(i.amount) } }));
   const oneTime = r.payee_type === "ONE_TIME";
-  const payTo = oneTime ? (r.payment_method === "TELEBIRR" ? (r.ot_phone ? `Telebirr ${r.ot_phone}` : "Not set")
-      : r.ot_bank ? <>{r.ot_bank} <AccountNumber kind="one_time" id={r.one_time_payee_id} last4={r.ot_last4} state={r.ot_number_state} /></> : r.payment_method === "TRANSFER" ? "Not set" : "Not needed for this method")
-    : r.person_kind === "TELEBIRR" ? `Telebirr ${r.telebirr_phone}`
+  const otLabel = oneTimeLabel(r.destination_type, { payee_class: r.ot_class, bank: r.ot_bank, last4: r.ot_last4, mobile: r.ot_mobile, short_code: r.ot_short_code });
+  const payTo = oneTime ? (r.destination_type === "BANK_ACCOUNT" && r.ot_bank ? <>{r.ot_bank} <AccountNumber kind="one_time" id={r.one_time_payee_id} last4={r.ot_last4} state={r.ot_number_state} /></> : otLabel ?? (r.payment_method === "CASH" || r.payment_method === "CHEQUE" ? "Not needed for this method" : "Not set"))
     : r.person_kind === "BANK" ? <>{r.person_bank} <AccountNumber kind="person" id={r.person_payment_detail_id} last4={r.person_last4} state={r.person_number_state} /></>
-    : r.bank_name ? <>{r.bank_name} <AccountNumber kind="supplier" id={r.supplier_bank_detail_id} last4={r.account_last4} state={r.bank_number_state} /></>
+    : r.person_kind ? (r.person_kind === "TELEBIRR_SHORT_CODE" ? `Telebirr short code ${r.person_short_code}` : `Telebirr ${r.telebirr_phone}`)
+    : r.bank_kind === "BANK" ? <>{r.bank_name} <AccountNumber kind="supplier" id={r.supplier_bank_detail_id} last4={r.account_last4} state={r.bank_number_state} /></>
+    : r.bank_kind ? (r.bank_kind === "TELEBIRR_SHORT_CODE" ? `Telebirr short code ${r.bank_short_code}` : `Telebirr ${r.bank_mobile}`)
     : r.payment_method === "CASH" || r.payment_method === "CHEQUE" ? "Not needed for this method" : "Not set";
+  const payToText = oneTime ? otLabel ?? "" : r.person_kind ? (r.person_kind === "BANK" ? `${r.person_bank} ••••${r.person_last4}` : r.person_kind === "TELEBIRR_SHORT_CODE" ? `Telebirr short code ${r.person_short_code}` : `Telebirr ${r.telebirr_phone}`)
+    : r.bank_kind === "BANK" ? `${r.bank_name} ••••${r.account_last4}` : r.bank_kind === "TELEBIRR_SHORT_CODE" ? `Telebirr short code ${r.bank_short_code}` : r.bank_mobile ? `Telebirr ${r.bank_mobile}` : "";
+  const sent = !!(r.cheque_no || r.bank_reference || r.bank_processed_at), everSent = sent || r.first_sent_at !== null, open = ["DRAFT", "SCHEDULED", "RESERVED", "VERIFIED", "AUTHENTICATED"].includes(r.workflow_state);
+  const bad = r.destination_state === "OUTDATED" || r.destination_state === "DEACTIVATED", detailId = r.supplier_bank_detail_id ?? r.person_payment_detail_id;
+  const mayRecord = can.record && !r.destination_review && (!bad || sent), canDoSomething = Object.entries(can).some(([k, v]) => (k === "record" ? mayRecord : v));
+  // What an Accountant can choose instead. The database decides again, with the reason when it refuses.
+  const choices = oneTime ? [] : (r.payment_method === "CASH" || r.payment_method === "CHEQUE" ? d.destinations : usableDestinations(r.payment_method, d.destinations)).filter((o) => o.id !== detailId);
+  const mayChange = !oneTime && !d.restricted && detailId !== null && choices.length > 0 && hasPermission(me, "payment_request:update", r.debtor_company_id)
+    && (["SCHEDULED", "RESERVED", "VERIFIED"].includes(r.workflow_state) || (r.workflow_state === "AUTHENTICATED" && !everSent && (bad || r.destination_state === "CONFIRMED")));
+  const mayConfirm = r.destination_state === "OUTDATED" && !mine && !sent && ["RESERVED", "VERIFIED", "AUTHENTICATED"].includes(r.workflow_state) && hasPermission(me, "payment_request:verify", r.debtor_company_id);
+  const mayCorrect = oneTime && !d.restricted && (r.payment_method === "TRANSFER" || r.payment_method === "TELEBIRR") && !everSent && ["SCHEDULED", "RESERVED", "VERIFIED", "AUTHENTICATED"].includes(r.workflow_state) && hasPermission(me, "payment_request:update", r.debtor_company_id);
+  const correct = mayCorrect && (
+    <SidePanel title="Correct where this payment goes" description={r.workflow_state === "AUTHENTICATED" ? "The debit stays as it is. The payment is held until someone else verifies the corrected details and an Owner authorizes it." : r.workflow_state === "SCHEDULED" ? "It stays scheduled for the same date." : "The request goes back to verification. Its funds stay reserved."} trigger={<Button size="sm" variant="outline">Correct the payee&apos;s details</Button>}>
+      <form action={correctOneTime} className="mt-3 flex flex-col gap-3"><input type="hidden" name="id" value={id} /><input type="hidden" name="version" value={r.version} />
+        <label className="f">Payee name<input name="ot_name" required maxLength={200} defaultValue={r.ot_name ?? ""} /></label>
+        <OneTimeFields method={r.payment_method} initial={{ payeeClass: r.ot_class, type: r.destination_type, phone: r.ot_phone, bank: r.ot_bank, last4: r.ot_last4, branchEn: r.branch_en, branchAm: r.branch_am, mobile: r.ot_mobile, code: r.ot_short_code }} />
+        <label className="f">Reason (required)<textarea name="reason" rows={2} required minLength={3} /></label>
+        <p className="m-0 text-sm text-muted-foreground">What was entered before stays on record. Nothing is changed on it.</p>
+        <div><SubmitButton>Save the corrected details</SubmitButton></div></form>
+    </SidePanel>
+  );
+  const change = mayChange && (
+    <ConfirmDialog title="Change where this payment goes?" description={r.workflow_state === "AUTHENTICATED" ? "The debit stays as it is. The payment is held until someone else verifies the new destination and an Owner authorizes it." : r.workflow_state === "SCHEDULED" ? "It stays scheduled for the same date, and is verified and authorized after it is submitted." : "The request goes back to verification. Its funds stay reserved."}
+      confirmLabel="Change the destination" cancelLabel="Not now" action={changeDestination} fields={{ id, version: String(r.version) }} trigger={<Button size="sm" variant={bad ? "default" : "outline"}>Change where it goes</Button>}>
+      <label className="f">Pay to<select name="detail" required defaultValue=""><option value="" disabled>Choose one of the payee&apos;s current details</option>{choices.map((o) => <option key={o.id} value={o.id}>{optionText(o)}</option>)}</select></label>
+      <label className="f">Reason (required)<textarea name="reason" rows={2} required minLength={3} /></label>
+    </ConfirmDialog>
+  );
   return (
     <>
       <p className="mute mb-2"><Link href={d.stage ? "/approvals" : "/requests"}>{d.stage ? "Approvals" : "Payment requests"}</Link> / {r.request_no}</p>
@@ -102,11 +134,12 @@ export default async function RequestDetail({ params, searchParams }: { params: 
                 <label className="f">Reason<textarea name="reason" rows={3} required minLength={3} /></label></ConfirmDialog>}
             </div>
           )}
-          {can.record && !r.destination_review && (r.bank_active !== false || r.cheque_no || r.bank_reference || r.bank_processed_at) && (
+          {mayRecord && (
             <form action={recordExecution} className="mt-2 grid items-end gap-3 md:grid-cols-3"><input type="hidden" name="id" value={id} />
               {r.payment_method === "CHEQUE" && <label className="f">Cheque number (optional)<input name="cheque_no" maxLength={64} defaultValue={r.cheque_no ?? ""} /></label>}
               <label className="f">Bank reference (optional)<input name="bank_reference" maxLength={128} defaultValue={r.bank_reference ?? ""} /></label>
-              <div><SubmitButton variant="outline">Save payment details</SubmitButton></div></form>
+              <div><SubmitButton variant="outline">Save payment details</SubmitButton></div>
+              <p className="m-0 text-xs text-muted-foreground md:col-span-3">Once saved, where this payment goes can no longer be changed, even if the record is corrected or removed.</p></form>
           )}
         </Card>
       )}
@@ -124,27 +157,30 @@ export default async function RequestDetail({ params, searchParams }: { params: 
       )}
       {r.destination_review && r.workflow_state === "AUTHENTICATED" && (
         <div role="alert" className="note bad mb-3">
-          <b>New supplier bank details wait to be {r.destination_review === "REVERIFY" ? "verified by a Finance Manager" : "authorized by an Owner"}.</b> The payment cannot be sent until then; the debit stays as it is.
-          {r.destination_review === "REVERIFY" && !mine && hasPermission(me, "payment_request:verify", r.debtor_company_id) && (
-            <div className="mt-2"><ConfirmDialog title="Verify the new bank details?" description={`${r.bank_name} ••••${r.account_last4}. An Owner authorizes them next. The Finance Manager who chose them cannot verify them.`} confirmLabel="Verify" cancelLabel="Not yet" action={reverifyDestination} fields={{ id, version: String(r.version) }} trigger={<Button size="sm">Verify the new details</Button>} /></div>
+          <b>The payment details wait to be {r.destination_review === "REVERIFY" ? "verified by a Finance Manager" : "authorized by an Owner"}.</b> The payment cannot be sent until then; the debit stays as it is.
+          {r.destination_review === "REVERIFY" && !bad && !mine && hasPermission(me, "payment_request:verify", r.debtor_company_id) && (
+            <div className="mt-2"><ConfirmDialog title="Verify the new payment details?" description={`${payToText}. An Owner authorizes them next. Whoever chose them cannot verify them.`} confirmLabel="Verify" cancelLabel="Not yet" action={reverifyDestination} fields={{ id, version: String(r.version) }} trigger={<Button size="sm">Verify the new details</Button>} /></div>
           )}
-          {r.destination_review === "REAUTHORIZE" && !mine && hasPermission(me, "payment_request:authenticate", r.debtor_company_id) && (
-            <div className="mt-2"><ConfirmDialog title="Authorize the new bank details?" description={`${r.bank_name} ••••${r.account_last4}. The payment can then be sent to them.`} confirmLabel="Authorize" cancelLabel="Not yet" action={reauthorizeDestination} fields={{ id, version: String(r.version) }} trigger={<Button size="sm">Authorize the new details</Button>} /></div>
+          {r.destination_review === "REAUTHORIZE" && !bad && !mine && hasPermission(me, "payment_request:authenticate", r.debtor_company_id) && (
+            <div className="mt-2"><ConfirmDialog title="Authorize the payment details?" description={`${payToText}. The payment can then be sent to them.`} confirmLabel="Authorize" cancelLabel="Not yet" action={reauthorizeDestination} fields={{ id, version: String(r.version) }} trigger={<Button size="sm">Authorize the details</Button>} /></div>
           )}
         </div>
       )}
-      {r.payee_type === "SUPPLIER" && r.supplier_bank_detail_id && r.bank_active === false && !r.destination_review && DEACTIVATED_DETAILS_NOTE[r.workflow_state] && !(r.workflow_state === "AUTHENTICATED" && (r.cheque_no || r.bank_reference || r.bank_processed_at)) && (
+      {bad && open && !sent && (
         <div role="alert" className="note bad mb-3">
-          <b>The supplier bank details on this request ({r.bank_name} ••••{r.account_last4}) were deactivated</b>{r.bank_deactivation_reason ? `: ${r.bank_deactivation_reason}` : ""}. They stay on the request and in its history. {DEACTIVATED_DETAILS_NOTE[r.workflow_state]}
-          {!r.alt_detail_id && <div className="mt-1">The supplier has no active verified bank details. New ones can be entered on the Suppliers page; someone else must verify them before they can be chosen here.</div>}
-          {r.alt_detail_id && ((holds && can.adjust) || (r.workflow_state === "AUTHENTICATED" && !mine && hasPermission(me, "payment_request:verify", r.debtor_company_id))) && (
-            <div className="mt-2"><ConfirmDialog title={`Pay to ${r.alt_bank} ••••${r.alt_last4}?`} description={r.workflow_state === "AUTHENTICATED" ? "The supplier's active verified details. The debit stays as it is; another Finance Manager must verify them, then an Owner authorize them, before the payment is sent." : "The supplier's active verified details. The request goes back to verification, and is verified and authorized again."}
-              confirmLabel="Use these details" cancelLabel="Not now" action={useActiveBankDetails} fields={{ id, version: String(r.version), detail: r.alt_detail_id }} trigger={<Button size="sm">Use the supplier&apos;s active details</Button>}>
-              <label className="f">Reason (required)<textarea name="reason" rows={2} required minLength={3} /></label>
-            </ConfirmDialog></div>
-          )}
+          <b>{DESTINATION_WARNING[r.destination_state!]} ({payToText}).</b>{r.destination_state === "DEACTIVATED" && r.bank_deactivation_reason ? ` ${r.bank_deactivation_reason}.` : ""} They stay on the request and in its history. {everSent ? "This payment was recorded or ticked as sent before, so where it goes cannot be changed, even if that was a mistake. It needs a correction or reversal by Finance." : DETAILS_NOTE[r.workflow_state]}
+          {r.destination_state === "OUTDATED" && r.workflow_state !== "DRAFT" && r.workflow_state !== "SCHEDULED" && " Or a Finance Manager confirms them, and an Owner authorizes."}
+          {d.destinations.length > 0 ? <div className="mt-1">Current details: {d.destinations.map((o) => optionText(o)).join("; ")}.</div> : <div className="mt-1">The payee has no current payment details. An Accountant can enter them on the {r.supplier_id ? "Suppliers" : "People"} page.</div>}
+          <div className="mt-2 flex flex-wrap gap-2">
+            {change}
+            {mayConfirm && <ConfirmDialog title="Confirm the earlier details?" description={`${payToText}. They are no longer the payee's current ones. Confirming them is your verification of this payment to them; an Owner authorizes next.`} confirmLabel="Confirm them" cancelLabel="Not now" action={confirmDestination} fields={{ id, version: String(r.version) }} trigger={<Button size="sm" variant="outline">Confirm the earlier details</Button>} />}
+          </div>
         </div>
       )}
+      {r.destination_state === "CONFIRMED" && open && <div role="status" className="note mb-3">The payment details on this request are no longer the payee&apos;s current ones; they were confirmed for this payment.</div>}
+      {((!bad && change) || correct) && <div className="mb-3 flex flex-wrap gap-2">{!bad && change}{correct}</div>}
+      {r.ot_shared && open && <div role="note" className="note mb-3">This payee&apos;s short code or mobile number is already recorded for a registered payee or an account. Check it before paying.</div>}
+      {r.supplier_changed_at && open && <div role="alert" className="note mb-3">{["PENDING", "REJECTED"].includes(r.bank_status ?? "") ? <b>This request pays to details that nobody accepted in the earlier application.</b> : <><b>This supplier&apos;s payment details changed on {dtime(r.supplier_changed_at)}</b>, after your company&apos;s last payment to it.</>} Check where this payment goes.{d.destinations.length > 0 ? ` Current details: ${d.destinations.map((o) => optionText(o)).join("; ")}.` : ""}</div>}
       {r.workflow_state === "SCHEDULED" && (
         <div role={r.schedule_error ? "alert" : "status"} className={`note mb-3 ${r.schedule_error ? "bad" : ""}`}>
           <b>Scheduled for {dstr(r.scheduled_for)}.</b> It is submitted for verification automatically on that date, and the amount is reserved then. Nothing is reserved now.
@@ -159,10 +195,11 @@ export default async function RequestDetail({ params, searchParams }: { params: 
           <Fact label={r.amount_input_mode ? "Net payment" : "Total"}><b>{etb(r.total_amount)}</b>{r.amount_is_estimate && <Badge variant={r.amount_confirmed_at ? "outline" : "warning"} className="ml-2">{r.amount_confirmed_at ? "Estimate confirmed" : "Estimate"}</Badge>}</Fact>
           {r.recurring_occurrence && <Fact label="Recurring payment">{r.recurring_name ? <Link href="/recurring">{r.recurring_name}</Link> : "A recurring payment"}<div className="text-xs text-muted-foreground">Created for {dstr(r.recurring_occurrence)}</div></Fact>}
           {d.restricted ? null : r.supplier_id ? <Fact label="Supplier">{r.payee}{(r.tin || r.supplier_phone) && <div className="text-xs text-muted-foreground">{[r.tin && `TIN ${r.tin}`, r.supplier_phone].filter(Boolean).join(", ")}</div>}</Fact>
-            : oneTime ? <Fact label="One-time payee">{r.payee} <Badge variant="outline">Not registered</Badge><div className="text-xs text-muted-foreground">{r.ot_phone ?? "No phone recorded"}. Entered on this request; no supplier or person record.</div></Fact>
+            : oneTime ? <Fact label="One-time payee">{r.payee} <Badge variant="outline">Not registered</Badge><div className="text-xs text-muted-foreground">{r.ot_phone ?? "No phone recorded"}. {r.ot_class ? `${ONE_TIME_CLASSES[r.ot_class]}. ` : "Not classified (entered before this was asked). "}Entered on this request; no supplier or person record.</div></Fact>
             : <Fact label="Person">{r.payee}<div className="text-xs text-muted-foreground">{r.person_phone ? `${r.person_phone}, ` : ""}ID {d.fullId ?? maskId(r.id_last4 ?? "")}</div></Fact>}
-          {!d.restricted && <Fact label="Pays to">{payTo} {(r.bank_status ?? r.person_detail_status ?? "VERIFIED") !== "VERIFIED" && <Badge variant="destructive">Not verified</Badge>}</Fact>}
-          <Fact label="Debit account">{r.debit_label && r.debit_account_id ? <>{r.debit_label} · <AccountPlaceNumber a={{ id: r.debit_account_id, account_kind: r.account_kind ?? undefined, bank_name: r.debit_bank, account_last4: r.debit_last4, wallet_phone: r.wallet_phone, number_state: r.debit_number_state }} /></> : "Not chosen"} {holds && <Badge variant="secondary">Funds reserved</Badge>}</Fact>
+          {!d.restricted && <Fact label="Pays to">{payTo}{r.branch_en || r.branch_am ? <div className="text-xs text-muted-foreground">Branch: {[r.branch_en, r.branch_am].filter(Boolean).join(" · ")}</div> : null} <DetailStatus status={r.bank_status ?? r.person_detail_status} /></Fact>}
+          {r.destination_type && !d.restricted && <Fact label="Kind of destination">{DESTINATION_LABEL[r.destination_type]}</Fact>}
+          <Fact label="Debit account">{r.debit_label && r.debit_account_id ? <>{r.debit_label} · <AccountPlaceNumber a={{ id: r.debit_account_id, account_kind: r.account_kind ?? undefined, bank_name: r.debit_bank, account_last4: r.debit_last4, wallet_phone: r.wallet_phone, wallet_short_code: r.wallet_short_code, number_state: r.debit_number_state }} /></> : "Not chosen"} {holds && <Badge variant="secondary">Funds reserved</Badge>}</Fact>
           <Fact label="Payment method">{PAYMENT_METHODS[r.payment_method] ?? r.payment_method}</Fact>
           <Fact label="Priority">{r.priority.toLowerCase()}</Fact>
           {!d.restricted && <Fact label="Invoice">{r.invoice_ref ?? "None"}{r.invoice_date ? `, ${dstr(r.invoice_date)}` : ""} {d.files.length === 0 && <Badge variant="warning">No document</Badge>}</Fact>}
@@ -179,6 +216,14 @@ export default async function RequestDetail({ params, searchParams }: { params: 
           : <p className="m-0 text-sm text-muted-foreground">No tax breakdown recorded: this request was created before tax configuration{r.recurring_template_id ? ", or by a recurring payment" : ""}. Its total is the amount paid.</p>}
       </Card>
       <Card title="Installments"><DataTable caption="Installments" columns={INSTALLMENTS} rows={instRows} /></Card>
+      {!d.restricted && r.payment_method === "TRANSFER" && (r.destination_type === "BANK_ACCOUNT" || r.destination_type === "TELEBIRR_SHORT_CODE") && (
+        <Card title="Bank transfer letters">
+          <p className="mt-0 text-sm text-muted-foreground">One letter per installment, issued by the owner of the source account, once the payment is authorized. Wallet payments use their voucher instead.</p>
+          <ul className="m-0 list-none p-0 text-sm">{d.installments.map((i) => { const l = d.letters.find((x) => x.installment_id === i.id && !x.superseded_at); return (
+            <li key={i.id} className="mb-1">Installment {i.seq}, {etb(i.amount)}: {l ? <><b>{l.number_text}</b> ({l.ethiopian_date}) · <a className="underline" href={`/requests/${id}/letters/file/${l.id}`}>Download</a> · </> : "no letter yet · "}
+              <Link className="underline" href={`/requests/${id}/letters/${i.id}`}>{l ? "Details" : "Preview"}</Link></li>); })}</ul>
+        </Card>
+      )}
       {!d.restricted && (
         <Card title="Documents">
           {d.files.length === 0 ? <p className="m-0 text-sm text-muted-foreground">No files.</p> : <ul className="m-0 list-none p-0">{d.files.map((f) => <li key={f.id} className="text-sm"><a href={`/api/attachments/${f.id}`}>{f.filename}</a> <span className="text-muted-foreground">{f.kind.toLowerCase()}, {dtime(f.uploaded_at)}{f.replaced ? ", replaced" : ""}</span></li>)}</ul>}

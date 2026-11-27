@@ -3,6 +3,7 @@ import { Flash } from "@/components";
 import { Button } from "@/components/ui/button";
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
 import { PageHeader } from "@/components/ui/page-header";
+import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { companyScope } from "@/lib/company-scope";
 import { withUser } from "@/lib/db";
@@ -26,7 +27,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
     id: r.id, sort: { no: r.request_no, company: r.company, payee: r.payee ?? "", amount: Number(r.total_amount), account: r.account ?? "", due: r.due ?? "", status: r.workflow_state },
     cells: {
       no: <Link href={`/requests/${r.id}`}>{r.request_no}</Link>, company: r.company, payee: r.payee ?? <span className="text-muted-foreground">{PAYEE_HIDDEN}</span>, amount: etb(r.total_amount), account: r.account ?? "None yet", method: PAYMENT_METHODS[r.method], due: dstr(r.due),
-      status: <span className="inline-flex flex-wrap gap-1"><StatusBadge state={r.workflow_state} />{r.priority !== "NORMAL" && <span className="text-xs text-muted-foreground">{r.priority.toLowerCase()}</span>}</span>,
+      status: <span className="inline-flex flex-wrap gap-1"><StatusBadge state={r.workflow_state} />{r.held && <Badge variant="destructive">Held</Badge>}{(r.destination_state === "OUTDATED" || r.destination_state === "DEACTIVATED") && <Badge variant="destructive">Payment details {r.destination_state === "OUTDATED" ? "changed" : "deactivated"}</Badge>}{r.priority !== "NORMAL" && <span className="text-xs text-muted-foreground">{r.priority.toLowerCase()}</span>}</span>,
     },
   }));
   const filtered = Boolean(f.q || f.state || f.method || f.account || f.from || f.to);

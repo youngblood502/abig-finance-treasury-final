@@ -82,6 +82,7 @@ async function addPerson(who: string, p: { name: string; email: string; role: st
   await admin.choose("company", into);
   await admin.js(`(() => { const f = [...document.querySelectorAll("form")].find((x) => x.querySelector("select[name=company]") && x.innerText.includes("Add to company")); const l = [...f.querySelectorAll("label")].find((x) => x.innerText.trim().startsWith(${JSON.stringify(p.role)})); l.querySelector("input[type=checkbox]").click(); })()`);
   await admin.click("Add to company", { sel: "button" }); await admin.sees("Roles saved."); await admin.sees(p.role);
+  expect(await admin.js<string>("location.search")).not.toContain("msg=");   // finding 8: a same-page save does not redirect
 }
 
 describe("company onboarding in the browser", () => {
@@ -136,7 +137,7 @@ describe("company onboarding in the browser", () => {
   it("once active, its Accountant can create a request", async () => {
     await accountant.go("/requests/new"); await accountant.sees("Who is paid"); await accountant.ready();
     if (await accountant.js<boolean>(`document.querySelector('[name=payee_mode][value=one_time]') && !document.querySelector('[name=payee_mode][value=one_time]').checked`)) await accountant.js(`document.querySelector('[name=payee_mode][value=one_time]').click()`);
-    await accountant.fill("ot_name", "Walk-in Supplier"); await accountant.fill("ot_bank", "Test Bank"); await accountant.fill("ot_account_number", "000000000002");
+    await accountant.fill("ot_name", "Walk-in Supplier"); await accountant.choose("ot_class", "Business"); await accountant.choose("ot_type", "Bank account"); await accountant.fill("ot_bank", "Test Bank"); await accountant.fill("ot_account_number", "000000000002");
     await accountant.choose("account", "Sheger main account");
     await accountant.until("the amount", () => accountant.js<boolean>(`(() => { const l = [...document.querySelectorAll("label")].find((x) => /^(Amount before VAT|Total amount)/.test(x.innerText.trim()) && x.querySelector("input:not([type=hidden]):not([type=radio])")); if (!l) return false; const e = l.querySelector("input:not([type=hidden]):not([type=radio])"); e.focus(); e.select(); return true; })()`));
     await (accountant as unknown as { send(m: string, p: object): Promise<unknown> }).send("Input.insertText", { text: "1000" });

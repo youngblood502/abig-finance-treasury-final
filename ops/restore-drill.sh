@@ -32,7 +32,7 @@ while read -r sum name; do name=${name#\*}; if [ -f "$name" ]; then [ "$(sha256s
 tr -d '\r' < "$MANIFEST" > "$WORK/manifest"
 [ "$(head -1 "$WORK/manifest")" = "abig-backup-manifest|2" ] || stop 3 "the manifest is not of a known form"
 [ "$(tail -1 "$WORK/manifest")" = "end|$(( $(wc -l < "$WORK/manifest") - 1 ))" ] || stop 3 "the manifest is incomplete (its last line does not count the lines before it)"
-BAD=$(grep -nvE '^(abig-backup-manifest\|2|stamp\|[0-9TZ]+|dump\|[0-9a-f]{64}|archive\|([0-9a-f]{64}|none)|sequence\|[a-z0-9_.]+\|[0-9]+|table\|[a-z0-9_]+\|[0-9]+\|-?[0-9]+|safeguards\|[0-9a-f]{32}|named\|(attachment|logo)\|[0-9a-f-]{36}\|[0-9a-zA-Z._-]+\|[0-9]+\|[0-9a-f]{64}|gap\|[A-Z_]+\|[0-9a-f-]{36}|check\|[^|]+\|[0-9]+|file\|[^|]+\|[0-9]+\|[0-9a-f]{64}|badfile\|(attachment|logo)\|[0-9a-f-]{36}|end\|[0-9]+)$' "$WORK/manifest" | head -3)
+BAD=$(grep -nvE '^(abig-backup-manifest\|2|stamp\|[0-9TZ]+|dump\|[0-9a-f]{64}|archive\|([0-9a-f]{64}|none)|sequence\|[a-z0-9_.]+\|[0-9]+|table\|[a-z0-9_]+\|[0-9]+\|-?[0-9]+|safeguards\|[0-9a-f]{32}|named\|(attachment|logo|letter|letterhead)\|[0-9a-f-]{36}\|[0-9a-zA-Z._-]+\|[0-9]+\|[0-9a-f]{64}|gap\|[A-Z_]+\|[0-9a-f-]{36}|check\|[^|]+\|[0-9]+|file\|[^|]+\|[0-9]+\|[0-9a-f]{64}|badfile\|(attachment|logo|letter|letterhead)\|[0-9a-f-]{36}|end\|[0-9]+)$' "$WORK/manifest" | head -3)
 [ -z "$BAD" ] || stop 3 "the manifest has lines that are not understood: $BAD"
 [ "$(grep '^stamp|' "$WORK/manifest")" = "stamp|$STAMP" ] || stop 3 "the manifest belongs to another backup"
 for k in table safeguards check dump archive; do grep -q "^$k|" "$WORK/manifest" || stop 3 "the manifest has no $k line"; done
@@ -95,7 +95,7 @@ if [ -n "${SETUP_GAPS_APPROVED:-}" ]; then
   [ -n "${SETUP_GAPS_APPROVED_SHA256:-}" ] || stop 7 "SETUP_GAPS_APPROVED_SHA256 is not set: the list cannot be told from a changed one"
   [ "$(sha256sum < "$SETUP_GAPS_APPROVED" | cut -d' ' -f1)" = "$SETUP_GAPS_APPROVED_SHA256" ] || stop 7 "the approved list is not the one that was approved (checksum)"
   tr -d '\r' < "$SETUP_GAPS_APPROVED" | sed 's/[[:space:]]*#.*$//; /^[[:space:]]*$/d' > "$WORK/list"
-  BAD=$(grep -nvE '^(gap\|[A-Z_]+\|[0-9a-f-]{36}|badfile\|(attachment|logo)\|[0-9a-f-]{36})$' "$WORK/list" | head -3); [ -z "$BAD" ] || stop 7 "the approved list has lines that are not understood: $BAD"
+  BAD=$(grep -nvE '^(gap\|[A-Z_]+\|[0-9a-f-]{36}|badfile\|(attachment|logo|letter|letterhead)\|[0-9a-f-]{36})$' "$WORK/list" | head -3); [ -z "$BAD" ] || stop 7 "the approved list has lines that are not understood: $BAD"
   LC_ALL=C sort "$WORK/list" > "$WORK/approved"; [ -z "$(uniq -d "$WORK/approved")" ] || stop 7 "the approved list names a gap twice"
 else : > "$WORK/approved"; fi
 if ! diff "$WORK/approved" "$WORK/found" > "$WORK/diff"; then

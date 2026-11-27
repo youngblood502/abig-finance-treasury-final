@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import type { Tx } from "../src/lib/db";
 import { compose } from "../src/worker/mail";
-import { ACTIVATE, actAs, ASKU, AWASH, BERBERO, DEACTIVATE, fails, fn, integritySql, mk, REACTIVATE, rows, SEED_SETUP_GAPS, setupDb, user } from "./helpers";
+import { PHASE_2, ACTIVATE, actAs, ASKU, AWASH, BERBERO, DEACTIVATE, fails, fn, integritySql, mk, REACTIVATE, rows, SEED_SETUP_GAPS, setupDb, user } from "./helpers";
 
 // Finance decisions of 24 November 2026 on company activation: scheduled requests of an inactive company are held (1), editing details never changes the
 // status (2), and an active company keeps its setup whatever happens at the same moment (4). Who may be added where (3, widened by P20), deactivating a person
@@ -558,7 +558,7 @@ describe("the migration", () => {
   it("changes no stored row, adds the version at 0, and stops if it is run again or run too early", async () => {
     const { readFileSync } = await import("node:fs"); const { join } = await import("node:path");
     const M = "20261124000000_company_activation_corrections", sql = readFileSync(join(__dirname, "../prisma/migrations", M, "migration.sql"), "utf8");
-    const d = await setupDb("abig_test_company_setup_old", { before: M });
+    const d = await setupDb("abig_test_company_setup_old", { before: M, until: PHASE_2 });
     try {
       const tables = (await rows(d.owner, "SELECT tablename t FROM pg_tables WHERE schemaname = 'public' ORDER BY 1")).map((r) => r.t as string);
       const sums = async () => Object.fromEntries(await Promise.all(tables.map(async (t) => [t, (await rows(d.owner, `SELECT md5(COALESCE(string_agg((to_jsonb(x) - 'activation_version')::text, '|' ORDER BY x::text), '')) h FROM ${t} x`))[0].h])));

@@ -65,9 +65,14 @@ INSERT INTO supplier_bank_details (id, supplier_id, bank_name, account_last4, cr
  ('e0000000-0000-4000-8000-000000000001','d0000000-0000-4000-8000-000000000001','CBE','2210','a0000000-0000-4000-8000-000000000002'),
  ('e0000000-0000-4000-8000-000000000002','d0000000-0000-4000-8000-000000000002','Awash','5532','a0000000-0000-4000-8000-000000000002'),
  ('e0000000-0000-4000-8000-000000000003','d0000000-0000-4000-8000-000000000003','Abyssinia','3350','a0000000-0000-4000-8000-000000000002');
--- Verified by Dawit (not the creator). Addis Hardware Traders stays PENDING on purpose.
-UPDATE supplier_bank_details SET status = 'VERIFIED', verified_by = 'a0000000-0000-4000-8000-000000000010'
- WHERE id IN ('e0000000-0000-4000-8000-000000000001','e0000000-0000-4000-8000-000000000002');
+-- On a schema from before 25 November 2026 (tests of how existing data moves forward): verified by Dawit (not the creator); Addis Hardware Traders stays PENDING on purpose.
+-- On the present one nobody verifies details: each of them is simply current.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'supplier_bank_details' AND column_name = 'is_current') THEN
+    UPDATE supplier_bank_details SET status = 'VERIFIED', verified_by = 'a0000000-0000-4000-8000-000000000010'
+     WHERE id IN ('e0000000-0000-4000-8000-000000000001','e0000000-0000-4000-8000-000000000002');
+  END IF;
+END $$;
 INSERT INTO company_suppliers (company_id, supplier_id, created_by) VALUES
  ('c0000000-0000-4000-8000-000000000001','d0000000-0000-4000-8000-000000000001','a0000000-0000-4000-8000-000000000002'),
  ('c0000000-0000-4000-8000-000000000001','d0000000-0000-4000-8000-000000000003','a0000000-0000-4000-8000-000000000002'),
@@ -86,3 +91,23 @@ INSERT INTO users (id, email, full_name) VALUES
  ('a0000000-0000-4000-8000-000000000014','fikru@abig.test','Fikru (Berbero finance manager)');
 SELECT pg_temp.give('a0000000-0000-4000-8000-000000000013','c0000000-0000-4000-8000-000000000002',ARRAY['ACCOUNTANT']);       -- Nardos
 SELECT pg_temp.give('a0000000-0000-4000-8000-000000000014','c0000000-0000-4000-8000-000000000002',ARRAY['FINANCE_MANAGER']);   -- Fikru
+
+-- ---------- Bank transfer letters (development and test seed only; production never runs this file) ----------
+-- Every seed company can issue letters: an abbreviation, an approved wording version (a copy of the draft, proposed by Dawit and approved by the System
+-- Admin) and an approved template from the samples' wording (prepared by the System Admin, approved by someone else). Without this, no bank transfer of the
+-- seed could be submitted (20261126000200_letter_issuer_at_submission). On a schema from before the letters migration nothing is done.
+DO $$
+DECLARE w uuid;
+BEGIN
+  IF to_regclass('public.letter_templates') IS NULL THEN RETURN; END IF;
+  UPDATE companies SET letter_abbrev = x.a, letter_abbrev_set_by = 'a0000000-0000-4000-8000-000000000001', letter_abbrev_set_at = now()
+    FROM (VALUES ('c0000000-0000-4000-8000-000000000001'::uuid,'ASKU'), ('c0000000-0000-4000-8000-000000000002','BERB'), ('c0000000-0000-4000-8000-000000000003','BEES'), ('c0000000-0000-4000-8000-000000000004','DAILY')) x(id, a) WHERE companies.id = x.id;
+  INSERT INTO letter_wording_versions (version, status, entries, note, proposed_by, approved_by, approved_at, approval_record)
+    SELECT 2, 'APPROVED', entries, 'Development seed: copy of version 1', 'a0000000-0000-4000-8000-000000000010', 'a0000000-0000-4000-8000-000000000001', now(), 'Development seed'
+      FROM letter_wording_versions WHERE version = 1 RETURNING id INTO w;
+  INSERT INTO letter_templates (company_id, version, status, layout, wording_version_id, created_by, approved_by, approved_at, approval_note) VALUES
+     ('c0000000-0000-4000-8000-000000000001', 1, 'APPROVED', '{"numberLabel": "ቁጥር:", "to": "ለ", "city": "አዲስ አበባ", "beneficiary": "{beneficiary} {bank} {branch} ሂሣብ ቁጥር {account}", "shortCode": "Telebirr Short Code Account {code}", "ending": "እንዲገባልን ስንጠይቅ ለሚደረግልን ቀና ትብብር በቅድሚያ በማመስገን ነው፡፡", "regards": "ከሠላምታ ጋር", "copyTo": ["ግልባጭ ፦", "ለሂሳብ ክፍል", "አዲስ አበባ"], "header": {"width": 465}, "opening": "ኩባንያችን በተንቀሳቃሽ ሂሣብ ቁጥር {sourceAccount} የ{sourceBank} {sourceBranch} ቅርንጫፍ ተጠቃሚ መሆኑ ይታወቃል፡፡ ከዚሁ ሂሣብ {amount} ({words}) ወደ"}'::jsonb, w, 'a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000010', now(), 'Development seed'),
+     ('c0000000-0000-4000-8000-000000000002', 1, 'APPROVED', '{"numberLabel": "ቁጥር:", "to": "ለ", "city": "አዲስ አበባ", "beneficiary": "{beneficiary} {bank} {branch} ሂሣብ ቁጥር {account}", "shortCode": "Telebirr Short Code Account {code}", "ending": "እንዲገባልን ስንጠይቅ ለሚደረግልን ቀና ትብብር በቅድሚያ በማመስገን ነው፡፡", "regards": "ከሠላምታ ጋር", "copyTo": ["ግልባጭ ፦", "ለሂሳብ ክፍል", "አዲስ አበባ"], "header": {"width": 467}, "footer": {"width": 467}, "opening": "ኩባንያችን በተንቀሳቃሽ ሂሣብ ቁጥር {sourceAccount} ተጠቃሚ መሆኑ ይታወቃል፡፡ ከዚህ ሂሳብ ብር {amount} ({words}) ወደ"}'::jsonb, w, 'a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000014', now(), 'Development seed'),
+     ('c0000000-0000-4000-8000-000000000004', 1, 'APPROVED', '{"numberLabel": "ቁጥር:", "to": "ለ", "city": "አዲስ አበባ", "beneficiary": "{beneficiary} {bank} {branch} ሂሣብ ቁጥር {account}", "shortCode": "Telebirr Short Code Account {code}", "ending": "እንዲገባልን ስንጠይቅ ለሚደረግልን ቀና ትብብር በቅድሚያ በማመስገን ነው፡፡", "regards": "ከሠላምታ ጋር", "copyTo": ["ግልባጭ ፦", "ለሂሳብ ክፍል", "አዲስ አበባ"], "header": {"width": 467}, "opening": "ኩባንያችን በተንቀሳቃሽ ሂሣብ ቁጥር {sourceAccount} ተጠቃሚ መሆኑ ይታወቃል፡፡ ከዚሁ ሂሣብ ብር {amount} ({words}) ወደ"}'::jsonb, w, 'a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000012', now(), 'Development seed'),
+     ('c0000000-0000-4000-8000-000000000003', 1, 'APPROVED', '{"numberLabel": "ቁጥር:", "to": "ለ", "city": "አዲስ አበባ", "beneficiary": "{beneficiary} {bank} {branch} ሂሣብ ቁጥር {account}", "shortCode": "Telebirr Short Code Account {code}", "ending": "እንዲገባልን ስንጠይቅ ለሚደረግልን ቀና ትብብር በቅድሚያ በማመስገን ነው፡፡", "regards": "ከሠላምታ ጋር", "copyTo": ["ግልባጭ ፦", "ለሂሳብ ክፍል", "አዲስ አበባ"], "header": {"lines": [{"text": "Bees general trading plc", "size": 24, "align": "center"}, {"text": "ቢስ ጀነራል ትሬዲንግ ኃ.የተ.የግ.ማ", "size": 20, "align": "center"}, {"text": "Tel: (011)558 59 60   Fax: (011)558 83 25   P.O.Box 1822 Code 1110, Addis Ababa Ethiopia", "size": 9.5, "gap": 6, "align": "center"}], "rule": "#823B0B"}, "opening": "ኩባንያችን ቢስ ጀነራል ትሬዲንግ ኃ.የተ.የግ.ማ በሒሳብ ቁጥር {sourceAccount} ተጠቃሚ መሆኑ ይታወቃል፡፡ ከዚህ ሂሳብ ቁጥር {amount} ({words}) ወደ"}'::jsonb, w, 'a0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000007', now(), 'Development seed');
+END $$;

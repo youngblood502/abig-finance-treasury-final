@@ -1,8 +1,11 @@
 import { etb } from "@/lib/format";
+import { pendingFlash } from "@/lib/flash";
 
-export function Flash({ sp }: { sp: { msg?: string; err?: string } }) {
-  if (sp.err) return <div className="note bad" role="alert">{sp.err}</div>;
-  if (sp.msg) return <div className="note ok" role="status">{sp.msg}</div>;
+/** The message after a save: the one a same-page save just left (src/lib/flash.ts, newest), else the ?msg= / ?err= of a redirect. */
+export async function Flash({ sp }: { sp: { msg?: string; err?: string } }) {
+  const f = (await pendingFlash()) ?? sp;
+  if (f.err) return <div className="note bad" role="alert">{f.err}</div>;
+  if (f.msg) return <div className="note ok" role="status">{f.msg}</div>;
   return null;
 }
 /** Shown in red wherever an account appears while its balance is below the reserved funds. */

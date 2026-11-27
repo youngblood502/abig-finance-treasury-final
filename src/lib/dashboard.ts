@@ -32,11 +32,11 @@ export const SHARED_REQUESTS_NOTE = "These count only the requests you can see. 
 export const scopeName = (company: string | null, companies: { id: string; name: string }[]) => companies.find((c) => c.id === company)?.name ?? null;
 
 export interface AccountRow {
-  id: string; account_label: string; account_kind: string; wallet_phone: string | null; bank_name: string | null; account_last4: string | null; is_active: boolean;
+  id: string; account_label: string; account_kind: string; wallet_phone: string | null; wallet_short_code: string | null; bank_name: string | null; account_last4: string | null; is_active: boolean;
   current_balance: string; reserved_balance: string; available_balance: string; shortfall_amount: string; balance_updated_at: Date | null; companies: string[];
 }
 export const accountRows = (tx: Tx, company: string | null) => tx.q<AccountRow>(
-  `SELECT a.id, a.account_label, a.account_kind::text AS account_kind, a.wallet_phone, b.name AS bank_name, a.account_last4, a.is_active, a.current_balance, a.reserved_balance, a.available_balance, a.shortfall_amount, a.balance_updated_at,
+  `SELECT a.id, a.account_label, a.account_kind::text AS account_kind, app_wallet_phone(a.id) AS wallet_phone, app_wallet_short_code(a.id) AS wallet_short_code, b.name AS bank_name, a.account_last4, a.is_active, a.current_balance, a.reserved_balance, a.available_balance, a.shortfall_amount, a.balance_updated_at,
           COALESCE((SELECT array_agg(c.legal_name ORDER BY g.is_owner DESC, c.legal_name) FROM company_bank_account_access g JOIN companies c ON c.id = g.company_id WHERE g.account_id = a.id AND g.revoked_at IS NULL), '{}') AS companies
      FROM company_bank_accounts a LEFT JOIN banks b ON b.id = a.bank_id WHERE ${accountInCompany("a.id", "$1")} ORDER BY a.account_label`, [company]);
 

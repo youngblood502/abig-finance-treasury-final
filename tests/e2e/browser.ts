@@ -19,7 +19,10 @@ export class Browser {
     b.proc = spawn(exe, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${b.dir}`, "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "--window-size=1300,950", "about:blank"], { stdio: "ignore" });
     const portFile = join(b.dir, "DevToolsActivePort");
     for (let i = 0; i < 200 && !existsSync(portFile); i++) await pause(100);
-    const [port, path] = readFileSync(portFile, "utf8").split("\n");
+    // On Windows the browser may still hold the file open while writing it (EBUSY), or it may not be complete yet: read again briefly.
+    let text = "";
+    for (let i = 0; i < 50; i++) { try { text = readFileSync(portFile, "utf8"); if (text.includes("\n")) break; } catch (e) { if ((e as NodeJS.ErrnoException).code !== "EBUSY") throw e; } await pause(100); }
+    const [port, path] = text.split("\n");
     b.ws = new WebSocket(`ws://127.0.0.1:${port}${path}`);
     await new Promise<void>((ok, no) => { b.ws.onopen = () => ok(); b.ws.onerror = () => no(new Error("cannot reach the browser")); });
     b.ws.onmessage = (m) => {

@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { Tx } from "../src/lib/db";
 import { companyList, companyStatus, joinableCompanies, type AdminCompany } from "../src/lib/admin";
 import { requestFormOptions } from "../src/lib/requests";
-import { actAs, ACTIVATE, ASKU, AWASH, BERBERO, CBE, DEACTIVATE, fails, fn, integritySql, mk, REACTIVATE, rows, setupDb, urlFor, user } from "./helpers";
+import { PHASE_2, actAs, ACTIVATE, ASKU, AWASH, BERBERO, CBE, DEACTIVATE, fails, fn, integritySql, mk, REACTIVATE, rows, setupDb, urlFor, user } from "./helpers";
 
 // Company onboarding (ABIG-PMS Phase 1): a new company starts inactive with its setup listed, is activated by a system administrator once nothing is
 // missing, and only an active company creates or submits payment requests. Existing companies, deactivation and work under way are unaffected.
@@ -390,7 +390,7 @@ describe("the screens", () => {
 describe("moving existing data forward", () => {
   const OLD = "abig_test_company_activation_old";
   it("existing companies are recorded as activated when they were created, by nobody known; inactive ones stay inactive; nothing else changes", async () => {
-    const d = await setupDb(OLD, { before: MIGRATION });
+    const d = await setupDb(OLD, { before: MIGRATION, until: PHASE_2 });
     try {
       await d.owner.query("UPDATE companies SET is_active = false WHERE id = $1", [BEES]);
       const sums = async () => Object.fromEntries(await Promise.all(["payment_requests", "payment_installments", "bank_balance_history", "company_bank_accounts", "company_bank_account_access", "company_memberships", "membership_roles", "users", "roles"]

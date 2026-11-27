@@ -20,7 +20,8 @@ SELECT 'safeguards', md5(string_agg(x, '|' ORDER BY x COLLATE "C")) FROM (
   UNION ALL SELECT table_name || grantee || privilege_type FROM information_schema.role_table_grants WHERE table_schema = 'public' AND grantee IN ('abig_app', 'abig_auth', 'abig_worker')
   UNION ALL SELECT table_name || column_name || grantee || privilege_type FROM information_schema.role_column_grants WHERE table_schema = 'public' AND grantee IN ('abig_app', 'abig_auth', 'abig_worker')
   UNION ALL SELECT relname || relrowsecurity::text || relforcerowsecurity::text FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r') s;
-SELECT 'named', 'attachment', id, object_key, size_bytes, btrim(sha256) FROM attachments UNION ALL SELECT 'named', 'logo', id, object_key, size_bytes, btrim(sha256) FROM company_logos ORDER BY 2, 3;
+SELECT 'named', 'attachment', id, object_key, size_bytes, btrim(sha256) FROM attachments UNION ALL SELECT 'named', 'logo', id, object_key, size_bytes, btrim(sha256) FROM company_logos
+  UNION ALL SELECT 'named', 'letter', id, object_key, size_bytes, sha256 FROM transfer_letters WHERE object_key IS NOT NULL UNION ALL SELECT 'named', 'letterhead', id, object_key, size_bytes, sha256 FROM letter_assets ORDER BY 2, 3;
 \ir setup-gaps.sql
 -- The checks print name|count: the word "check" is put in front by whoever reads this, after this line.
 SELECT 'section', 'checks';

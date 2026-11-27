@@ -157,7 +157,6 @@ describe("balance checks", () => {
       expect(await outstanding(c, till)).toEqual([]);
       expect((await state(c, ca)).bank_processed_at).toBeInstanceOf(Date);
       const detail = await fn(c, "person_detail_add", person, "TELEBIRR", null, null, "0911234567") as string;
-      await actAs(c, user.dawit); await fn(c, "person_detail_decide", detail, true, null);
       const { id: te } = await authorized(c, { person, detail, amounts: [400], method: "TELEBIRR", account: tele });
       await actAs(c, user.meron);
       expect((await outstanding(c, tele)).map((p) => [p.id, p.default_processed])).toEqual([[te, true]]);

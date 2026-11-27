@@ -5,7 +5,7 @@ import type { Tx } from "../src/lib/db";
 import { activity } from "../src/lib/admin";
 import { auditRows } from "../src/lib/reports";
 import { compose } from "../src/worker/mail";
-import { ACTIVATE, actAs, ASKU, authorized, AWASH, BERBERO, CBE, DEACTIVATE, fails, fn, mk, REACTIVATE, rows, S_HAWASSA, setupDb, urlFor, user } from "./helpers";
+import { ACTIVATE, actAs, ASKU, authorized, AWASH, BERBERO, CBE, DEACTIVATE, fails, fn, mk, PHASE_2, REACTIVATE, rows, S_HAWASSA, setupDb, urlFor, user } from "./helpers";
 
 // The closing fixes of ABIG-PMS Phase 1 (migration 20261124000200): several people in one statement and what happens at the same moment, exactly who is told of a
 // person's deactivation, who can read why, what goes on while a company is inactive, and the hold and retry of scheduled requests.
@@ -521,7 +521,7 @@ describe("issue 7: the previous application on this schema", () => {
   });
   it("the migration changes no stored row, adds one empty column, and stops if run again, too early, or over an entry that names a company", async () => {
     const { readFileSync } = await import("node:fs"); const { join } = await import("node:path"); const M = "20261124000200_person_deactivation_hardening", sql = readFileSync(join(__dirname, "../prisma/migrations", M, "migration.sql"), "utf8");
-    const d = await setupDb("abig_test_phase1_closure_old", { before: M });
+    const d = await setupDb("abig_test_phase1_closure_old", { before: M, until: PHASE_2 });
     try {
       await d.owner.query("INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata) VALUES ($1,'USER_DEACTIVATED','USER',$1,'{}')", [admin]);       // an entry of the released application
       const tables = (await rows(d.owner, "SELECT tablename t FROM pg_tables WHERE schemaname = 'public' ORDER BY 1")).map((r) => r.t as string);

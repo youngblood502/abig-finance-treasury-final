@@ -16,14 +16,23 @@ export const CBE = "b0000000-0000-4000-8000-000000000001", AWASH = "b0000000-000
 export const S_ETHIO_ID = "d0000000-0000-4000-8000-000000000002", BD_ETHIO = "e0000000-0000-4000-8000-000000000002";
 export const BD_HAWASSA = "e0000000-0000-4000-8000-000000000001", BD_ADDIS = "e0000000-0000-4000-8000-000000000003";
 
+/** The first migration after ABIG-PMS Phase 1. */
+export const PHASE_2 = "20261125000000_destination_structure";
+/** What the release gate asks for, as it is done in the application before it: the seed's pending details are verified by somebody who did not enter them. The gate itself: destination-corrections.test.ts. */
+async function clearDetails(c: Client) {
+  await c.query("SELECT set_config('app.user_id', $1, false)", [user.dawit]);
+  await c.query("UPDATE supplier_bank_details SET status = 'VERIFIED' WHERE status = 'PENDING' AND id = $1", [BD_ADDIS]);
+  await c.query("SELECT set_config('app.user_id', '', false)");
+}
 /** A connection URL on the test server (TEST_ADMIN_URL's host and port) for one scratch database, optionally as another login. */
 export const urlFor = (db: string, login?: [string, string]) => { assertTestDbName(db); const u = new URL(ADMIN_URL); u.pathname = `/${db}`; if (login) { u.username = login[0]; u.password = login[1]; } return u.toString(); };
 
 /**
  * Creates a scratch database, applies the migrations in order, then the seed. Returns the owner connection and an `as` helper.
- * With `before`, migrations from that name on are held back until `migrateRest()`, to test how existing data moves forward.
+ * With `before`, migrations from that name on are held back until `migrateRest()`, to test how existing data moves forward. With `until` as well, `migrateRest()` stops
+ * before that name: what is tested is the migrations in between, not what later ones do to the same data.
  */
-export async function setupDb(db: string, { before }: { before?: string } = {}) {
+export async function setupDb(db: string, { before, until }: { before?: string; until?: string } = {}) {
   assertTestDbName(db);   // only abig_test_* is ever dropped or created
   const admin = new Client({ connectionString: ADMIN_URL }); await admin.connect();
   await admin.query(`DROP DATABASE IF EXISTS ${db}`); await admin.query(`CREATE DATABASE ${db}`); await admin.end();
@@ -42,7 +51,14 @@ export async function setupDb(db: string, { before }: { before?: string } = {}) 
     try { await c.query("BEGIN"); if (id) await c.query("SELECT set_config('app.user_id', $1, true)", [id]); return await fn(c); }
     finally { await c.query("ROLLBACK").catch(() => {}); await c.end(); }
   }
-  const migrateRest = () => apply(all.filter((m) => before && m >= before));
+  const migrateRest = async () => {
+    for (const m of all.filter((x) => before && x >= before && (!until || x < until))) { if (m === PHASE_2) await clearDetails(owner); await apply([m]); }
+    // The seed's letter configuration (its last section) is skipped on a schema from before the letters migration; once that migration is applied, add it,
+    // as the seed does on a new database, so that the seed's bank transfers can still be submitted (20261126000200_letter_issuer_at_submission).
+    if ((await owner.query("SELECT to_regclass('public.letter_templates') IS NOT NULL AS yes")).rows[0].yes && !(await owner.query("SELECT 1 FROM letter_templates LIMIT 1")).rows.length) {
+      const seed = readFileSync(join(root, "prisma/seed.sql"), "utf8"); await owner.query(seed.slice(seed.indexOf("-- ---------- Bank transfer letters")));
+    }
+  };
   return { owner, as, migrateRest, appUrl: urlFor(db, ["abig_app", "app"]), workerUrl: urlFor(db, ["abig_worker", "w"]) };
 }
 export const rows = async (c: Client, sql: string, p: unknown[] = []) => (await c.query(sql, p)).rows;
@@ -91,12 +107,12 @@ export async function mk(c: Client, creator: string, opt: string | MkOpts = {}) 
   // A request names the account it is paid from: ASKU pays from its own Awash account, Berbero from the shared BEES CBE account.
   const account = o.account === undefined ? (company === BERBERO ? CBE : AWASH) : o.account;
   const ref = o.ref === undefined ? "INV-" + randomUUID().slice(0, 8) : o.ref, total = amounts.reduce((a, b) => a + b, 0);
+  // The details and the method go in together: a bank transfer to a Telebirr mobile number cannot exist, not even for a moment. Schemas from before there were methods have no such column.
   const id = (o.person
-    ? await c.query(`INSERT INTO payment_requests (debtor_company_id, payee_type, person_payee_id, person_payment_detail_id, debit_account_id, created_by, invoice_ref, invoice_date, total_amount, priority)
-        VALUES ($1,'PERSON',$2,$3,$4,$5,$6,'2026-10-01',$7,$8) RETURNING id`, [company, o.person, o.detail ?? null, account, creator, ref, total, o.priority ?? "NORMAL"])
-    : await c.query(`INSERT INTO payment_requests (debtor_company_id, supplier_id, supplier_bank_detail_id, debit_account_id, created_by, invoice_ref, invoice_date, total_amount, priority)
-        VALUES ($1,$2,$3,$4,$5,$6,'2026-10-01',$7,$8) RETURNING id`, [company, o.supplier ?? S_HAWASSA, o.bank ?? BD_HAWASSA, account, creator, ref, total, o.priority ?? "NORMAL"])).rows[0].id as string;
-  if (o.method) await c.query("UPDATE payment_requests SET payment_method = $2::payment_method WHERE id = $1", [id, o.method]);
+    ? await c.query(`INSERT INTO payment_requests (debtor_company_id, payee_type, person_payee_id, person_payment_detail_id, debit_account_id, created_by, invoice_ref, invoice_date, total_amount, priority${o.method ? ", payment_method" : ""})
+        VALUES ($1,'PERSON',$2,$3,$4,$5,$6,'2026-10-01',$7,$8${o.method ? ",$9::payment_method" : ""}) RETURNING id`, [company, o.person, o.detail ?? null, account, creator, ref, total, o.priority ?? "NORMAL", ...(o.method ? [o.method] : [])])
+    : await c.query(`INSERT INTO payment_requests (debtor_company_id, supplier_id, supplier_bank_detail_id, debit_account_id, created_by, invoice_ref, invoice_date, total_amount, priority${o.method ? ", payment_method" : ""})
+        VALUES ($1,$2,$3,$4,$5,$6,'2026-10-01',$7,$8${o.method ? ",$9::payment_method" : ""}) RETURNING id`, [company, o.supplier ?? S_HAWASSA, o.bank ?? BD_HAWASSA, account, creator, ref, total, o.priority ?? "NORMAL", ...(o.method ? [o.method] : [])])).rows[0].id as string;
   for (const [i, amt] of amounts.entries()) await c.query("INSERT INTO payment_installments (request_id, seq, due_date, amount) VALUES ($1,$2,$3::date,$4)", [id, i + 1, o.dues?.[i] ?? "2026-11-01", amt]);
   if (!o.noDocument) await c.query(`INSERT INTO attachments (request_id, kind, object_key, filename, mime_type, size_bytes, sha256, uploaded_by) VALUES ($1,'INVOICE',$2,'inv.pdf','application/pdf',1000,$3,$4)`, [id, key(), key(), creator]);
   return id;

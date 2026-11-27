@@ -61,7 +61,7 @@ the next update.
 - **System Admin and separation of duties (U3):** the same System Admin creates, verifies and authorizes one request; plans and approves the
   same installment; each step succeeds with no override approval, no `SOD_OVERRIDE` flag and no warning, and each audit entry records the
   System Admin's identity and timestamp. The same sequences by a business user holding all the roles are still refused (existing checks
-  unchanged for business users).
+  unchanged for business users). For the checks that exist today this is tested with the separate change of DM6, not with Phase 2; until then they still refuse an administrator.
 
 ## 3. Shared accounts
 
@@ -74,6 +74,7 @@ the next update.
 - X5 (§6d): a reservation shortfall on a shared account blocks new submissions by the
   owner and by every `USE`-access company alike; ownership, access and issuer results are unchanged.
 - Full identifiers visible to anyone who can read the record; no reveal audit written; others still cannot read the record.
+- **Shared company account (DM4):** the full number is returned with full access (`app_account_access` = `FULL`) and refused otherwise, `USE` by another company included; an account that is not shared follows Q1; on every screen, report, export, voucher and function.
 
 ## 4. Templates
 
@@ -127,7 +128,7 @@ the next update.
   is byte-for-byte unchanged (snapshot and checksum).
 - **Start of the sequence (A3, C2):** on an empty register each company's first generated letter in Ethiopian year 2019 is
   `{abbreviation}-PMS-001/2019`, the next `-002/2019`, independently per company; the first letter dated on or after መስከረም 1 ቀን 2020 ዓ.ም
-  (11 September 2027) is `{abbreviation}-PMS-001/2020`; a letter generated just before and one just after the year boundary get 2019 and
+  (12 September 2027; ጳጉሜ 6 ቀን 2019 ዓ.ም is 11 September 2027) is `{abbreviation}-PMS-001/2020`; a letter generated just before and one just after the year boundary get 2019 and
   2020 numbers respectively; a number issued by the system is never reused (including after supersession or cancellation).
 - **No historical import or consumption (C2):** with historical letters of Ethiopian year 2019 numbered 001 to 309 on paper (including
   letters handwritten after 21 November 2026), the first generated letter is still `{abbreviation}-PMS-001/2019`; the register contains no
@@ -675,9 +676,31 @@ its actor, time and reason are unchanged after reversal, recovery and reopening.
 - **CA5A, CA5B:** `tests/recovery-rehearsal.test.ts`, `tests/prisma-schema.test.ts`.
 - Each protection was also removed in turn, to confirm that a test fails without it.
 
+## 11a. Project decisions on the destination model (DM1–DM14)
+
+Built in `tests/destinations.test.ts`, `destinations-migration.test.ts`, `destination-actions.test.ts`, `one-time-destinations.test.ts` and, in a real browser, `tests/e2e/destinations.e2e.ts`.
+
+- **After the independent review** (`tests/destination-corrections.test.ts`, numbered by finding): vouchers, DM11 once sent, DM12 by each path, the release gate (also `destinations-migration`, `recovery-rehearsal` 1b), what reviewers see, default ticks.
+- **DM12:** whoever entered or chose the destination, by each path, is refused at each step and is not offered the request; an administrator too; somebody else does it.
+
+- **DM1:** supplier, person and one-time payee alike: the authorized request stays authorized, is refused execution until verified and authorized again; account balance,
+  reserved balance and `bank_balance_history` byte-for-byte unchanged; refused when already sent.
+- **DM10:** an Accountant changes the details of an authorized request, a Finance Manager or Owner who is not an Accountant there is refused; the one who changed them can neither verify nor
+  authorize; verifier and authorizer are two people; for business users holding several roles too.
+- **DM11:** refused while the details are active and current, whatever their historical status; accepted when deactivated or no longer current; refused once sent, in the database too.
+- **DM2:** only the edited request changes; others of the payee keep state, version and details; with details not current they are shown and refused at execution, in the database too,
+  until changed or confirmed; confirming needs the verification and the authorization.
+- **DM3:** exactly the Finance Managers of the linked companies, each once, for each change; nobody of an unlinked company; the mark on the request.
+- **DM5:** allowed while the company is inactive, for every kind of open request, and nothing executed meanwhile; a scheduled request keeps state, date and reservation (none).
+- **DM7:** a shared number is accepted, warned of and audited; the warning names nothing the person may not see; a second own wallet with the number is refused.
+- **DM8:** nothing preselected for each combination of payee, source and recorded details; what exists and the route allows can be chosen.
+- **DM9:** an Accountant and an administrator succeed, others are refused in the database; old and new values audited.
+
 ## 12. Destination changes during in-progress requests
 
-- Changing the destination of a RESERVED, VERIFIED or AUTHENTICATED request returns it to RESERVED, clears pending approvals for the
+- Phase 2 (DM1): changing the destination of a RESERVED or VERIFIED request returns it to RESERVED, reservation kept, with an approval event and audit; of an AUTHENTICATED request,
+  holds it (see §11a).
+- From Phase 4: changing the destination of a RESERVED, VERIFIED or AUTHENTICATED request returns it to RESERVED, clears pending approvals for the
   remainder, keeps executed installments and the remainder's reservation, and records an approval event and audit.
 - Changing destinations on drafts does not trigger a return.
 - Historical destination statuses remain readable.
@@ -756,8 +779,8 @@ fixtures on the isolated test server.
 
 Four separate gates, each recorded with its own evidence. None implies another, and none is met unless stated:
 1. **Implementation authorization** (T5 gate, `02` §0a): the clean development baseline is verified (2026-11-22); the user's implementation
-   authorization is **given for Phase 1 only** (2026-11-23).
-2. **Finance approval:** one blocker remains, the sample-letter review and acceptance (item 1). **Pending.**
+   authorization is **given for Phase 1 (2026-11-23) and Phase 2 (2026-11-25) only**.
+2. **Finance approval:** the sample-letter review and acceptance (item 1). **Finance approved the sample content and appearance on 26 November 2026** (as reported by the project user; signed evidence: item 13).
 3. **Mandatory production-release conditions:** items 2–13, technical and operational. They are not Finance approval blockers and are not met by the
    sample-letter acceptance. **None complete.**
 4. **Production release:** owner approval after 1–3. Accepting the samples alone does not make the system production-ready or authorize a launch.
@@ -773,9 +796,9 @@ Every item is open until its evidence is recorded:
 | 5 | Controlled master-data provisioning, executed and verified | M3, `03` §0 | Approved procedure; verification record |
 | 6 | Migration and deployment checks; clean-start go-live verification: production holds no unresolved legacy obligation, so X1–X4 stay not applicable | `03` §7a, §13a | Migration log; pre-check result (review list item 11 empty) |
 | 7 | Production-like rehearsal on a fresh database, with the acceptance pass of the rehearsed system | `02` Phase 8 | Rehearsal record: migrations, provisioning, integrity checks, review queries, pre-check, acceptance pass |
-| 8 | Legacy cleanup/reconciliation prerequisite and documented Finance-approved reconciliation evidence | `07` §9, P16 | The evidence, once its application to the clean-start baseline is clarified |
+| 8 | Legacy cleanup/reconciliation prerequisite: the authorized reset (T5); no historical reconciliation report (P16, decided 26 November 2026; M3 imports no historical data) | `07` §9, P16, `03` §7a | The record of the authorized reset and of the fresh production database's clean-start check |
 | 9 | Backup and restore readiness | `docs/OPERATIONS.md` | Backup off the server; successful restore drill |
-| 10 | Security, access-control and operational checks; independent security review; pilot; named system owner; policy-defaults sign-off | `docs/OPERATIONS.md`, P17 | Records of each |
-| 11 | Offline emergency procedure ready: paper registers issued per company and Ethiopian year, controlled offline template copies in place, custody as settled in item 1 | `01` §6e, M2, `03` §9 | Readiness record |
-| 12 | Functions not enabled in the release are listed and verified off: F1 journal; the routes of P14 while P18 is open; `NOT_RECOVERABLE` exceptions (P4); later wording versions (P15), unless clarified | `02` §1b | Release configuration record |
+| 10 | Security, access-control and operational checks; independent security review; pilot; named system owner; **written Treasury and Finance policy-defaults sign-off (mandatory, P17)** | `docs/OPERATIONS.md`, P17 | Records of each |
+| 11 | Offline emergency procedure ready, **mandatory** (decided 26 November 2026): the documented manual paper procedure, outside the application (emergency letters are not in this release); paper registers issued per company and Ethiopian year; controlled paper copies; custody named | `docs/EMERGENCY-PAPER-PROCEDURE.md`, `01` §6e, M2 | Readiness record signed by each company's Finance Manager |
+| 12 | Functions not in the release are listed and verified off: payment execution (Option A); F1 journal; the routes of P14 while P18 is open; `NOT_RECOVERABLE` exceptions (P4); emergency letters, internal transfers, batch letters. Common wording: all Finance Managers propose and approve, two different people (P15, decided) | `02` §1b, `07` §12 | Release configuration record |
 | 13 | Signed evidence of Finance's decisions retained when available | `07` | Filed evidence |

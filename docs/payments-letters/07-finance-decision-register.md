@@ -18,6 +18,7 @@ How the decisions are applied: [01 business requirements](01-business-requiremen
 |---|---|
 | **Finance-approved** | An explicit Finance decision recorded in §1–§8 |
 | **Project recommendation** | Proposed by the project or instructed by the project user, not decided by Finance: the changed amount wording (§1, R1) and the emergency letter wording (§1, R3), both put to Finance through the sample-letter acceptance; and the composition of the first release (§8). Never described as Finance-approved |
+| **Project decision** | Decided by the project user, not by Finance: DM1–DM17 (§12b), on the destination model. Never described as Finance-approved |
 | **Deferred feature** | Approved in principle, not part of the initial release: the automated unrecoverable-payment journal (§2, F1) |
 | **Outstanding Finance acceptance** | Finance's review and acceptance of the sample letters: **the only remaining Finance approval blocker** (§9) |
 | **Mandatory production-release condition** | Technical or operational; not a Finance approval blocker, and just as mandatory (§9). Complete only when its evidence exists |
@@ -182,7 +183,7 @@ Finance approved immediate development and testing of the provisional X5/X6 beha
 development/demo environment**. Finance emphasized that the project is urgent and wants to start using the application as soon as possible.
 
 This is **not production deployment approval**. It is also separate from the user's own authorization of ABIG-PMS implementation, which the T5
-gate requires (`02` §0a) and which the user gave on 23 November 2026 for **Phase 1 only** (§9 C).
+gate requires (`02` §0a) and which the user gave for **Phase 1** (23 November 2026) and **Phase 2** (25 November 2026) only (§9 C).
 
 **Release approach (P13, Finance-approved): phased.** The composition of each release (`02` §1b) is a project recommendation.
 
@@ -194,7 +195,7 @@ authorization, audit and release control (`02` §1b).
 Per the project user's clarification of 23 November 2026, **sample-letter acceptance is the only remaining Finance approval blocker**. Acceptance does not make
 the system production-ready and does not authorize a launch.
 
-**A. Finance approval blocker: sample-letter review and acceptance (R3).** Status: **pending; no Finance review or acceptance recorded.** Drafts were prepared on
+**A. Finance approval blocker: sample-letter review and acceptance (R3).** Status, 26 November 2026: **Finance approved the sample-letter content and appearance** (reported by the project user; signed evidence not held, §9 C). The application implements the approved wording and layout; each company's template and the common wording version are still approved in the application (§12 P15), which records who approved, when and which version. Out of scope of this release and not covered by the deployment: emergency letters (SL2, SL7). Earlier status: pending. Drafts were prepared on
 23 November 2026 ([sample-output](sample-output/README.md)); they stay samples, not issued or approved production letters, until accepted.
 One acceptance covers all of these review items, each still open:
 
@@ -218,15 +219,15 @@ One acceptance covers all of these review items, each still open:
 | Controlled provisioning and verification of approved master data | M3, `03` §0 |
 | Migration and deployment checks, including the go-live clean-start pre-check | `03` §7a |
 | Production-like rehearsal | `02` Phase 8 |
-| Legacy cleanup/reconciliation prerequisite and documented Finance-approved reconciliation evidence | P16 (§12): how this applies to the reset clean-start baseline is open |
+| Legacy cleanup/reconciliation prerequisite: **the authorized reset** (T5) is the evidence; no historical reconciliation report (P16, decided 26 November 2026) | T5, M3, P16 (§12) |
 | Backup and restore readiness | `docs/OPERATIONS.md` |
-| Security, access-control and operational checks, including the offline emergency procedure | `docs/OPERATIONS.md`, `05` §15 |
-| Other existing release checks: policy-defaults sign-off, independent security review, pilot, named system owner | `docs/OPERATIONS.md`; P17 (§12) |
+| Security, access-control and operational checks, including the offline emergency procedure: a **documented manual paper procedure, mandatory** (decided 26 November 2026; emergency letters stay outside the application) | `docs/OPERATIONS.md`, `docs/EMERGENCY-PAPER-PROCEDURE.md`, `05` §15 |
+| Other existing release checks: **written Treasury and Finance sign-off of the policy defaults (mandatory, P17)**, independent security review, pilot, named system owner | `docs/OPERATIONS.md`; P17 (§12) |
 | Owner approval of the release | `05` §15 |
 
 The clean-start baseline stays as approved (M3): no historical payment request, installment, execution or legacy obligation is imported.
 
-**C. Other status.** Signed evidence of Finance's decisions: **not held**. The user's implementation authorization (T5): **given by the user on 23 November 2026 for Phase 1 only, in the isolated development/test environment**; later phases need further review, and production deployment and production database changes are not authorized.
+**C. Other status.** Signed evidence of Finance's decisions: **not held**. The user's implementation authorization (T5): **given by the user for Phase 1 (2026-11-23) and Phase 2 (2026-11-25) only, in the isolated development/test environment**; later phases need further review, and production deployment and production database changes are not authorized.
 
 ### 10. Implementation priorities
 
@@ -257,22 +258,22 @@ P1–P13 were raised by the project while applying the decisions. Full wording a
 | P1 | Shortfall block on unshared accounts | **Decided, Finance-approved: yes** (§3). The decision does not mention account kinds; the current application blocks bank, wallet and cash accounts alike, and that is kept |
 | P2 | Executing a partial replacement after only a partial recovery | **Decided: no** (P14.3). The recovered portion is paid through an ordinary new request |
 | P3 | Executing a replacement after `NOT_RECOVERABLE` | **Decided, Finance-approved: yes**, under three conditions (§4 item 8) |
-| P4 | Who gives the required Finance approval, and what evidences completed accounting treatment while the F1 journal feature is deferred | **Open point.** Interim: the exceptions of §4 item 8 and §5 items 3 and 6 are specified, but not enabled in production |
-| P5 | Whether reopening a completed recovery re-creates a hold already released | **Open point.** Interim: no |
-| P6 | Whether the retained hold also covers the **original** request cancelled after a reversal | **Open point.** P10 speaks of a replacement request |
-| P7 | Whether the execution condition and the cap apply to emergency replacements | **Open point.** Emergency process as approved |
-| P8 | Whether a Finance Manager may confirm recovery information that the same person recorded | **Open point.** C6 unchanged |
-| P9 | Rounding of the proportional hold reduction | **Open point.** `04` §9 proposal |
+| P4 | Who gives the required Finance approval, and what evidences completed accounting treatment while the F1 journal feature is deferred | **Open point.** Interim: the exceptions of §4 item 8 and §5 items 3 and 6 are specified, but not enabled in production **Decided by the project user, 26 November 2026:** deferred to the phase that implements it (Phase 4a, recovery). The `NOT_RECOVERABLE` exceptions stay disabled until P4 is resolved. |
+| P5 | Whether reopening a completed recovery re-creates a hold already released | **Open point.** Interim: no **Decided by the project user, 26 November 2026:** deferred to the phase that implements it (Phase 4a, recovery). The `NOT_RECOVERABLE` exceptions stay disabled until P4 is resolved. |
+| P6 | Whether the retained hold also covers the **original** request cancelled after a reversal | **Open point.** P10 speaks of a replacement request **Decided by the project user, 26 November 2026:** deferred to the phase that implements it (Phase 4a, recovery). The `NOT_RECOVERABLE` exceptions stay disabled until P4 is resolved. |
+| P7 | Whether the execution condition and the cap apply to emergency replacements | **Open point.** Emergency process as approved **Decided by the project user, 26 November 2026:** deferred to the phase that implements it (Phase 4a, recovery). The `NOT_RECOVERABLE` exceptions stay disabled until P4 is resolved. |
+| P8 | Whether a Finance Manager may confirm recovery information that the same person recorded | **Open point.** C6 unchanged **Decided by the project user, 26 November 2026:** deferred to the phase that implements it (Phase 4a, recovery). The `NOT_RECOVERABLE` exceptions stay disabled until P4 is resolved. |
+| P9 | Rounding of the proportional hold reduction | **Open point.** `04` §9 proposal **Decided by the project user, 26 November 2026:** deferred to the phase that implements it (Phase 4a, recovery). The `NOT_RECOVERABLE` exceptions stay disabled until P4 is resolved. |
 | P10 | Hold after a cancelled replacement and `NOT_RECOVERABLE` | **Decided, Finance-approved** (§5 item 6) |
 | P11 | Cumulative replacement cap | **Decided, Finance-approved** (§4); terms fixed by P14 |
 | P12 | Later changes to the common wording | **Decided, Finance-approved** (§1); details: P15 |
 | P13 | Release approach | **Decided, Finance-approved: phased** (§8) |
 | P14 | Reading of P11; paying again after recovery; bypass; remaining obligation | **Decided** (P14.1–P14.5, §4). P14.6 keeps the `NOT_RECOVERABLE` exception subject to P4 |
-| P15 | P12: which roles are "authorized Finance personnel" and the "designated Finance approver"; whether they must be two people; whether a change to the common wording requires every template to be approved again | **Open point.** Interim: two different people; no role granted; a template keeps its wording version until approved again (Q9) |
-| P16 | "Finance-approved reconciliation evidence" as a release condition, although T5 (revised 2026-11-22) replaced the reconciliation report by the authorized reset and M3 imports no historical data | **Open point (contradiction to clarify).** Listed as a release condition; not marked complete |
-| P17 | `docs/OPERATIONS.md` requires Treasury and Finance to sign off the policy defaults in writing before go-live, which is a further Finance sign-off | **Open point.** Kept as an existing release check; whether it counts as a Finance approval is not stated |
-| P18 | P14.4: by what facts two requests are recognized as the **same underlying obligation** when the second does not declare it (for example debtor company, payee, invoice) | **Open point.** To be settled before Phase 4a is built; no linked or recovered-portion route is enabled without the lock |
-| P19 | Effect of reopening a recovery (U8) after an ordinary request under P14.2 or P14.3 was submitted or paid | **Open point.** Interim: the reopening is recorded (U8); no new ordinary or linked request is accepted beyond the recalculated amounts |
+| P15 | P12: which roles are "authorized Finance personnel" and the "designated Finance approver"; whether they must be two people; whether a change to the common wording requires every template to be approved again | **Open point.** Interim: two different people; no role granted; a template keeps its wording version until approved again (Q9) **Decided by the project user, 26 November 2026:** the common wording is proposed and approved by **Finance Managers or a System Administrator**, and the approver is always a **different person** from the proposer; approver, time and version are audited. A template keeps its wording version until it is approved again. Implemented: permissions `letter_wording:propose` / `:approve` granted to the Finance Manager role; the System Administrator may act; `letter_wording_approve` refuses the proposer. **Confirmed 26 November 2026:** **all Finance Managers** may propose and approve; no narrower designation. |
+| P16 | "Finance-approved reconciliation evidence" as a release condition, although T5 (revised 2026-11-22) replaced the reconciliation report by the authorized reset and M3 imports no historical data | **Open point (contradiction to clarify).** Listed as a release condition; not marked complete **Decided by the project user, 26 November 2026:** release evidence follows T5: the **authorized reset** is the reconciliation-related release evidence; no historical reconciliation report is required, consistent with M3 importing no historical data (§9 B). |
+| P17 | `docs/OPERATIONS.md` requires Treasury and Finance to sign off the policy defaults in writing before go-live, which is a further Finance sign-off | **Open point.** Kept as an existing release check; whether it counts as a Finance approval is not stated **Decided by the project user, 26 November 2026:** the written sign-off of the policy defaults by Treasury and Finance **remains a mandatory go-live condition** (§9 B). |
+| P18 | P14.4: by what facts two requests are recognized as the **same underlying obligation** when the second does not declare it (for example debtor company, payee, invoice) | **Open point.** To be settled before Phase 4a is built; no linked or recovered-portion route is enabled without the lock **Decided by the project user, 26 November 2026:** deferred to Phase 4a. Linked and recovered-portion routes stay disabled until P18 is resolved. |
+| P19 | Effect of reopening a recovery (U8) after an ordinary request under P14.2 or P14.3 was submitted or paid | **Open point.** Interim: the reopening is recorded (U8); no new ordinary or linked request is accepted beyond the recalculated amounts **Decided by the project user, 26 November 2026:** deferred to Phase 4a. Linked and recovered-portion routes stay disabled until P18 is resolved. |
 | P20 | CA3 with CA6: repairing a deactivated company that lost a required person while deactivated | **Decided, Finance-approved** (§12a): it takes people and role corrections and stays deactivated |
 | P21 | CA4 item 6: urgent deactivation of a person an active company depends on | **Decided, Finance-approved** (§12a): allowed, and the companies that depend on them are deactivated with them |
 | P22 | CA1: who the "appropriate finance users" are | **Decided, Finance-approved** (§12a): the creator, the company's Verifiers and its Finance Managers |
@@ -305,6 +306,36 @@ the audit history, and visible to system administrators only. P22 has its own, d
 
 Where they are applied: `01` §12, `02` Phase 1, `03` §8, `04` §11, `05` §11, `docs/RECOVERY.md`.
 
+### 12b. Destination model (ABIG-PMS Phase 2)
+
+**Project decisions of 25 November 2026, answered by the project user one at a time (`docs/PHASE2-HANDOVER.md` §2). Not Finance decisions. Phase 2 was authorized separately, on 25 November 2026, for the isolated development/test environment.**
+
+| Ref | Project decision |
+|---|---|
+| DM1 | A changed destination on an **authorized** request before Phase 4: today's hold is kept (the request stays authorized, is held, and is verified and authorized again; no balance entry), and covers **all payees**: suppliers, persons and one-time payees. The return to `RESERVED` and IC9 come with Phase 4 |
+| DM2 | Only the **edited request** returns to review. Other open requests that point to details no longer current are shown and cannot be executed until someone chooses the current details (which returns that request to review) or the old ones are confirmed by the same verification and authorization |
+| DM3 | A changed supplier destination is told to the **Finance Managers of every company linked to the supplier**; no second person; audited; a request shows that the details changed since the last payment |
+| DM4 | The **full number of a shared company account** is seen with full access to that account only (`app_account_access` = `FULL`, today's meaning); accounts that are not shared follow Q1. Supplier and person numbers follow Q1 as approved, including its effect that every member of any company can read every supplier's full number. **Narrows Q1** (`01` §3), which the business owner approved |
+| DM5 | (a) A destination may be changed while the company is **inactive**; the request waits until someone can verify it again. (b) A **scheduled** request keeps its state and date when its destination changes; it is verified and authorized after it is submitted |
+| DM6 | U3 on the **existing** separation-of-duties checks: a separate change with its own review. Phase 2 applies SA and U3 to its new functions only. When that change is made is not decided |
+| DM7 | Two payees **may share** a short code or mobile number, with a warning that is recorded in the audit trail and reveals no payee the person may not see. A company's own wallets stay unique |
+| DM8 | If the payee has no usable detail of the default kind, **nothing is preselected** |
+| DM9 | A bank's Amharic name is entered by **Accountants and administrators**; old and new values audited |
+| DM10 | The details of a **held authorized request** (DM1) are changed by an **Accountant**, as `01` §4 says; a Verifier then verifies and an Authorizer authorizes again: three different people |
+| DM11 | Until Phase 4 the details of an authorized request may be changed **only if they are unusable** (deactivated, or no longer current), and never once the payment was sent. A wrong number is corrected on the payee first. For one-time payees: design A of `docs/PHASE2-ONE-TIME-PAYEE-DESIGN.md`, approved by the project user on 25 November 2026 (a correction is a new row that replaces the earlier one, which is then no longer current). **After the independent review (25 November 2026):** a payment that was **ever** recorded or ticked as sent never changes its destination before Phase 4, even if that record was a mistake and was removed or undone; it needs the correction or reversal process. **26 November 2026 (decision 1):** a payment matched on a bank statement counts as sent, also if the match is removed later. A database trigger refuses any change of where a sent payment goes and to whom, whatever function or statement makes it |
+| DM12 | Whoever **entered** the details a request pays to, or **chose** them for it by any path (an Accountant's change, a reviewer's adjustment), neither verifies nor authorizes that request. Nobody is exempt, administrators included. **After the independent review:** that is everybody who entered any row of a one-time payee's chain, everybody who ever chose the details the request names, and whoever last set the payee, method or kind of the recurring payment it comes from. **26 November 2026, after the second independent review:** a one-time payee's chain includes the entries a draft was edited from; everybody who **ever** set the recurring payment's present destination (an unchangeable history, not only the last); whoever **reactivated** the details it pays (decision 4); and a reviewer who moved a cheque or cash payment to another payee (decision 5). Accepted limitation (decision 3): the same number entered again by someone else, as new details, is a different entry and does not bar the first person |
+| DM13 | **Release gate.** The release stops if payment details that are `PENDING` or `REJECTED` would become current. They are verified, or replaced by verified ones, in the earlier application first. Nothing is activated automatically and no status control is weakened. **26 November 2026:** the database itself refuses current details that are `PENDING` or `REJECTED` (a constraint), the tables are locked from the gate to the end, and the five destination migrations are applied in one transaction, all or none |
+| DM14 | A payment that is held, or whose details are outdated or deactivated, **does not start ticked** in a balance check (a tick would lock its destination by DM11). A person may still tick it. **26 November 2026 (decision 2):** ticking such a payment requires a reason, which is audited; a balance check made from a page opened before a payment changed is refused; the voucher says when a payment was ticked or recorded while held, outdated or deactivated |
+| DM15 | (decision 6, 26 November 2026) **Confirmed:** the full numbers of suppliers stay visible to every member of any company (Q1 as approved, DM4); reading them is not logged |
+| DM17 | (26 November 2026) **Bank transfer letters on a shared account:** anyone whose company has an active access grant to the source account (FULL, USE or TICK) may generate the letter and read it in full, including the source account's full number. Letter-specific; DM4 is unchanged elsewhere. Reading is limited to the paying company and the issuing (owner) company; the System Administrator keeps its existing access. The owner remains the issuer (letterhead, details, numbering); no on-behalf-of text |
+| DM16 | (decision 7, 26 November 2026) The numbers of a **shared company wallet** (Telebirr mobile and short code) are shown only with full access to that account; others see the last digits |
+
+**Open points of these decisions** (project, not Finance): none of DM1–DM17. **Decided 26 November 2026:** DM6/U3: the System Administrator's behaviour in the existing workflows stays as it is; the two-person rule for approving the common wording also binds System Administrators; any broader U3 change is a separate, separately reviewed change. R1 (`docs/PHASE1-CLOSURE-REPORT.md`): accepted: a System Administrator cannot verify or authorize requests of an inactive company; its members can. R5: the last active System Administrator can be neither deactivated nor stripped of administrator rights, enforced in the database under a transaction lock (migration `20261126000100_last_system_admin`).
+
+**Deployment scope, decided 26 November 2026 (Option A):** the release covers the current workflow, scheduling and bank transfer letters, **without payment execution**. Transfers are made at the bank, outside the application. Generating or downloading a letter never marks a payment sent, executed or paid; a letter is not proof of payment; no status, screen, report or notification says that a transfer happened because a letter was issued. Phase 4 (installment execution), 4a, 6a, 7 and batch letters are not part of it.
+
+Where they are applied: `01` §3–§5, §12a, §14; `02` §1a, Phase 2; `03` §3, §4, §12; `04` §6; `05` §2, §3, §11a, §12.
+
 ### 13. Record history
 
 | Date | Entry |
@@ -321,3 +352,12 @@ Where they are applied: `01` §12, `02` Phase 1, `03` §8, `04` §11, `05` §11,
 | 24 November 2026 | CA1–CA5 (company activation) supplied after the independent review of Phase 1; CA6 and CA7 answered the same day; new open points P20–P22 (§12, §12a). No other decision changed |
 | 24 November 2026 | P20, P21 and P22 decided, Finance-approved, supplied by the project user (§12, §12a). Superseded: the sentence of CA3 that closed a deactivated company to people. No other decision changed |
 | 24 November 2026 | Details of P21 approved: continuation of open requests, recipients, mandatory reason visible to system administrators only (§12a). These were the project's readings until then. No other decision changed |
+| 25 November 2026 | DM1–DM9 (destination model) decided by the project user (§12b): project decisions, not Finance decisions. DM4 narrows Q1. No Finance decision changed; Phase 2 not authorized |
+| 25 November 2026 | DM10 decided by the project user (§12b): an Accountant changes the details of a held authorized request. No Finance decision changed |
+| 25 November 2026 | DM11 decided by the project user (§12b): those details may be changed only if they are unusable. No Finance decision changed |
+| 25 November 2026 | The user authorized Phase 2 in the isolated development/test environment, approved design A for one-time payees, and decided DM12 during the build (§12b). No Finance decision changed |
+| 25 November 2026 | After the independent review the project user decided the stricter DM11, DM13 (release gate) and DM14 (§12b). No Finance decision changed |
+| 26 November 2026 | After the second independent review the project user decided eight corrections (§12b: DM11–DM16). Project decisions, not Finance decisions. No Finance decision changed; Phase 2 not approved |
+| 26 November 2026 | Decided by the project user: P4–P9, P18, P19 deferred to their phases (exceptions and linked routes stay disabled); P16 aligned with T5 and M3 (authorized reset as evidence); P17 kept as a mandatory go-live condition; P15 settled (Finance Managers or a System Administrator, two different people); R1 accepted; R5 implemented; U3 unchanged for existing workflows; deployment scope Option A. Finance approved the sample-letter content and appearance (as reported; signed evidence not held). DM17 (§12b). `01` §11 corrected: Ethiopian year 2020 begins on 12 September 2027 |
+| 26 November 2026 | Decided by the project user: letters set Latin letters, digits and punctuation in the Latin subset of Noto Serif Ethiopic (OFL, embedded) instead of the samples' Times New Roman (SL6, Latin font) |
+| 26 November 2026 | Decided by the project user: a documented **manual paper emergency procedure is mandatory** for this release (`docs/EMERGENCY-PAPER-PROCEDURE.md`); emergency letters stay outside the application; the safeguard is not waived. All Finance Managers may propose and approve the common wording (two different people; proposer, approver, time and version audited). Noto Latin accepted for this release |

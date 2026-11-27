@@ -54,5 +54,5 @@ export const INACTIVE_ACCOUNT_NOTE: Record<string, string> = {
   DRAFT: "It cannot be submitted or scheduled while the account is inactive. Choose another account.",
 };
 /** Where an account's money is: its bank and last four digits, its wallet phone, or plain cash. */
-export const accountPlace = (a: { account_kind?: string; bank_name?: string | null; account_last4?: string | null; wallet_phone?: string | null }) =>
-  a.account_kind === "CASH" ? "Cash" : a.account_kind === "WALLET" ? `Telebirr ${a.wallet_phone}` : `${a.bank_name} ••••${a.account_last4}`;
+export const accountPlace = (a: { account_kind?: string; bank_name?: string | null; account_last4?: string | null; wallet_phone?: string | null; wallet_short_code?: string | null }) =>
+  a.account_kind === "CASH" ? "Cash" : a.account_kind === "WALLET" ? `Telebirr ${a.wallet_phone ?? (a.wallet_short_code ? `short code ${a.wallet_short_code}` : "wallet")}` : `${a.bank_name} ••••${a.account_last4}`;

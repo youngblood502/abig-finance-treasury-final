@@ -21,9 +21,11 @@ Do not go on without a verified backup.
 ## 2. Migrate and verify
 
 1. `node ops/migrate.mjs --status`: the pending list must be exactly what the release names. For this release:
-   `20261123000000_company_activation`, `20261124000000_company_activation_corrections`, `20261124000100_company_repair_and_person_deactivation`, `20261124000200_person_deactivation_hardening`.
+   `20261123000000_company_activation`, `20261124000000_company_activation_corrections`, `20261124000100_company_repair_and_person_deactivation`, `20261124000200_person_deactivation_hardening`, and for Phase 2 `20261125000000_destination_structure`, `20261125000100_destination_routes`, `20261125000200_current_destinations`,
+   `20261125000300_identifier_visibility`, `20261125000400_one_time_destinations`. Before any of them `ops/migrate.mjs` asks the release gate (DM13, `OPERATIONS.md`): while payment details that were never verified or were rejected would become current, it applies nothing, and the earlier application goes on as it was. The third of these replaces the old control on payment details by the new one in a single transaction: there is no moment with neither.
 2. `node ops/migrate.mjs`. Each migration and its line in `schema_migrations` are one transaction: it is applied whole, or not at all.
-   Several pending migrations are several transactions, so the ones before a failed one stay applied.
+   Phase 1's migrations are separate transactions, so the ones before a failed one stay applied. The five destination migrations are **one** transaction: if one fails, none of the five is applied (`Nothing of these 5 migrations was applied`), and the database is as it was after Phase 1's.
+   `MIGRATION_LOCK_TIMEOUT` (default `30s`) limits how long a migration waits for a table; when it runs out the migration applies nothing. Keep the website and worker stopped.
 3. `--status` again: nothing pending.
 4. `npm run check:integrity`, compared with section 1. Expected differences after this release: the new company checks appear. **"active company without …"**
    lists companies that were active before the rule of 24 November 2026 and never had the full setup. They stay active (Finance decision); repair them by
@@ -99,7 +101,9 @@ is right: that is the integrity checks' and the approved list's work. Checksums 
 |---|---|
 | Backup and proof | A custom-format dump is restored into a second database; every table's rows and every function, trigger, constraint, policy and grant match |
 | Migrate | The real `ops/migrate.mjs`: pending list, applied once, second run does nothing; every other table unchanged; integrity checks |
-| Failure | A stray table makes the second of four migrations fail: exit 1, nothing of it remains, the first stays applied, the others are not tried; after removing the cause it goes on and the result is identical |
+| Release gate | Pending, then rejected, details above verified ones: nothing is applied, the status shows all nine pending, every row and safeguard is as before; after verified ones replaced them it goes on |
+| Later failure | A stray function makes the third Phase 2 migration fail: the earlier ones stay, all of the old control is still there and none of the new one, the rest is not tried; after removing the cause it goes on |
+| Failure | A stray table makes the second migration fail: exit 1, nothing of it remains, the first stays applied, the others are not tried; after removing the cause it goes on and the result is identical |
 | Restore | The checksum, then the dump into a new database: rows and safeguards equal the pre-migration database, history append-only, and it migrates forward again |
 | Later backup | After an activation, a deactivation and a reactivation: statuses, versions, audit history, balances and working safeguards come back |
 

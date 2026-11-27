@@ -10,8 +10,8 @@ const run = async <T>(userId: string, sql: string, params: unknown[]): Promise<T
  * `shown` is the list the screen offered: the database refuses the entry if that list has changed. A figure that leaves the balance below the
  * reserved funds is accepted and becomes a shortfall.
  */
-export const recordFigure = (u: string, p: { accountId: string; figure: number; processed: string[]; shown: string[]; opening: boolean }) =>
-  run(u, `SELECT ${p.opening ? "record_opening_balance" : "record_balance_check"}($1,$2::numeric,$3::uuid[],$4::uuid[])`, [p.accountId, p.figure, p.processed, p.shown]);
+export const recordFigure = (u: string, p: { accountId: string; figure: number; processed: string[]; shown: string[]; versions: number[] | null; reason: string; opening: boolean }) =>
+  run(u, `SELECT ${p.opening ? "record_opening_balance" : "record_balance_check"}($1,$2::numeric,$3::uuid[],$4::uuid[],$5::int[],$6)`, [p.accountId, p.figure, p.processed, p.shown, p.versions, p.reason || null]);
 export const undoProcessedTick = (u: string, p: { requestId: string; reason: string }) => run(u, "SELECT undo_processed_tick($1,$2)", [p.requestId, p.reason]);
 
 export const startReconciliation = (u: string, p: { accountId: string; week: string; closing: number; deposits: number }) => run<{ id: string }>(u, "SELECT start_reconciliation($1,$2::date,$3::numeric,$4::numeric) AS id", [p.accountId, p.week, p.closing, p.deposits]);

@@ -12,8 +12,9 @@ import { auditRows, cashRows, outstandingRows, paymentRows, pendingRows } from "
 import { compose } from "../src/worker/mail";
 
 // Full account numbers: encrypted by the application, unreadable to the application role, and handed out one at a time by the reveal functions.
-//   BEES CBE (shared): Samuel and Abebe (BEES) are FULL, Tigist (Berbero) TICK, Meron (ASKU) NONE, Selam (group reporting) NONE, Bereket no link.
-//   ASKU Awash: Meron FULL. Ruth is an ASKU member whose custom role can only view suppliers and people.
+//   BEES CBE (shared): Samuel and Abebe (BEES) are FULL, Tigist (Berbero) TICK, Meron (ASKU) NONE, Selam (group reporting) NONE, Bereket no link. DM4: FULL only.
+//   ASKU Awash (not shared): whoever may see the account as a member. Ruth is an ASKU member whose custom role can only view suppliers and people.
+// Q1: whoever may see a record sees its full identifier; no extra permission and no audit entry for seeing it.
 const NUM = { cbe: "1000 1234 5678 4417", awash: "0130-0456-7103-2", supplier: "1000987654322219", person: "5566778899001234" };
 const plain = (n: string) => normalizeAccountNumber(n);
 const RUTH = "a0000000-0000-4000-8000-000000000015";
@@ -33,18 +34,16 @@ beforeAll(async () => {
   await owner.query("UPDATE company_bank_accounts SET account_number_enc = $2 WHERE id = $1", [AWASH, protectAccountNumber(NUM.awash).enc]);
   await actAs(owner, user.admin);
   bareAccount = await fn(owner, "register_bank_account", ASKU, "Zemen", "ASKU Zemen (last four only)", "7788", null, 0) as string;
-  // A supplier's new number is a new version, entered by an accountant and verified by someone else.
+  // A supplier's new number is a new version, entered by an accountant, current at once (DM2).
   await actAs(owner, user.meron);
   const s = protectAccountNumber(NUM.supplier);
   supplierBank = await fn(owner, "supplier_bank_detail_add", S_HAWASSA, "CBE", s.last4, s.enc) as string;
-  await actAs(owner, user.dawit); await owner.query("UPDATE supplier_bank_details SET status = 'VERIFIED' WHERE id = $1", [supplierBank]);
   await actAs(owner, user.meron);
   const idn = protectIdNumber("AB-1234567", ASKU);
   personId = (await rows(owner, "SELECT person_payee_create($1,'Almaz Test','0911000333',$2,$3,$4,'TRANSFER') AS id", [ASKU, idn.enc, idn.last4, idn.hash]))[0].id;
   const p = protectAccountNumber(NUM.person);
   personBank = await fn(owner, "person_detail_add", personId, "BANK", "Dashen", p.last4, null, p.enc) as string;
   telebirr = await fn(owner, "person_detail_add", personId, "TELEBIRR", null, null, "0911000444") as string;
-  await actAs(owner, user.dawit); await fn(owner, "person_detail_decide", personBank, true, null);
   // Ruth: an ASKU member who may look at suppliers and people, nothing more.
   await owner.query("INSERT INTO users (id, email, full_name) VALUES ($1, 'ruth@abig.test', 'Ruth (ASKU viewer)')", [RUTH]);
   const role = (await rows(owner, "INSERT INTO roles (code, name, is_system) VALUES ('VIEWER', 'Viewer', false) RETURNING id"))[0].id;
@@ -67,10 +66,10 @@ describe("entering a number", () => {
     // one_time_payees: bank details entered on a request for a one-time payee (tests/one-time-payees.test.ts covers its encryption and reveal).
     const types = await rows(owner, "SELECT table_name t, data_type d FROM information_schema.columns WHERE column_name = 'account_number_enc' ORDER BY 1");
     expect(types).toEqual([{ t: "company_bank_accounts", d: "text" }, { t: "one_time_payees", d: "text" }, { t: "person_payment_details", d: "text" }, { t: "supplier_bank_details", d: "text" }]);
-    const sb = (await rows(owner, "SELECT account_last4, account_number_enc, status, version FROM supplier_bank_details WHERE id = $1", [supplierBank]))[0];
-    expect([sb.account_last4, sb.status, sb.version]).toEqual(["2219", "VERIFIED", 2]);
+    const sb = (await rows(owner, "SELECT account_last4, account_number_enc, is_current, version FROM supplier_bank_details WHERE id = $1", [supplierBank]))[0];
+    expect([sb.account_last4, sb.is_current, sb.version]).toEqual(["2219", true, 2]);
     expect(decryptSecret(sb.account_number_enc)).toBe(NUM.supplier);
-    expect((await rows(owner, "SELECT status FROM supplier_bank_details WHERE id = $1", [BD_HAWASSA]))[0].status).toBe("SUPERSEDED");
+    expect((await rows(owner, "SELECT is_current FROM supplier_bank_details WHERE id = $1", [BD_HAWASSA]))[0].is_current).toBe(false);
     const pb = (await rows(owner, "SELECT account_last4, account_number_enc FROM person_payment_details WHERE id = $1", [personBank]))[0];
     expect(pb.account_last4).toBe("1234"); expect(decryptSecret(pb.account_number_enc)).toBe(NUM.person);
   });
@@ -92,12 +91,12 @@ describe("entering a number", () => {
   });
 });
 
-describe("a new supplier or person number is a new version that someone else verifies", () => {
-  it("supplier: only an Inputter enters it, it starts pending, and the person who entered it cannot verify it", async () => {
-    await as(user.yared, async (c) => {  // Yared holds all three roles, so only separation of duties stops him
+describe("a new supplier or person number is a new version, current at once (DM2)", () => {
+  it("supplier: only an Accountant enters it; nobody can verify it, whatever roles they hold", async () => {
+    await as(user.yared, async (c) => {  // Yared holds all three roles
       const n = protectAccountNumber("300040005000");
       const id = await fn(c, "supplier_bank_detail_add", S_HAWASSA, "Awash", n.last4, n.enc);
-      expect(await fails(c, "UPDATE supplier_bank_details SET status = 'VERIFIED' WHERE id = $1", [id])).toMatch(/someone other than/);
+      expect(await fails(c, "UPDATE supplier_bank_details SET status = 'VERIFIED' WHERE id = $1", [id])).toMatch(/permission denied/);
     });
     await as(user.dawit, async (c) => { expect(await fails(c, "SELECT supplier_bank_detail_add($1,'CBE','1111','v1:x')", [S_HAWASSA])).toMatch(/may not enter bank details/); });
     await as(user.selam, async (c) => { expect(await fails(c, "SELECT supplier_bank_detail_add($1,'CBE','1111','v1:x')", [S_HAWASSA])).toMatch(/may not enter bank details/); });
@@ -105,17 +104,15 @@ describe("a new supplier or person number is a new version that someone else ver
     await as(user.meron, async (c) => {
       const n = protectAccountNumber("200030004000");
       const id = await fn(c, "supplier_bank_detail_add", S_HAWASSA, "Awash", n.last4, n.enc);
-      expect((await rows(c, "SELECT version, status, account_last4, created_by FROM supplier_bank_details WHERE id = $1", [id]))[0]).toEqual({ version: 3, status: "PENDING", account_last4: "4000", created_by: user.meron });
+      expect((await rows(c, "SELECT version, status, is_current, account_last4, created_by FROM supplier_bank_details WHERE id = $1", [id]))[0]).toEqual({ version: 3, status: null, is_current: true, account_last4: "4000", created_by: user.meron });
       expect(await fails(c, "SELECT supplier_bank_detail_add($1,'Awash','40','v1:x')", [S_HAWASSA])).toMatch(/last four digits/);
     });
   });
-  it("person: a Finance Manager verifies it, and the earlier bank detail is replaced", async () => {
+  it("person: the earlier bank detail stays on record and is no longer current", async () => {
     await as(user.meron, async (c) => {
       const n = protectAccountNumber("700080009000");
       const id = await fn(c, "person_detail_add", personId, "BANK", "Awash", n.last4, null, n.enc);
-      expect(await fails(c, "SELECT person_detail_decide($1, true, NULL)", [id])).toMatch(/only a Finance Manager/);
-      await actAs(c, user.dawit); await fn(c, "person_detail_decide", id, true, null);
-      expect((await rows(c, "SELECT id, status FROM person_payment_details WHERE person_id = $1 AND kind = 'BANK' ORDER BY version", [personId])).map((r) => r.status)).toEqual(["SUPERSEDED", "VERIFIED"]);
+      expect(await rows(c, "SELECT id, is_current FROM person_payment_details WHERE person_id = $1 AND kind = 'BANK' ORDER BY version", [personId])).toEqual([{ id: personBank, is_current: false }, { id, is_current: true }]);
     });
   });
 });
@@ -137,29 +134,27 @@ describe("the application role cannot read or plant the ciphertext directly", ()
       expect((await rows(c, "SELECT account_last4, current_balance FROM company_bank_accounts WHERE id = $1", [CBE]))[0].account_last4).toBe("4417");
     });
     await as(user.meron, async (c) => {
-      expect((await rows(c, "SELECT account_last4, status FROM person_payment_details WHERE id = $1", [personBank]))[0]).toEqual({ account_last4: "1234", status: "VERIFIED" });
-      // The last-four-only direct entry the policy allowed before still works, and has no number.
-      const id = (await rows(c, "INSERT INTO supplier_bank_details (supplier_id, bank_name, account_last4, created_by) VALUES ($1,'Abay','9999',$2) RETURNING id", [S_HAWASSA, user.meron]))[0].id;
-      expect(await fn(c, "supplier_account_state", id)).toBe("NOT_RECORDED");
+      expect((await rows(c, "SELECT account_last4, is_current FROM person_payment_details WHERE id = $1", [personBank]))[0]).toEqual({ account_last4: "1234", is_current: true });
+      // Entering directly, with the last four digits only, is gone (review of Phase 2, finding 10). What was entered that way before has no number and says so.
+      expect(await fails(c, "INSERT INTO supplier_bank_details (supplier_id, bank_name, account_last4, created_by) VALUES ($1,'Abay','9999',$2)", [S_HAWASSA, user.meron])).toMatch(/permission denied/);
+      expect(await fn(c, "supplier_account_state", "e0000000-0000-4000-8000-000000000001")).toBe("NOT_RECORDED");
     });
   });
   it("the reveal helpers are not callable on their own", async () => {
     await as(user.samuel, async (c) => {
-      for (const f of ["app_can_reveal_account", "app_supplier_reveal_company", "app_person_reveal_company"]) expect(await fails(c, `SELECT ${f}($1)`, [CBE])).toMatch(/permission denied/);
+      for (const f of ["app_can_reveal_account", "app_can_reveal_supplier", "app_can_reveal_person", "app_can_reveal_one_time", "app_account_shared"]) expect(await fails(c, `SELECT ${f}($1)`, [CBE])).toMatch(/permission denied/);
     });
   });
 });
 
-describe("company account numbers: FULL access only", () => {
-  it("FULL users and administrators get the number, and each reveal is audited", async () => {
-    for (const [who, account, num] of [[user.samuel, CBE, NUM.cbe], [user.abebe, CBE, NUM.cbe], [user.admin, CBE, NUM.cbe], [user.meron, AWASH, NUM.awash]] as const) await as(who, async (c) => {
+describe("company account numbers: a shared account needs FULL access (DM4), one that is not shared is for whoever may see it", () => {
+  it("FULL users, administrators, and members who see an account that is not shared get the number, and nothing is audited", async () => {
+    for (const [who, account, num] of [[user.samuel, CBE, NUM.cbe], [user.abebe, CBE, NUM.cbe], [user.admin, CBE, NUM.cbe], [user.meron, AWASH, NUM.awash], [user.kebede, AWASH, NUM.awash], [user.dawit, AWASH, NUM.awash], [RUTH, AWASH, NUM.awash]] as const) await as(who, async (c) => {
       expect(await fn(c, "account_number_state", account)).toBe("RECORDED");
       expect(await audits(c, "ACCOUNT_NUMBER_VIEWED")).toBe(0);
       expect(await revealNumber(tx(c), "account", account)).toBe(plain(num));
       expect(await revealNumber(tx(c), "account", account)).toBe(plain(num));
-      expect(await audits(c, "ACCOUNT_NUMBER_VIEWED")).toBe(2);
-      const a = (await rows(c, "SELECT entity_type, entity_id, company_id FROM audit_events WHERE action = 'ACCOUNT_NUMBER_VIEWED' AND actor_id = $1 LIMIT 1", [who]))[0];
-      expect([a.entity_type, a.entity_id]).toEqual(["BANK_ACCOUNT", account]);
+      expect(await audits(c, "ACCOUNT_NUMBER_VIEWED")).toBe(0);
     });
   });
   it("TICK, NONE, group reporting, no link and signed out get NULL, no ciphertext and no audit", async () => {
@@ -170,6 +165,18 @@ describe("company account numbers: FULL access only", () => {
       expect(await audits(c, "ACCOUNT_NUMBER_VIEWED")).toBe(0);
     });
     await as(null, async (c) => { expect(await reveal(c, "reveal_account_number", CBE)).toBeNull(); expect(await fn(c, "account_number_state", CBE)).toBe("MASKED"); });
+  });
+  it("DM4: sharing an account takes its number from the owner's people without FULL access, and ending the sharing gives it back", async () => {
+    await owner.query("BEGIN");
+    try {
+      const sees = async (who: string) => { await actAs(owner, who); return (await fn(owner, "reveal_account_number", AWASH)) !== null; };
+      expect([await sees(RUTH), await sees(user.meron), await sees(user.tigist)]).toEqual([true, true, false]);
+      await actAs(owner, user.kebede); const g = (await rows(owner, "INSERT INTO company_bank_account_access (account_id, company_id, permissions, granted_by) VALUES ($1,$2,'{USE,RECORD_SNAPSHOT}',$3) RETURNING id", [AWASH, BERBERO, user.kebede]))[0].id;
+      // Ruth sees the account and has no FULL access; Berbero's people may use it and never see its number.
+      expect([await sees(RUTH), await sees(user.meron), await sees(user.kebede), await sees(user.tigist), await sees(user.nardos), await sees(user.fikru)]).toEqual([false, true, true, false, false, false]);
+      await owner.query("UPDATE company_bank_account_access SET revoked_at = now() WHERE id = $1", [g]);
+      expect([await sees(RUTH), await sees(user.nardos)]).toEqual([true, false]);
+    } finally { await owner.query("ROLLBACK"); }
   });
   it("an account with only its last four digits says so to FULL users and reveals nothing", async () => {
     await as(user.meron, async (c) => {
@@ -188,17 +195,16 @@ describe("company account numbers: FULL access only", () => {
   });
 });
 
-describe("supplier numbers: a member of a company using the supplier, with verify, authenticate or supplier:manage", () => {
-  it("is shown to ASKU's accountant, Finance Manager and owner, and to administrators, with an audit each time", async () => {
-    for (const who of [user.meron, user.dawit, user.kebede, user.admin]) await as(who, async (c) => {
+describe("supplier numbers: every member of any company, because every member may see the supplier (Q1, accepted with DM4)", () => {
+  it("is shown to members of companies that use the supplier and of companies that do not, whatever their role, and nothing is audited", async () => {
+    for (const who of [user.meron, user.dawit, user.kebede, user.admin, user.tigist, user.fikru, user.bereket, RUTH]) await as(who, async (c) => {
       expect(await fn(c, "supplier_account_state", supplierBank)).toBe("RECORDED");
       expect(await revealNumber(tx(c), "supplier", supplierBank)).toBe(NUM.supplier);
-      expect(await audits(c, "SUPPLIER_ACCOUNT_NUMBER_VIEWED")).toBe(1);
-      expect((await rows(c, "SELECT entity_id, metadata FROM audit_events WHERE action = 'SUPPLIER_ACCOUNT_NUMBER_VIEWED' AND actor_id = app_user_id()"))[0]).toMatchObject({ entity_id: S_HAWASSA, metadata: { detail: supplierBank, version: 2 } });
+      expect(await audits(c, "SUPPLIER_ACCOUNT_NUMBER_VIEWED")).toBe(0);
     });
   });
-  it("is not shown to another company, a group reporter, a member without the authority, or anyone signed out", async () => {
-    for (const who of [user.tigist, user.fikru, user.selam, user.bereket, RUTH]) await as(who, async (c) => {
+  it("is not shown to a group reporter, who is nobody's member and is not shown payees, or to anyone signed out", async () => {
+    for (const who of [user.selam]) await as(who, async (c) => {
       expect(await fn(c, "supplier_account_state", supplierBank)).toBe("MASKED");
       expect(await reveal(c, "reveal_supplier_account", supplierBank)).toBeNull();
       expect(await audits(c, "SUPPLIER_ACCOUNT_NUMBER_VIEWED")).toBe(0);
@@ -210,17 +216,16 @@ describe("supplier numbers: a member of a company using the supplier, with verif
   });
 });
 
-describe("person numbers: payee:view_identity in the person's company", () => {
-  it("is shown to ASKU members who hold it, with an audit", async () => {
-    for (const who of [user.meron, user.dawit, user.kebede]) await as(who, async (c) => {
+describe("person numbers: members of the person's company, who may see the person (Q1)", () => {
+  it("is shown to ASKU members, and nothing is audited", async () => {
+    for (const who of [user.meron, user.dawit, user.kebede, RUTH]) await as(who, async (c) => {
       expect(await fn(c, "person_account_state", personBank)).toBe("RECORDED");
       expect(await revealNumber(tx(c), "person", personBank)).toBe(NUM.person);
-      expect(await audits(c, "PERSON_ACCOUNT_NUMBER_VIEWED")).toBe(1);
-      expect((await rows(c, "SELECT entity_id, metadata FROM audit_events WHERE action = 'PERSON_ACCOUNT_NUMBER_VIEWED' AND actor_id = app_user_id()"))[0]).toMatchObject({ entity_id: personId, metadata: { detail: personBank } });
+      expect(await audits(c, "PERSON_ACCOUNT_NUMBER_VIEWED")).toBe(0);
     });
   });
-  it("is not shown without it, to another company, to group reporting, or for a Telebirr detail", async () => {
-    for (const who of [RUTH, user.tigist, user.selam, user.bereket]) await as(who, async (c) => {
+  it("is not shown to another company, to group reporting, or for a Telebirr detail", async () => {
+    for (const who of [user.tigist, user.selam, user.bereket]) await as(who, async (c) => {
       expect(await fn(c, "person_account_state", personBank)).toBe("MASKED");
       expect(await reveal(c, "reveal_person_account", personBank)).toBeNull();
       expect(await audits(c, "PERSON_ACCOUNT_NUMBER_VIEWED")).toBe(0);
@@ -366,41 +371,38 @@ describe("entering the full number of an existing account", () => {
   });
 });
 
-describe("supplier reveal needs a live link: ACTIVE, with the supplier active", () => {
-  const BEES = "c0000000-0000-4000-8000-000000000003";
+describe("a supplier's number follows the supplier's record, which every member may see, whatever the link (Q1, accepted with DM4)", () => {
   const rolledBack = async (body: (c: Client) => Promise<void>) => { await owner.query("BEGIN"); try { await body(owner); } finally { await owner.query("ROLLBACK"); } };
   const outcome = async (c: Client) => {
     const out: Record<string, string> = {};
-    for (const who of [user.meron, user.dawit, user.kebede, user.admin]) { await actAs(c, who); out[who] = (await reveal(c, "reveal_supplier_account", supplierBank)) ? "shown" : await fn(c, "supplier_account_state", supplierBank); }
+    for (const who of [user.meron, user.dawit, user.kebede, user.admin, user.bereket, user.selam]) { await actAs(c, who); out[who] = (await reveal(c, "reveal_supplier_account", supplierBank)) ? "shown" : await fn(c, "supplier_account_state", supplierBank); }
     return out;
   };
-  const all = (v: string) => ({ [user.meron]: v, [user.dawit]: v, [user.kebede]: v, [user.admin]: v });
-  it("an ACTIVE link reveals", async () => { await rolledBack(async (c) => { expect(await outcome(c)).toEqual(all("shown")); }); });
-  for (const status of ["INACTIVE", "BLOCKED"]) it(`an ${status} link does not, for anyone, administrators included, and nothing is audited`, async () => {
+  const expected = { [user.meron]: "shown", [user.dawit]: "shown", [user.kebede]: "shown", [user.admin]: "shown", [user.bereket]: "shown", [user.selam]: "MASKED" };
+  it("an ACTIVE link", async () => { await rolledBack(async (c) => { expect(await outcome(c)).toEqual(expected); }); });
+  for (const status of ["INACTIVE", "BLOCKED"]) it(`an ${status} link, or none: the same, and nothing is audited`, async () => {
     await rolledBack(async (c) => {
       await c.query("UPDATE company_suppliers SET status = $1 WHERE company_id = $2 AND supplier_id = $3", [status, ASKU, S_HAWASSA]);
-      expect(await outcome(c)).toEqual(all("MASKED"));
+      expect(await outcome(c)).toEqual(expected);
       expect(Number((await rows(c, "SELECT count(*) n FROM audit_events WHERE action = 'SUPPLIER_ACCOUNT_NUMBER_VIEWED'"))[0].n)).toBe(0);
     });
   });
-  it("a deactivated supplier does not", async () => {
-    await rolledBack(async (c) => { await c.query("UPDATE suppliers SET is_active = false WHERE id = $1", [S_HAWASSA]); expect(await outcome(c)).toEqual(all("MASKED")); });
+  it("a deactivated supplier: the record is still readable, and so is its number", async () => {
+    await rolledBack(async (c) => { await c.query("UPDATE suppliers SET is_active = false WHERE id = $1", [S_HAWASSA]); expect(await outcome(c)).toEqual(expected); });
   });
-  it("another company's live link does not help a company whose own link is inactive", async () => {
+  it("whoever has no company any more sees neither the record nor the number", async () => {
     await rolledBack(async (c) => {
-      await c.query("UPDATE company_suppliers SET status = 'INACTIVE' WHERE company_id = $1 AND supplier_id = $2", [ASKU, S_HAWASSA]);
-      await c.query("INSERT INTO company_suppliers (company_id, supplier_id, created_by) VALUES ($1,$2,$3)", [BEES, S_HAWASSA, user.abebe]);
-      for (const who of [user.meron, user.dawit, user.kebede]) { await actAs(c, who); expect(await reveal(c, "reveal_supplier_account", supplierBank)).toBeNull(); }
-      await actAs(c, user.abebe); expect(await reveal(c, "reveal_supplier_account", supplierBank)).toMatch(/^v1:/);
+      await c.query("UPDATE company_memberships SET revoked_at = now() WHERE user_id = $1", [user.bereket]);
+      await actAs(c, user.bereket); expect(await reveal(c, "reveal_supplier_account", supplierBank)).toBeNull();
     });
+    await as(user.bereket, async (c) => { expect(await reveal(c, "reveal_supplier_account", supplierBank)).toMatch(/^v1:/); });
   });
-  it("entering and verifying supplier bank details are unchanged by the link's status", async () => {
+  it("entering supplier details is unchanged by the link's status", async () => {
     await rolledBack(async (c) => {
       await c.query("UPDATE company_suppliers SET status = 'INACTIVE' WHERE company_id = $1 AND supplier_id = $2", [ASKU, S_HAWASSA]);
       await actAs(c, user.meron); const n = protectAccountNumber("600070008000");
       const id = await fn(c, "supplier_bank_detail_add", S_HAWASSA, "Awash", n.last4, n.enc);
-      await actAs(c, user.dawit); await c.query("UPDATE supplier_bank_details SET status = 'VERIFIED' WHERE id = $1", [id]);
-      expect((await rows(c, "SELECT status FROM supplier_bank_details WHERE id = $1", [id]))[0].status).toBe("VERIFIED");
+      expect((await rows(c, "SELECT is_current FROM supplier_bank_details WHERE id = $1", [id]))[0].is_current).toBe(true);
     });
   });
 });

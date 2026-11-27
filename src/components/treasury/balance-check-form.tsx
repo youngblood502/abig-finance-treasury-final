@@ -7,9 +7,10 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { ANOMALIES, etb, PAYMENT_METHODS } from "@/lib/format";
 import { previewFigure } from "@/lib/treasury-screens";
 
-export interface CheckPayment { id: string; requestNo: string; company: string; payee: string | null; method: string; amount: number; chequeNo: string | null; carried: boolean; overdue: boolean; ageDays: number; startsTicked: boolean; tickUndone: boolean }
+export interface CheckPayment { id: string; requestNo: string; company: string; payee: string | null; method: string; amount: number; chequeNo: string | null; carried: boolean; overdue: boolean; ageDays: number; startsTicked: boolean; tickUndone: boolean; stopped: string | null; version: number | null }
 export interface BalanceCheckFormProps { accountId: string; opening: boolean; hadOpening: boolean; fieldLabel: string; previous: number; reserved: number; threshold: number; payments: CheckPayment[] }
 
+const STOPPED: Record<string, string> = { HELD: "Held", OUTDATED: "Payment details changed", DEACTIVATED: "Payment details deactivated" };
 const Line = ({ label, value, strong }: { label: string; value: string; strong?: boolean }) => <div className="flex justify-between gap-3 py-0.5 text-sm"><span className="text-muted-foreground">{label}</span><span className={strong ? "font-semibold" : undefined}>{value}</span></div>;
 
 /** One figure, the outstanding payments with their default ticks, and what saving will record. `shown` lets the database refuse the entry if the list has changed since. */
@@ -25,16 +26,16 @@ export function BalanceCheckForm({ accountId, opening, hadOpening, fieldLabel, p
       <div className="max-w-sm"><AmountInput name="figure" label={fieldLabel} value={figure} onChange={setFigure} required /></div>
       {payments.length > 0 && (
         <fieldset className="m-0 border-0 p-0">
-          <legend className="mb-2 p-0 text-sm text-muted-foreground">Tick the payments the bank has processed. The rest are subtracted from the figure.</legend>
+          <legend className="mb-2 p-0 text-sm text-muted-foreground">Tick the payments the bank has processed. The rest are subtracted from the figure. A payment that must not be sent now starts unticked: tick it only if the bank has processed it, because where it goes can then never be changed.</legend>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {payments.map((x) => (
               <li key={x.id}>
-                <input type="hidden" name="shown" value={x.id} />
+                <input type="hidden" name="shown" value={x.id} />{x.version !== null && <input type="hidden" name="shown_version" value={x.version} />}
                 <label className="flex cursor-pointer items-start gap-3 rounded-md border bg-background p-3">
                   <input type="checkbox" name="processed" value={x.id} checked={ticked.has(x.id)} onChange={(e) => toggle(x.id, e.target.checked)} className="mt-1" />
                   <span className="min-w-0 flex-1 text-sm">
                     <span className="font-semibold">{x.requestNo}</span> <span className="text-muted-foreground">{x.company}</span>
-                    {x.carried && <Badge variant="outline" className="ml-2">Carried over</Badge>}{x.tickUndone && <Badge variant="warning" className="ml-2">Tick undone</Badge>}{x.overdue && <Badge variant="destructive" className="ml-2">{x.ageDays} days</Badge>}
+                    {x.carried && <Badge variant="outline" className="ml-2">Carried over</Badge>}{x.stopped && <Badge variant="destructive" className="ml-2">{STOPPED[x.stopped] ?? "Held"}</Badge>}{x.tickUndone && <Badge variant="warning" className="ml-2">Tick undone</Badge>}{x.overdue && <Badge variant="destructive" className="ml-2">{x.ageDays} days</Badge>}
                     <span className="block text-xs text-muted-foreground">{x.payee ?? "Payee not shown"} · {PAYMENT_METHODS[x.method]}{x.chequeNo ? ` ${x.chequeNo}` : ""}</span>
                   </span>
                   <span className="text-sm font-semibold whitespace-nowrap tabular-nums">{etb(x.amount)}</span>
@@ -43,6 +44,9 @@ export function BalanceCheckForm({ accountId, opening, hadOpening, fieldLabel, p
             ))}
           </ul>
         </fieldset>
+      )}
+      {payments.some((x) => x.stopped && ticked.has(x.id)) && (
+        <label className="f">Why is a payment that must not be sent now ticked as processed? (required; it is recorded)<textarea name="stopped_reason" rows={2} required minLength={3} maxLength={1000} /></label>
       )}
       <div role="status" className="rounded-md border bg-background p-3">
         <div className="mb-1 text-sm font-semibold">What saving will record</div>

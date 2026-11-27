@@ -78,7 +78,7 @@ It is not a Windows service: it runs under your account while started, and nothi
 - `npm run testdb:init`: once. Creates the data directory, the superuser and its password, the identity marker and `.env.test`. Refuses if the directory is not empty.
 - `npm run testdb:start`: before testing. Waits until it accepts connections, then runs the safety checks.
 - `npm test`: the whole suite. Test files run one at a time, because they share the test server's roles.
-- `npm run test:e2e`: company onboarding in a real browser (Chrome or Edge, headless, with a throw-away profile). It rebuilds the app into `.next`, runs it on a free port against `abig_test_e2e`, and needs about six minutes. `E2E_SCREENSHOTS=folder` keeps pictures, `E2E_VERBOSE=1` shows the app's log, `E2E_BROWSER=path` names another browser. Do not run it at the same time as a build or the development server. Not part of `npm test`.
+- `npm run test:e2e`: company onboarding, and where payments go, in a real browser (Chrome or Edge, headless, with a throw-away profile). It rebuilds the app into `.next`, runs it on a free port against `abig_test_e2e` (and `abig_test_e2e_destinations`), and needs about twelve minutes. `E2E_SCREENSHOTS=folder` keeps pictures, `E2E_VERBOSE=1` shows the app's log, `E2E_BROWSER=path` names another browser. Do not run it at the same time as a build or the development server. Not part of `npm test`.
 - `npm run testdb:status`: shows whether it runs, its identity, port, user and databases, and whether every safety check passes.
 - `npm run testdb:stop`: when you are done.
 - `npm run testdb:reset`: stops it, deletes its data directory (only if it carries the `ABIG_TEST_CLUSTER` marker) and creates and starts a fresh one with a new password.

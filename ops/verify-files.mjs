@@ -14,7 +14,7 @@ const c = new pg.Client({ connectionString: url }); await c.connect();
 let named;
 try {
   await c.query("BEGIN READ ONLY");
-  named = (await c.query("SELECT 'attachment' AS kind, id, object_key, size_bytes::int AS size, sha256 FROM attachments UNION ALL SELECT 'company logo', id, object_key, size_bytes, sha256 FROM company_logos ORDER BY 1, 2")).rows;
+  named = (await c.query("SELECT 'attachment' AS kind, id, object_key, size_bytes::int AS size, sha256 FROM attachments UNION ALL SELECT 'company logo', id, object_key, size_bytes, sha256 FROM company_logos UNION ALL SELECT 'transfer letter', id, object_key, size_bytes, sha256 FROM transfer_letters WHERE object_key IS NOT NULL UNION ALL SELECT 'letterhead image', id, object_key, size_bytes, sha256 FROM letter_assets ORDER BY 1, 2")).rows;
 } finally { await c.end(); }
 let present; try { present = new Set(readdirSync(dir)); } catch (e) { console.error(`cannot read STORAGE_DIR: ${e.code}`); process.exit(1); }
 const bad = [];
