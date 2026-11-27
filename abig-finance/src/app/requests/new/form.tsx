@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { createAndScheduleRequest, createAndSubmitRequest, createRequest } from "../../actions";
 import { AmountEntry } from "@/components/requests/amount-entry";
+import { DestinationSelect, OneTimeFields } from "@/components/requests/destination-field";
 import { ScheduleField } from "@/components/requests/schedule-field";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -27,7 +28,7 @@ export default function NewRequestForm({ payees, accounts, companies: allowed, s
   const [firstDue, setFirstDue] = useState<string | undefined>(undefined);
 
   const payeeOptions = payees.filter((p) => p.company_id === companyId).map((p) => ({
-    value: `${p.company_id}|${p.payee_type}|${p.payee_id}`, label: p.payee, hint: p.payee_type === "PERSON" ? "Person" : p.bank_ok ? "Supplier" : "Supplier, no verified bank details: cash or cheque",
+    value: `${p.company_id}|${p.payee_type}|${p.payee_id}`, label: p.payee, hint: p.payee_type === "PERSON" ? "Person" : p.destinations.length ? "Supplier" : "Supplier, no payment details: cash or cheque",
   }));
   const chosen = payees.find((p) => `${p.company_id}|${p.payee_type}|${p.payee_id}` === target);
   const ready = mode === "one_time" ? otName.trim() !== "" : target !== "";
@@ -49,21 +50,19 @@ export default function NewRequestForm({ payees, accounts, companies: allowed, s
           {mode === "registered" ? <SearchableSelect label="Payee" name="target" options={payeeOptions} value={target} onChange={setTarget} placeholder="Type a supplier or person" />
             : <><input type="hidden" name="ot_company" value={companyId} />
               <label className="f">Payee name<input name="ot_name" required maxLength={200} value={otName} onChange={(e) => setOtName(e.target.value)} /></label>
-              <label className="f">Phone{method === "TELEBIRR" ? " (the Telebirr number, needed before submitting)" : " (optional)"}<input name="ot_phone" type="tel" placeholder="0911 234 567" /></label>
-              <label className="f">Bank{method === "TRANSFER" ? " (needed before submitting a transfer)" : " (optional)"}<input name="ot_bank" maxLength={120} /></label>
-              <label className="f">Full account number{method === "TRANSFER" ? " (needed before submitting a transfer)" : " (optional)"}<input name="ot_account_number" minLength={6} maxLength={40} inputMode="numeric" autoComplete="off" spellCheck={false} /><span className="text-xs font-normal text-muted-foreground">Encrypted when saved. Only the last 4 digits are shown in lists.</span></label>
+              <OneTimeFields method={method} />
               <p className="m-0 text-sm text-muted-foreground md:col-span-2">No supplier or person record is created. The details stay with this request; its Verifier checks them before it can be authenticated. A bank transfer needs the bank and account number before it is submitted.</p></>}
         </div>
-        {mode === "registered" && chosen?.payee_type === "SUPPLIER" && !chosen.bank_ok && method === "TRANSFER" && <div role="alert" className="note bad mt-2">This supplier has no verified bank details. Choose cash or cheque, or have bank details entered and verified before submitting a transfer. You can save a draft.</div>}
       </Step>
 
       <Step title="How it is paid">
         <div className="grid gap-3 md:grid-cols-2">
           <label className="f">Payment method<select name="payment_method" value={method} onChange={(e) => { setMethod(e.target.value); setAccountId(""); }}>{Object.entries(PAYMENT_METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          {mode === "registered" && chosen && <DestinationSelect key={`${target}|${method}`} payeeType={chosen.payee_type} method={method} options={chosen.destinations} />}
           <label className="f">Pay from
             <select name="account" required value={accountId} onChange={(e) => setAccountId(e.target.value)}>
               <option value="" disabled>{usable.length ? "Choose an account" : "No account fits this method"}</option>
-              {usable.map((a) => <option key={a.id} value={a.id}>{a.account_label} · {accountPlace({ account_kind: a.account_kind, bank_name: a.bank_name, account_last4: a.account_last4, wallet_phone: a.wallet_phone })}</option>)}
+              {usable.map((a) => <option key={a.id} value={a.id}>{a.account_label} · {accountPlace({ account_kind: a.account_kind, bank_name: a.bank_name, account_last4: a.account_last4, wallet_phone: a.wallet_phone, wallet_short_code: a.wallet_short_code })}</option>)}
             </select></label>
           <label className="f">Invoice reference (optional)<input name="invoice_ref" /></label>
           <label className="f">Invoice date (optional)<input name="invoice_date" type="date" /></label>

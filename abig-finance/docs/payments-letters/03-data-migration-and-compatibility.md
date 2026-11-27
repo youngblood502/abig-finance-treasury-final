@@ -9,7 +9,7 @@ Records that need a person's decision go to a **review list** (a read-only repor
 
 **Clean-start baseline (T5).** The development database `abig_treasury` was reset on the user's authorization on 2026-11-22 and verified
 as a clean testing baseline (§7a). These migrations are written only once ABIG-PMS implementation is separately authorized (`02` §0a;
-given on 2026-11-23 for Phase 1 only); they run on that baseline, and in production on a fresh, dedicated database (M3, §0); neither carries an unresolved legacy
+given for Phase 1 (2026-11-23) and Phase 2 (2026-11-25) only); they run on that baseline, and in production on a fresh, dedicated database (M3, §0); neither carries an unresolved legacy
 obligation.
 
 **Status of Finance decisions** ([07, the register](07-finance-decision-register.md), source of truth). **Finance-approved:** X5 Option A for shared and unshared accounts
@@ -70,7 +70,7 @@ fixed (generation already refuses missing details today).
 | `supplier_bank_details` | `kind` added, default `BANK`; Telebirr columns added | every row becomes `kind = 'BANK'`, unchanged otherwise |
 | `person_payment_details` | short-code kind added | `BANK` and `TELEBIRR` (mobile) unchanged |
 | `one_time_payees` | `telebirr_mobile`, `telebirr_short_code`, `payee_class` added | `telebirr_mobile` ← `phone` **only** for payees of `TELEBIRR` requests whose phone matches the mobile rule; `phone` kept as the contact number |
-| `banks` | `name_am` | NULL until an Accountant/Admin fills it; letters for a bank without it are refused with a clear message (no bank `letter_abbrev`: the number has no bank abbreviation, O8) |
+| `banks` | `name_am` | NULL until an Accountant or administrator fills it (DM9); letters for a bank without it are refused with a clear message (no bank `letter_abbrev`: the number has no bank abbreviation, O8) |
 | `companies` | `letter_abbrev` with its set and lock columns (O8, U4) | NULL and unlocked for every company; nothing is guessed. The System Administrator creates each issuing company's abbreviation centrally (O8 gives `ASKU`, `BERB`, `DAILY`, `BEES`); letters are refused for a company without one; locked at its first letter |
 | branch columns | `branch_name_en`, `branch_name_am` | NULL = Head Office default at render time; no branch invented |
 
@@ -82,9 +82,20 @@ Business rule: verification status no longer controls use; history is kept.
 - A new notion of **current** row per destination kind replaces "the VERIFIED row". Backfill of "current":
   - supplier: the active row with the highest `version`, whatever its status;
   - person: the newest row per kind, whatever its status.
+- **Release gate (DM13, 25 November 2026; it takes the place of the next point for this release):** no `PENDING` or `REJECTED` row becomes current by the migration. `ops/destination-preflight.sql` lists them on the schema
+  before; `ops/migrate.mjs` applies nothing while there are any; M5 and M7 check again. They are verified, or replaced by verified ones, in the application before the release.
+  **26 November 2026, after the second independent review:** M5 and M7 lock `payment_requests`, `supplier_bank_details` and `person_payment_details` before they check, so nothing written meanwhile escapes the check; the five
+  destination migrations are applied in one transaction (all or none); and constraints (`*_current_verified_chk`) refuse current details that are `PENDING` or `REJECTED` from then on, whoever writes them.
+  The preflight also stops on a submitted request whose destination cannot be read and on a bank transfer to a Telebirr mobile number.
 - `PENDING` and `REJECTED` rows that become current are **listed for Accountant review** (they were never confirmed, or were rejected), with
   their historical status shown on screen. They are not blocked (approved rule) and not silently treated as verified.
 - `SUPERSEDED` rows stay history.
+- `payment_requests.first_sent_at` (DM11): when a payment was first recorded or ticked as sent, from what it holds and from the audit of records that were removed and ticks that were undone; kept for good by a trigger.
+  `destination_set_by` on recurring payments and their requests (DM12): the last person whose change of the template is in the audit trail, otherwise its creator.
+- Open requests keep the row they point to. One that is not current after the backfill is listed and cannot be executed until it is changed or confirmed (DM2). The backfill changes no request.
+- `one_time_payees` is append-only: existing rows are not changed. Their class stays empty and is listed (`ops/destination-review.sql`); a Telebirr payment to one uses its phone, if that is a mobile number, as before
+  (design A, approved 25 November 2026; it replaces the copy of `phone` into `telebirr_mobile` in §3).
+- The migrations stop, changing nothing, when a submitted request's kind cannot be read from what it points to. A draft whose kind cannot be read stays without one and is listed.
 
 ## 5. One-time payee classification
 
@@ -340,7 +351,7 @@ controlled offline copy can be produced. The Word files in `letter template/` ar
 7. New-model requests whose installments add up to **more** than the request total (none should exist: `assert_submittable` enforces equality
    today; listed as a safety net, since O1/O2 forbid exceeding the Net Payment). Plans that add up to less are valid under O2 and are not
    listed.
-8. Banks without `name_am`; accounts without branches (informational).
+8. Banks without `name_am`; accounts without branches (informational). Short codes or mobiles used by several payees (informational, DM7). Open requests whose details are not current (DM2).
 9. Existing installments by class at go-live (informational): new-model drafts that move automatically to awaiting approval when their
    request is authorized and then need Verifier approval (I2, O4, O5, U7, IC8), and legacy documentary installments that need none (U6).
 10. Issuing companies without a configured letter abbreviation (O8; every company that will issue bank letters needs one before its first

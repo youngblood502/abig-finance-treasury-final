@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { finish } from "@/lib/flash";
 import { withUser, type Tx } from "@/lib/db";
 import { saveAttachment } from "@/lib/attachments";
 import { message, translate, WorkflowError } from "@/lib/errors";
@@ -13,7 +14,8 @@ import { ALL_COMPANIES } from "@/lib/company";
 import { COMPANY_COOKIE, myCompanies } from "@/lib/company-scope";
 import { statementReturnPath } from "@/lib/reconciliation";
 import { canChangeSupplierStatus } from "@/lib/payee-screens";
-import { PERSON_DETAIL_FOR_METHOD, protectIdNumber } from "@/lib/payees";
+import { protectIdNumber } from "@/lib/payees";
+import { DESTINATION_LABEL, destinationOfKind, needsDestination, ONE_TIME_CLASSES, routeAllowed, type DestinationType } from "@/lib/destinations";
 import { protectAccountNumber } from "@/lib/account-numbers";
 import { notificationLink } from "@/lib/notification-text";
 import { runWorkflow, type WorkflowAction } from "@/lib/workflow";
@@ -25,11 +27,11 @@ const dbl = async <T,>(p: Promise<T>) => p.catch(translate);
 
 /** Runs the action, then returns to `back` with a success or error message. */
 /** `okLater`, when given, words the success message from what the action found (read after it ran). */
-async function act(back: string, ok: string, fn: (uid: string) => Promise<unknown>, okLater?: () => string): Promise<never> {
+async function act(back: string, ok: string, fn: (uid: string) => Promise<unknown>, okLater?: () => string): Promise<void> {
   let err: string | null = null;
   try { await fn(await currentUserId()); } catch (e) { err = message(e); }
   revalidatePath("/", "layout");
-  redirect(`${back}${back.includes("?") ? "&" : "?"}${err ? "err=" + encodeURIComponent(err) : "msg=" + encodeURIComponent(okLater ? okLater() : ok)}`);
+  await finish(back, err ? { err } : { msg: okLater ? okLater() : ok });   // same page: no redirect (finding 8); otherwise as before
 }
 
 /** Wraps an action so the person's role is checked first (the database checks again; this gives a clear message and stops early). */
@@ -77,22 +79,30 @@ const afterSave = (uid: string, id: string, mode: SaveMode, f: FormData) =>
   mode === "submit" ? submitSaved(uid, id) : mode === "schedule" ? scheduleSaved(uid, id, str(f, "scheduled_for")) : Promise.resolve(null);
 
 /**
- * The verified details a request will pay to. Empty until they exist; submitting then explains what is missing.
- * A supplier's details are attached only when the method sends money to them (transfer, Telebirr): only that supplier's own verified version, never another.
+ * Where a request pays to: what the creator chose on the form, if it is one of this payee's current details and the method can reach it. Never anything else, and nothing is
+ * chosen for them: without a choice the draft is saved without one, and submitting it explains what is missing. The database checks all of it again.
  */
-const SUPPLIER_DETAIL_METHODS = new Set(["TRANSFER", "TELEBIRR"]);
-const supplierDetail = async (tx: Tx, supplierId: string, method: string) => !SUPPLIER_DETAIL_METHODS.has(method) ? null
-  : (await tx.q<{ id: string }>("SELECT id FROM supplier_bank_details WHERE supplier_id = $1 AND status = 'VERIFIED' AND is_active", [supplierId]))[0]?.id ?? null;
-/** A one-time payee's details from the form. The full account number is encrypted here; an empty one means none (or, on an edit, keep the current one). */
-const oneTimeFields = (f: FormData) => {
-  const name = str(f, "ot_name"), number = str(f, "ot_account_number");
+async function chosenDestination(tx: Tx, payee: "SUPPLIER" | "PERSON", payeeId: string, method: string, chosen: string): Promise<string | null> {
+  if (!needsDestination(method) || !chosen) return null;
+  const row = !UUID_RE.test(chosen) ? undefined : (await tx.q<{ kind: string }>(payee === "SUPPLIER"
+    ? "SELECT kind FROM supplier_bank_details WHERE id = $1 AND supplier_id = $2 AND is_current AND is_active"
+    : "SELECT kind FROM person_payment_details WHERE id = $1 AND person_id = $2 AND is_current", [chosen, payeeId]))[0];
+  if (!row) throw new WorkflowError(422, "Choose one of this payee's current payment details.");
+  if (!routeAllowed(method, destinationOfKind(row.kind))) throw new WorkflowError(422, "A bank transfer cannot go to a Telebirr mobile number. Pay it from a Telebirr wallet, or choose another destination.");
+  return chosen;
+}
+/**
+ * A one-time payee's details from the form, and the kind of destination chosen. The full account number is encrypted here; an empty one means none (or, on an edit, keep the
+ * current one). A short code is read as typed: the database refuses any space in it.
+ */
+const oneTimeFields = (f: FormData, method: string) => {
+  const name = str(f, "ot_name"), number = str(f, "ot_account_number"), cls = str(f, "ot_class"), type = needsDestination(method) ? str(f, "ot_type") || null : null;
   if (!name) throw new WorkflowError(422, "Enter the payee's name.");
+  if (!(cls in ONE_TIME_CLASSES)) throw new WorkflowError(422, "Choose whether the payee is a business or an individual.");
+  if (type && !(type in DESTINATION_LABEL)) throw new WorkflowError(422, "Choose where the payment goes.");
+  if (type && !routeAllowed(method, type as DestinationType)) throw new WorkflowError(422, "A bank transfer cannot go to a Telebirr mobile number. Pay it from a Telebirr wallet, or choose another destination.");
   const n = number ? protectAccountNumber(number) : null;
-  return { name, phone: str(f, "ot_phone") || null, bank: str(f, "ot_bank") || null, last4: n?.last4 ?? null, enc: n?.enc ?? null };
-};
-const personDetail = async (tx: Tx, personId: string, method: string) => {
-  const kind = PERSON_DETAIL_FOR_METHOD[method];
-  return kind ? (await tx.q<{ id: string }>("SELECT id FROM person_payment_details WHERE person_id = $1 AND kind = $2 AND status = 'VERIFIED'", [personId, kind]))[0]?.id ?? null : null;
+  return { type, args: [name, str(f, "ot_phone") || null, str(f, "ot_bank") || null, n?.last4 ?? null, n?.enc ?? null, cls, str(f, "ot_branch_en") || null, str(f, "ot_branch_am") || null, str(f, "ot_mobile") || null, String(f.get("ot_short_code") ?? "") || null] };
 };
 
 /**
@@ -133,20 +143,20 @@ async function saveNewRequest(f: FormData, mode: SaveMode) {
     const oneTime = str(f, "payee_mode") === "one_time";
     const [companyId, payeeType, payeeId] = oneTime ? [str(f, "ot_company"), "ONE_TIME", ""] : str(f, "target").split("|");
     const person = payeeType === "PERSON", method = str(f, "payment_method") || "TRANSFER";
-    const ot = oneTime ? oneTimeFields(f) : null;
+    const ot = oneTime ? oneTimeFields(f, method) : null;
     const { t, inst } = amountFields(f);
     const file = f.get("invoice");
     id = await dbl(withUser(uid, async (tx) => {
-      const otId = ot ? (await tx.q<{ id: string }>("SELECT one_time_payee_create($1,$2,$3,$4,$5,$6) AS id", [companyId, ot.name, ot.phone, ot.bank, ot.last4, ot.enc]))[0].id : null;
-      const details = ot ? null : person ? await personDetail(tx, payeeId, method) : await supplierDetail(tx, payeeId, method);
+      const otId = ot ? (await tx.q<{ id: string }>("SELECT one_time_payee_create($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS id", [companyId, ...ot.args]))[0].id : null;
+      const details = ot ? null : await chosenDestination(tx, person ? "PERSON" : "SUPPLIER", payeeId, method, str(f, "destination"));
       const supplier = !ot && !person;
       // total_amount is a placeholder: the database's tax trigger replaces it with the calculated net payment.
       const rid = (await tx.q<{ id: string }>(
         `INSERT INTO payment_requests (debtor_company_id, payee_type, supplier_id, person_payee_id, one_time_payee_id, supplier_bank_detail_id, person_payment_detail_id, debit_account_id, created_by, invoice_ref, invoice_date, description, priority, total_amount, payment_method,
-                                       amount_input_mode, entered_amount, vat_rate_id, withholding_applied)
-         VALUES ($1,$2::payee_type,$3,$4,$15,$5,$6,$7,$8,$9,$10::date,$11,$12,$13::numeric,$14::payment_method,$16,$13::numeric,$17,$18) RETURNING id`,
+                                       amount_input_mode, entered_amount, vat_rate_id, withholding_applied, destination_type)
+         VALUES ($1,$2::payee_type,$3,$4,$15,$5,$6,$7,$8,$9,$10::date,$11,$12,$13::numeric,$14::payment_method,$16,$13::numeric,$17,$18,$19::destination_type) RETURNING id`,
         [companyId, ot ? "ONE_TIME" : person ? "PERSON" : "SUPPLIER", supplier ? payeeId : null, person ? payeeId : null, supplier ? details : null, person ? details : null, str(f, "account") || null, uid, str(f, "invoice_ref") || null, str(f, "invoice_date") || null, str(f, "description") || null, str(f, "priority") || "NORMAL", t.entered, method, otId,
-         t.mode, t.vatRateId, t.withholding]))[0].id;
+         t.mode, t.vatRateId, t.withholding, ot?.type ?? null]))[0].id;
       await writeInstallments(tx, rid, inst);
       if (file instanceof File && file.size > 0) await saveAttachment(tx, uid, rid, file, "INVOICE");
       return rid;
@@ -204,7 +214,7 @@ const ids = (f: FormData, k: string) => f.getAll(k).map(String);
 export async function recordFigure(f: FormData) {
   const accountId = str(f, "account"), opening = str(f, "opening") === "1";
   return act(`/treasury/${accountId}`, opening ? "Opening balance recorded." : "Balance check recorded.", guard(["bank_balance:update"], (uid) =>
-    t.recordFigure(uid, { accountId, figure: num(f, "figure"), processed: ids(f, "processed"), shown: ids(f, "shown"), opening })));
+    t.recordFigure(uid, { accountId, figure: num(f, "figure"), processed: ids(f, "processed"), shown: ids(f, "shown"), versions: f.getAll("shown_version").length === ids(f, "shown").length ? f.getAll("shown_version").map((x) => Number(x)) : null, reason: str(f, "stopped_reason"), opening })));
 }
 export async function undoTick(f: FormData) {
   return act(`/treasury/${str(f, "account")}`, "Tick undone. The next balance check will ask about this payment again.", guard(["bank_balance:update"], (uid) => t.undoProcessedTick(uid, { requestId: str(f, "id"), reason: str(f, "reason") })));
@@ -241,7 +251,7 @@ export async function recordExecution(f: FormData) {
 
 // ---------- Suppliers ----------
 export async function addSupplier(f: FormData) {
-  return act("/suppliers", "Supplier added. Cash and cheque requests can be made now. For bank transfers, add bank details; someone else must verify them first.", guard(["supplier:manage"], (uid) => dbl(withUser(uid, async (tx) => {
+  return act("/suppliers", "Supplier added. Cash and cheque requests can be made now. For transfers and Telebirr, add payment details.", guard(["supplier:manage"], (uid) => dbl(withUser(uid, async (tx) => {
     // Bank details and phone are optional. An empty phone is stored as none; one that is entered is checked and normalised by the database.
     const sid = (await tx.q<{ id: string }>("INSERT INTO suppliers (legal_name, tin, phone, created_by) VALUES ($1,$2,$3,$4) RETURNING id", [str(f, "name"), str(f, "tin").trim() || null, str(f, "phone") || null, uid]))[0].id;
     if (str(f, "company")) await tx.q("INSERT INTO company_suppliers (company_id, supplier_id, created_by) VALUES ($1,$2,$3)", [str(f, "company"), sid, uid]);
@@ -250,20 +260,25 @@ export async function addSupplier(f: FormData) {
 export async function linkSupplier(f: FormData) {
   return act("/suppliers", "Supplier linked to the company.", guard(["supplier:manage"], (uid) => dbl(withUser(uid, (tx) => tx.q("INSERT INTO company_suppliers (company_id, supplier_id, created_by) VALUES ($1,$2,$3)", [str(f, "company"), str(f, "supplier"), uid])))));
 }
-export async function addBankDetail(f: FormData) {
-  return act("/suppliers", "New bank details entered. They must be verified by someone else before use.", guard(["supplier:manage"], (uid) => dbl(withUser(uid, (tx) => {
-    // A new version, PENDING until someone else verifies it. The full number is encrypted here; the database derives nothing from it.
-    const n = protectAccountNumber(str(f, "account_number"));
-    return tx.q("SELECT supplier_bank_detail_add($1,$2,$3,$4)", [str(f, "supplier"), str(f, "bank"), n.last4, n.enc]);
-  }))));
+/** What a detail form posts, checked and encrypted. Only the fields of the kind chosen are read. */
+function detailFields(f: FormData) {
+  const kind = str(f, "kind") || "BANK", n = kind === "BANK" ? protectAccountNumber(str(f, "account_number")) : null;
+  return { kind, bank: kind === "BANK" ? str(f, "bank") : null, last4: n?.last4 ?? null, enc: n?.enc ?? null, branchEn: kind === "BANK" ? str(f, "branch_en") || null : null, branchAm: kind === "BANK" ? str(f, "branch_am") || null : null,
+    // Read as typed: the database refuses any space in a short code instead of quietly removing it.
+    code: kind === "TELEBIRR_SHORT_CODE" ? String(f.get("short_code") ?? "") : null, phone: kind === "TELEBIRR" || kind === "TELEBIRR_MOBILE" ? str(f, "phone") : null };
 }
-export async function verifyBankDetail(f: FormData) { return decideBankDetail(f, true); }
-export async function rejectBankDetail(f: FormData) { return decideBankDetail(f, false); }
-async function decideBankDetail(f: FormData, ok: boolean) {
-  return act("/suppliers", ok ? "Bank details verified." : "Bank details rejected.", guard(["payment_request:verify"], (uid) => dbl(withUser(uid, async (tx) => {
-    const n = await tx.q("UPDATE supplier_bank_details SET status = $2, rejection_reason = $3 WHERE id = $1 RETURNING id", [str(f, "id"), ok ? "VERIFIED" : "REJECTED", ok ? null : str(f, "reason")]);
-    if (n.length === 0) throw new WorkflowError(403, "You are not allowed to do that.");
-  }))));
+const DETAILS_ENTERED = "New payment details entered. They are the current ones now.", SHARED_NOTE = " Note: this number is already recorded for another payee or account. Check it before paying.";
+export async function addBankDetail(f: FormData) {
+  let shared = false;
+  return act("/suppliers", "", guard(["supplier:manage"], (uid) => dbl(withUser(uid, async (tx) => {
+    const d = detailFields(f);
+    const id = (await tx.q<{ id: string }>("SELECT supplier_destination_add($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id", [str(f, "supplier"), d.kind, d.bank, d.last4, d.enc, d.branchEn, d.branchAm, d.code, d.phone]))[0].id;
+    shared = (await tx.q<{ s: boolean | null }>("SELECT supplier_detail_shared($1) AS s", [id]))[0]?.s === true;
+  }))), () => DETAILS_ENTERED + (shared ? SHARED_NOTE : ""));
+}
+/** A bank's name in Amharic, shared by every company. Accountants and administrators; the database checks and records the old and the new name. */
+export async function setBankAmharicName(f: FormData) {
+  return act("/suppliers", "Amharic bank name saved.", (uid) => dbl(withUser(uid, (tx) => tx.q("SELECT bank_set_amharic_name($1,$2)", [str(f, "bank"), str(f, "name_am")]))));
 }
 /** Takes a version of a supplier's bank details out of use. Nothing on any request changes; the database checks who may and records why. */
 export async function deactivateBankDetail(f: FormData) {
@@ -276,32 +291,55 @@ export async function reactivateBankDetail(f: FormData) {
     guard(["payment_request:verify"], (uid) => dbl(withUser(uid, (tx) => tx.q("SELECT supplier_bank_detail_reactivate($1,$2)", [str(f, "id"), str(f, "note")])))));
 }
 
-// ---------- A request whose supplier bank details were deactivated ----------
+// ---------- Where a request pays to ----------
 /**
- * Moves a request on to the supplier's active verified details. Reserved or verified: the existing adjustment, which sends it back to verification.
- * Authenticated (already debited): it is held until another Finance Manager re-verifies and an Owner re-authorizes the new details.
+ * An Accountant changes where a request in progress pays to. Reserved or verified: it goes back to verification, the reservation stays. Authorized (already debited): only if its
+ * details can no longer be used; it is held until two other people verified and authorized it again. Scheduled: it stays scheduled, with its date. The database decides all of it.
  */
-export async function useActiveBankDetails(f: FormData) {
+export async function changeDestination(f: FormData) {
   const id = str(f, "id");
-  let authenticated = false;
-  return act(`/requests/${id}`, "", async (uid) => {
-    if (!/^[0-9a-f-]{36}$/i.test(id)) throw new WorkflowError(404, "Request not found.");
-    // The request's state is read here, as this person (row-level security applies), never taken from the form.
-    const state = (await dbl(withUser(uid, (tx) => tx.q<{ s: string }>("SELECT workflow_state::text AS s FROM payment_requests WHERE id = $1", [id]))))[0]?.s;
-    if (!state) throw new WorkflowError(404, "Request not found.");
-    authenticated = state === "AUTHENTICATED";
-    return guard(authenticated ? ["payment_request:verify"] : ["payment_request:verify", "payment_request:authenticate"], (u) => authenticated
-      ? dbl(withUser(u, (tx) => tx.q("SELECT wf_replace_destination($1,$2,$3,$4)", [id, Number(str(f, "version")), str(f, "detail"), str(f, "reason")])))
-      : runWorkflow(u, id, "adjust", { version: Number(str(f, "version")), reason: str(f, "reason"), changes: { supplier_bank_detail_id: str(f, "detail") } }))(uid);
-  }, () => authenticated ? "New bank details chosen. Another Finance Manager must verify them, then an Owner authorize them, before the payment is sent." : "New bank details chosen. The request goes back to verification.");
+  let state = "";
+  return act(`/requests/${id}`, "", guard(["payment_request:update"], async (uid) => {
+    if (!UUID_RE.test(id)) throw new WorkflowError(404, "Request not found.");
+    if (!UUID_RE.test(str(f, "detail"))) throw new WorkflowError(422, "Choose where the payment goes.");
+    await dbl(withUser(uid, async (tx) => {
+      state = (await tx.q<{ s: string }>("SELECT workflow_state::text AS s FROM payment_requests WHERE id = $1", [id]))[0]?.s ?? "";
+      await tx.q("SELECT wf_change_destination($1,$2,$3,$4)", [id, Number(str(f, "version")), str(f, "detail"), str(f, "reason")]);
+    }));
+  }), () => state === "AUTHENTICATED" ? "Destination changed. The payment is held until someone else verifies it and an Owner authorizes it again." : state === "SCHEDULED" ? "Destination changed. It is still scheduled for the same date." : "Destination changed. The request goes back to verification; its funds stay reserved.");
+}
+/** A Finance Manager confirms details that are no longer the payee's current ones. It is the request's verification; its authorization follows. Deactivated details cannot be confirmed. */
+export async function confirmDestination(f: FormData) {
+  const id = str(f, "id");
+  return act(`/requests/${id}`, "The earlier payment details are confirmed. An Owner must now authorize.", guard(["payment_request:verify"], (uid) => dbl(withUser(uid, (tx) => tx.q("SELECT wf_confirm_destination($1,$2)", [id, Number(str(f, "version"))])))));
+}
+/**
+ * The details entered for a one-time payee were wrong: the right ones are recorded as a new entry that replaces them (the earlier one stays), and the request is moved to it, in one
+ * transaction. A change of kind alone moves the request without a new entry. The database decides who, when and what happens to the request.
+ */
+export async function correctOneTime(f: FormData) {
+  const id = str(f, "id");
+  let state = "";
+  return act(`/requests/${id}`, "", guard(["payment_request:update"], async (uid) => {
+    if (!UUID_RE.test(id)) throw new WorkflowError(404, "Request not found.");
+    await dbl(withUser(uid, async (tx) => {
+      const r = (await tx.q<{ s: string; m: string }>("SELECT workflow_state::text AS s, payment_method::text AS m FROM payment_requests WHERE id = $1", [id]))[0];
+      if (!r) throw new WorkflowError(404, "Request not found.");
+      state = r.s;
+      const ot = oneTimeFields(f, r.m), version = Number(str(f, "version")), reason = str(f, "reason");
+      if (!ot.type) throw new WorkflowError(422, "Choose where the payment goes.");
+      const now = (await tx.q<{ id: string }>("SELECT one_time_payee_correct($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) AS id", [id, version, ...ot.args, reason]))[0].id;
+      await tx.q("SELECT wf_change_destination($1,$2,$3,$4,$5::destination_type)", [id, version, now, reason, ot.type]);
+    }));
+  }), () => state === "AUTHENTICATED" ? "Corrected. The payment is held until someone else verifies it and an Owner authorizes it again." : state === "SCHEDULED" ? "Corrected. It is still scheduled for the same date." : "Corrected. The request goes back to verification; its funds stay reserved.");
 }
 export async function reverifyDestination(f: FormData) {
   const id = str(f, "id");
-  return act(`/requests/${id}`, "New bank details verified. An Owner must now authorize them.", guard(["payment_request:verify"], (uid) => dbl(withUser(uid, (tx) => tx.q("SELECT wf_reverify_destination($1,$2)", [id, Number(str(f, "version"))])))));
+  return act(`/requests/${id}`, "New payment details verified. An Owner must now authorize them.", guard(["payment_request:verify"], (uid) => dbl(withUser(uid, (tx) => tx.q("SELECT wf_reverify_destination($1,$2)", [id, Number(str(f, "version"))])))));
 }
 export async function reauthorizeDestination(f: FormData) {
   const id = str(f, "id");
-  return act(`/requests/${id}`, "New bank details authorized. The payment can be sent to them.", guard(["payment_request:authenticate"], (uid) => dbl(withUser(uid, (tx) => tx.q("SELECT wf_reauthorize_destination($1,$2)", [id, Number(str(f, "version"))])))));
+  return act(`/requests/${id}`, "Payment details authorized again. The payment can be sent to them.", guard(["payment_request:authenticate"], (uid) => dbl(withUser(uid, (tx) => tx.q("SELECT wf_reauthorize_destination($1,$2)", [id, Number(str(f, "version"))])))));
 }
 
 // ---------- Editing a draft ----------
@@ -318,12 +356,13 @@ async function applyDraftEdits(tx: Tx, uid: string, f: FormData, id: string) {
   const person = cur.payee_type === "PERSON", oneTime = cur.payee_type === "ONE_TIME", method = str(f, "payment_method") || "TRANSFER";
   const supplierId = person || oneTime ? null : str(f, "supplier");
   // A one-time payee is corrected by pointing the draft at newly entered details; the earlier ones stay on record and the change is audited.
-  if (oneTime) { const ot = oneTimeFields(f); await tx.q("SELECT one_time_payee_revise($1,$2,$3,$4,$5,$6)", [id, ot.name, ot.phone, ot.bank, ot.last4, ot.enc]); }
-  const details = oneTime ? null : person ? await personDetail(tx, cur.person_payee_id!, method) : await supplierDetail(tx, supplierId!, method);
+  const ot = oneTime ? oneTimeFields(f, method) : null;
+  if (ot) await tx.q("SELECT one_time_payee_revise($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)", [id, ...ot.args]);
+  const details = oneTime ? null : await chosenDestination(tx, person ? "PERSON" : "SUPPLIER", person ? cur.person_payee_id! : supplierId!, method, str(f, "destination"));
   // Saving a draft takes a fresh snapshot of the current tax settings (app.tax_refresh); the trigger recalculates and sets the net total.
   await tx.q("SELECT set_config('app.tax_refresh', 'on', true)");
-  const n = await tx.q("UPDATE payment_requests SET supplier_id = $2, supplier_bank_detail_id = $3, person_payment_detail_id = $11, invoice_ref = $4, invoice_date = $5::date, description = $6, priority = $7, debit_account_id = $9, payment_method = $10::payment_method, amount_input_mode = $12, entered_amount = $8::numeric, vat_rate_id = $13, withholding_applied = $14 WHERE id = $1 RETURNING id",
-    [id, supplierId, person || oneTime ? null : details, str(f, "invoice_ref") || null, str(f, "invoice_date") || null, str(f, "description") || null, str(f, "priority") || "NORMAL", t.entered, str(f, "account") || null, method, person ? details : null, t.mode, t.vatRateId, t.withholding]);
+  const n = await tx.q("UPDATE payment_requests SET supplier_id = $2, supplier_bank_detail_id = $3, person_payment_detail_id = $11, invoice_ref = $4, invoice_date = $5::date, description = $6, priority = $7, debit_account_id = $9, payment_method = $10::payment_method, amount_input_mode = $12, entered_amount = $8::numeric, vat_rate_id = $13, withholding_applied = $14, destination_type = $15::destination_type WHERE id = $1 RETURNING id",
+    [id, supplierId, person || oneTime ? null : details, str(f, "invoice_ref") || null, str(f, "invoice_date") || null, str(f, "description") || null, str(f, "priority") || "NORMAL", t.entered, str(f, "account") || null, method, person ? details : null, t.mode, t.vatRateId, t.withholding, ot ? ot.type : null]);
   await tx.q("SELECT set_config('app.tax_refresh', 'off', true)");
   if (!n.length) throw new WorkflowError(403, "This request can no longer be edited by you.");
   await tx.q("DELETE FROM payment_installments WHERE request_id = $1", [id]);
@@ -367,7 +406,7 @@ export async function saveScheduledChanges(f: FormData) {
 }
 
 // ---------- People who are paid ----------
-const PERSON_MSG = "Person added. Cash and cheque can be used now. Transfer and Telebirr need details that someone else has verified.";
+const PERSON_MSG = "Person added. Cash and cheque can be used now. Transfer and Telebirr need payment details.";
 export async function addPerson(f: FormData) {
   const company = str(f, "company");
   return act(str(f, "back") === "request" ? "/requests/new" : "/payees", PERSON_MSG, guard(["payee:manage"], (uid) => dbl(withUser(uid, (tx) => {
@@ -383,16 +422,12 @@ export async function updatePerson(f: FormData) {
   }))));
 }
 export async function addPersonDetail(f: FormData) {
-  return act("/payees", "New payment details entered. They must be verified by someone else before use.", guard(["payee:manage"], (uid) => dbl(withUser(uid, (tx) => {
-    const n = str(f, "kind") === "BANK" ? protectAccountNumber(str(f, "account_number")) : null;
-    return tx.q("SELECT person_detail_add($1,$2,$3,$4,$5,$6)", [str(f, "person"), str(f, "kind"), str(f, "bank") || null, n?.last4 ?? null, str(f, "phone") || null, n?.enc ?? null]);
-  }))));
-}
-export async function verifyPersonDetail(f: FormData) { return decidePersonDetail(f, true); }
-export async function rejectPersonDetail(f: FormData) { return decidePersonDetail(f, false); }
-async function decidePersonDetail(f: FormData, ok: boolean) {
-  return act("/payees", ok ? "Payment details verified." : "Payment details rejected.", guard(["payment_request:verify"], (uid) => dbl(withUser(uid, (tx) =>
-    tx.q("SELECT person_detail_decide($1,$2,$3)", [str(f, "id"), ok, ok ? null : str(f, "reason")])))));
+  let shared = false;
+  return act("/payees", "", guard(["payee:manage"], (uid) => dbl(withUser(uid, async (tx) => {
+    const d = detailFields(f);
+    const id = (await tx.q<{ id: string }>("SELECT person_destination_add($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id", [str(f, "person"), d.kind, d.bank, d.last4, d.enc, d.branchEn, d.branchAm, d.code, d.phone]))[0].id;
+    shared = (await tx.q<{ s: boolean | null }>("SELECT person_detail_shared($1) AS s", [id]))[0]?.s === true;
+  }))), () => DETAILS_ENTERED + (shared ? SHARED_NOTE : ""));
 }
 
 // ---------- Supplier corrections ----------
@@ -412,7 +447,7 @@ export async function registerAccount(f: FormData) {
   return act("/accounts", "Account registered. Enter its current balance before it is used.", guard(["bank_account:manage"], (uid) => dbl(withUser(uid, (tx) => {
     const n = kind === "CASH" || kind === "WALLET" ? null : protectAccountNumber(str(f, "account_number"));
     return kind === "CASH" ? tx.q("SELECT register_cash_account($1,$2,$3)", [str(f, "owner"), str(f, "label"), buffer])
-      : kind === "WALLET" ? tx.q("SELECT register_wallet_account($1,$2,$3,$4)", [str(f, "owner"), str(f, "label"), str(f, "phone"), buffer])
+      : kind === "WALLET" ? tx.q("SELECT register_wallet_account($1,$2,$3,$4,$5)", [str(f, "owner"), str(f, "label"), str(f, "phone") || null, String(f.get("short_code") ?? "") || null, buffer])
       : tx.q("SELECT register_bank_account($1,$2,$3,$4,$5,$6)", [str(f, "owner"), str(f, "bank"), str(f, "label"), n!.last4, n!.enc, buffer]);
   }))));
 }
@@ -422,6 +457,10 @@ export async function setAccountNumber(f: FormData) {
     const n = protectAccountNumber(str(f, "account_number"));
     return tx.q("SELECT set_account_number($1,$2,$3,$4)", [str(f, "account"), n.last4, n.enc, str(f, "replace_last4") === "on"]);
   }))));
+}
+/** The branch of a company's own bank account, in English and Amharic. Empty prints Head Office. An Accountant or a manager of the owner; audited by the database. */
+export async function setAccountBranch(f: FormData) {
+  return act("/accounts", "Branch saved.", (uid) => dbl(withUser(uid, (tx) => tx.q("SELECT account_set_branch($1,$2,$3)", [str(f, "account"), str(f, "branch_en") || null, str(f, "branch_am") || null]))));
 }
 /** Takes an account out of use at once, whatever is outstanding on it. Nothing on it is changed or released; the database records why and who. */
 export async function deactivateAccount(f: FormData) {
@@ -450,10 +489,10 @@ export async function saveRecurringTemplate(f: FormData) {
   const [company, payeeType, payee] = str(f, "target").split("|");
   const id = str(f, "id") || null;
   return act("/recurring", id ? "Recurring payment saved. Changes apply to the Drafts created from now on." : "Recurring payment added. A Draft is created on each date; nothing is submitted or reserved automatically.",
-    guard(["recurring_payment:manage"], (uid) => dbl(withUser(uid, (tx) => tx.q("SELECT recurring_template_save($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::date,$12::date,$13,$14,$15)", [
+    guard(["recurring_payment:manage"], (uid) => dbl(withUser(uid, (tx) => tx.q("SELECT recurring_template_save($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::date,$12::date,$13,$14,$15,$16)", [
       id, company || null, str(f, "name"), payeeType || null, payee || null, str(f, "account") || null, str(f, "payment_method") || "TRANSFER", num(f, "amount"),
       str(f, "estimate") === "on", str(f, "frequency") || "MONTHLY", str(f, "next_date") || null, str(f, "end_date") || null, Number(str(f, "due_days") || 0),
-      str(f, "priority") || "NORMAL", str(f, "description") || null,
+      str(f, "priority") || "NORMAL", str(f, "description") || null, needsDestination(str(f, "payment_method") || "TRANSFER") ? str(f, "destination_type") || null : null,
     ])))));
 }
 export async function setRecurringActive(f: FormData) {

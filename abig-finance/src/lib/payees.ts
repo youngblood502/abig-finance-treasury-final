@@ -12,5 +12,3 @@ export function protectIdNumber(raw: string, companyId: string) {
 }
 export const revealIdNumber = (enc: string) => decryptSecret(enc);
 export const maskId = (last4: string) => `••••${last4}`;
-
-export const PERSON_DETAIL_FOR_METHOD: Record<string, string | undefined> = { TRANSFER: "BANK", TELEBIRR: "TELEBIRR" };

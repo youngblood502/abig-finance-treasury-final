@@ -68,7 +68,8 @@ Those applied in this plan:
 | IC6 | Finance Manager investigates, resolves with explanation and evidence, escalates suspected fraud or misuse; linked request blocked until resolved | Phase 6a |
 | IC7 | Abbreviation correction: System Admin submits with reason and evidence; applied prospectively; history unchanged (Finance Manager approval step superseded by E1) | Phase 6 |
 | IC8 | Eligible drafts move automatically to `AWAITING_APPROVAL` at authorization; drafts count in planning capacity, not in remaining | Phase 4 |
-| IC9 | Destination-change return: unexecuted installments back to `AWAITING_APPROVAL`, approvals invalidated; drafts stay drafts; executed unchanged | Phase 2, Phase 4 |
+| IC9 | Destination-change return: unexecuted installments back to `AWAITING_APPROVAL`, approvals invalidated; drafts stay drafts; executed unchanged | Phase 4 (DM1) |
+| DM1–DM14 | Project decisions on the destination model, not Finance-approved (register §12b) | Phase 2; DM1, DM10 and DM11 until Phase 4; DM6 §1a |
 | IC10 | Entitlement follows `debtor_company_id`; no multi-company funding allocation | Phase 4 |
 | IC11 | Outage declarations group-wide (default) or company-specific, with start, reason, declarer, affected services and companies, end | Phase 6a |
 | F1 | Write-off principle Dr Unrecoverable payment loss / Cr Recovery receivable for the outstanding amount only; **automated journal feature deferred to the next update** | Phase 4, `04` §9 |
@@ -94,7 +95,7 @@ Those applied in this plan:
 | EM | Emergency replacement through the emergency process, linked to the original payment and reversal | Phase 6a |
 
 **Implementation gate (T5):** no implementation begins until the GO/NO-GO condition in §0a is met. The clean development baseline was
-verified on 2026-11-22; implementation authorization is **given by the user on 23 November 2026 for Phase 1 only, in the isolated development/test environment**.
+verified on 2026-11-22; implementation authorization is **given by the user for Phase 1 (2026-11-23) and Phase 2 (2026-11-25) only, in the isolated development/test environment**.
 
 **What remains before production (not assumed by this plan; full list in `01` §15, readiness in §10 below):** one Finance approval blocker, the review and
 acceptance of the sample letters (R3), which also settles the R1 and R2 texts on file, the billion and amount wording, the emergency wording and
@@ -123,8 +124,8 @@ test server and `abig_test_*` databases). It is separate from, and earlier than,
    afterwards: no payment request, balance log entry, reservation, treasury week, reconciliation record or legacy obligation; all 46
    integrity checks (`ops/verify-integrity.sql`) report zero; no orphaned row; schema, migration history (40 migrations), functions,
    triggers, indexes, constraints and grants unchanged (`01` §6a, `03` §7a).
-2. **Implementation authorized: for Phase 1 only.** On 23 November 2026 the user authorized Phase 1 (company onboarding) in the isolated
-   development/test environment; later phases, production deployment and production database changes are not authorized. Neither the reset nor
+2. **Implementation authorized: for Phases 1 and 2 only.** On 23 November 2026 the user authorized Phase 1 (company onboarding), and on 25 November 2026 Phase 2 (destinations), in the
+   isolated development/test environment; later phases, production deployment and production database changes are not authorized. Neither the reset nor
    this specification is that authorization. Finance's permission of 2026-11-23 for isolated development and testing of X5/X6 and the Recovery
    module (`07` §8) is recorded; X5/X6 and recovery build on the Phase 4 ledger, so they cannot be built ahead of it.
 
@@ -134,7 +135,7 @@ whether before implementation starts or at any later point before go-live (for e
 clean-start condition then fails: implementation does not proceed until that obligation is resolved, or until the user explicitly
 approves a separate exception-handling decision. No such exception decision exists, and this plan defines no exception path.
 
-**Current status: GO for Phase 1 only**, on the isolated test server and `abig_test_*` databases. `abig_treasury` is not accessed for it, so its baseline of
+**Current status: GO for Phases 1 and 2 only**, on the isolated test server and `abig_test_*` databases. `abig_treasury` is not accessed for it, so its baseline of
 2026-11-22 is not re-verified here; the migration pre-check (`03` §7a) re-verifies it before any migration ever runs there. **NO-GO for every later phase.**
 
 **What the gate does not change.** T1, T1a, T3c, C5a and the legacy migration steps (`03` §7) stay specified and are built as
@@ -189,6 +190,7 @@ Administrator, and `app_has_permission(company, permission)` already returns tru
   plan (planner ≠ installment approver, and any other actor-inequality rule), gains the condition `NOT app_is_admin()`, so an administrator
   may perform conflicting steps on the same record. There is **no** override approval, `SOD_OVERRIDE` flag or warning; the audit trail
   records each step with its actor and time, which is what identifies such cases.
+  **The checks that exist today are changed in a separate change with its own review, not in Phase 2 (DM6);** its place in the order is not decided. New functions follow U3 from the start.
 - The normal workflow for other users is unchanged: business-role grants and separation of duties stay exactly as described per phase.
 
 ## 1b. Delivery priority and first usable release
@@ -361,9 +363,10 @@ visibility, removal of destination-detail verification, request-level review on 
 - `person_payment_details`: kind `TELEBIRR_SHORT_CODE` with `telebirr_short_code`; existing `TELEBIRR` keeps meaning mobile.
 - `one_time_payees`: `payee_class text CHECK (payee_class IN ('BUSINESS','INDIVIDUAL'))` (named `payee_class` because `payee_type`
   already exists on `payment_requests` with another meaning), `telebirr_mobile`, `telebirr_short_code`.
-- `banks.name_am` (no bank `letter_abbrev`: the number contains no bank abbreviation, only the issuing company's, O8, Phase 6); `branch_name_en`, `branch_name_am` on `company_bank_accounts` and on bank-kind
+- `banks.name_am`, entered by Accountants and administrators through one audited function (DM9) (no bank `letter_abbrev`: the number contains no bank abbreviation, only the issuing company's, O8, Phase 6); `branch_name_en`, `branch_name_am` on `company_bank_accounts` and on bank-kind
   destination rows. NULL means "use the Head Office default" at render time; the default is not stored, so a real branch entered later is
   never confused with it.
+- No unique rule on suppliers' and persons' short codes and mobiles (DM7): the warning is given by a function that answers only yes or no, and is audited.
 - Short-code rule as a single function `valid_short_code(text)` (non-empty, no whitespace) so an official format can replace it later if one is ever adopted.
 - **Maker-checker removal:** destination rows no longer need `VERIFIED` to be used: `assert_supplier_destination`, `assert_submittable`,
   recurring checks and `supplierDetail`/`personDetail` select the **current active** row instead. New rows are created current; edits create
@@ -371,32 +374,48 @@ visibility, removal of destination-detail verification, request-level review on 
   force `verified_by <> created_by` are replaced. Integrity checks "supplier with more than one verified bank detail", "person with more
   than one verified detail of a kind" and "person payment details verified by the person who entered them" become "more than one current
   destination per kind".
-- **Request-level review:** a trigger on destination change of a request in `RESERVED`, `VERIFIED` or `AUTHENTICATED` (with an unexecuted
+- **Request-level review in Phase 2 (DM1, DM2, DM5; project decisions).** Authorization still debits the account (`payment_request_funds_guard`), so Phase 2 does not return an
+  authorized request: `RESERVED` and `VERIFIED` requests whose destination is changed go to `RESERVED`, reservation kept, verification cleared, recorded in `approval_events` and
+  audit. `AUTHENTICATED` requests keep today's hold (`destination_review`: verified again, then authorized again), extended from suppliers to persons and one-time payees; state, debit and balance log
+  are not touched; execution is refused meanwhile; an Accountant changes the details (DM10) in place of today's Finance Manager (`wf_replace_destination`), and can neither verify nor authorize that request afterwards; only if they are deactivated or no longer current, and never once the payment was sent (DM11). `wf_replace_destination` is adapted: "not VERIFIED" is no longer a reason. One-time payees: a design to be shown to the user first. `destination_review` is **not** retired in Phase 2. Only the edited request is affected; an open request
+  whose details are no longer current is marked and cannot be executed until they are changed (review) or confirmed by verification and authorization. Allowed while the
+  company is inactive. `SCHEDULED`: no change of state or date.
+- **Request-level review from Phase 4 on:** a trigger on destination change of a request in `RESERVED`, `VERIFIED` or `AUTHENTICATED` (with an unexecuted
   remainder) moves it to `RESERVED` (the business's "pending verification"), clears the pending verification/authorization for the
   remainder, keeps executed installments, keeps the reservation of the remainder, and records the change in `approval_events` and audit.
   In the same transaction (IC9): every unexecuted `APPROVED` installment returns to `AWAITING_APPROVAL` with `approved_by/at` cleared (the
   invalidated approval kept in the audit entry `INSTALLMENT_APPROVAL_INVALIDATED`); `AWAITING_APPROVAL` installments stay so; `DRAFT`
   installments stay drafts; executed installments, their letters, execution records and history are untouched. Approval is refused until
   the request is re-verified and re-authorized (O4); then a Verifier approves each again, and drafts activate as in Phase 4 (IC8).
-  `destination_review` and `wf_reverify_destination` are retired (columns kept for history).
-- **Visibility:** reveal functions drop the FULL-access/permission condition and the reveal audit; they return the number to anyone who can
-  read the owning record (existing row-level security). Encryption at rest stays (no plaintext migration; reversible).
+  `destination_review` and `wf_reverify_destination` are retired then (columns kept for history).
+- **Visibility (Q1, DM4):** the reveal functions for suppliers and persons drop the permission condition and the reveal audit; they return the number to anyone who can
+  read the owning record (existing row-level security). For a **shared company account** (one with access for a company other than its owner) the FULL-access condition stays (`app_account_access` = `FULL`, today's meaning: the owner company's people with the treasury rights it names, and administrators); for other company accounts it is dropped. The reveal audit is dropped (Q1). Encryption at rest stays (no plaintext migration; reversible).
 
 **Backfill.** See `03-data-migration-and-compatibility.md` §1–§4.
 
 **Server.** `actions.ts` create/edit take `destination_type`; detail selection by destination, not method; form offers only valid
-destinations for the chosen source and defaults per §3 of Deliverable 1.
+destinations for the chosen source and defaults per §3 of Deliverable 1, and preselects nothing when the payee has no usable detail of the default kind (DM8).
 
 **UI.** Supplier/payee screens lose Verify/Reject; show historical status read-only; destination kind selector; branch fields; one-time
-classification; full identifiers shown where the record is visible.
+classification; full identifiers shown where the record is visible (shared company accounts: with full access, DM4); a request shows that its details changed since the
+last payment or are no longer current.
 
 **RBAC.** Accountants keep `supplier:manage`/`payee:manage` for destinations; nothing added to authorization.
 
 **Audit.** `SUPPLIER_DESTINATION_CHANGED`, `PERSON_DESTINATION_CHANGED`, `ONE_TIME_DESTINATION_CHANGED` with old/new values;
-`REQUEST_RETURNED_FOR_DESTINATION_REVIEW`.
+`REQUEST_RETURNED_FOR_DESTINATION_REVIEW`. A changed supplier destination is told to the Finance Managers of every company linked to the supplier (DM3).
 
-**Tests.** Route matrix at every layer; backfill fixtures; destination edit on an in-progress request returns it to `RESERVED`; historical
-statuses preserved; reveal works for any record viewer and writes no reveal audit.
+**Tests.** Route matrix at every layer; backfill fixtures; destination edit on a `RESERVED` or `VERIFIED` request returns it to `RESERVED`, and on an
+authorized one holds it without a balance entry (DM1); historical statuses preserved; reveal works for any record viewer, for shared company accounts with full access (DM4), and writes no reveal audit; `05` §11a.
+
+**As built (25 November 2026, isolated environment only; `docs/PHASE2-CLOSURE-REPORT.md`).** Migrations `20261125000000_destination_structure` (2a), `20261125000100_destination_routes` (2b),
+`20261125000200_current_destinations` (2c and 2d together), `20261125000300_identifier_visibility` (2e), `20261125000400_one_time_destinations` (one-time payees, design A). Technical choices that differ from the text above, none a business rule:
+- `destination_type` may be empty on a **draft** (and a draft that was cancelled), because nothing is preselected that is not there (DM8). Everything further has one (`payment_requests_destination_chk`).
+- `is_current` marks the current version; `status` is empty on versions entered since and stays as it was on the others. `replaces_id` names the version before.
+- `one_time_payees` keeps its no-update trigger: the new columns are empty on existing rows; the class is required by a check that is not validated for them; `telebirr_mobile` is not copied from the phone, an old row is read by its phone as before.
+- The order of rules: `assert_request_destination` (the payee's own, active, current or confirmed, of the kind the request says) and `assert_destination_route`, called by every step; the checks on the table stand behind them.
+- After the independent review (`docs/PHASE2-REVIEW-REPORT.md`): the release gate (DM13) in `ops/migrate.mjs`, M5 and M7; `first_sent_at` and `assert_never_sent` (DM11); `destination_enterers` and `destination_choosers` (DM12); vouchers of held and outdated payments say they are not payable and name only the people who reviewed the destination shown.
+- DM12 (register §12b) is `assert_destination_independent`, in verification, authorization, confirmation and the two reviews of a held payment.
 
 ---
 
@@ -1174,10 +1193,10 @@ for review.
 | VAT and withholding per transaction for multi-execution requests | **Resolved** | T3a, T3b (ROUND_HALF_UP, exact decimals), T3c (legacy stays per request, original authorization date; legacy-linked emergency payments covered by the legacy row) |
 | Emergency payment linked to a legacy obligation: debit | **Resolved** (approved, T1a) except X1, which is not applicable to the verified clean-start baseline (T5) | No debit for `LEGACY_ALREADY_DEBITED`; for `LEGACY_NOT_DEBITED` one debit through the approved workflow (which authorization: X1); none while unclassified |
 | Legacy-linked emergency payment in payment and expense totals | **Not applicable** to the verified clean-start baseline (T5); applicable again if a legacy obligation is carried into ABIG-PMS | X2 |
-| Clean development baseline before implementation | **Met** (T5, 2026-11-22) | Authorized reset of `abig_treasury`, verified; Phase 1 authorized 2026-11-23, later phases not (§0a) |
+| Clean development baseline before implementation | **Met** (T5, 2026-11-22) | Authorized reset of `abig_treasury`, verified; Phase 1 authorized 2026-11-23 and Phase 2 2026-11-25, later phases not (§0a) |
 | Clean-start cut-off; resolution criteria and requests in process at cut-over | **Not applicable** to the verified clean-start baseline (T5) | X3, X4 (`01` §15): no reconciliation report is used and no request existed after the reset |
 | Reversal of an execution that consumed no reservation | **Resolved** (approved, C5a) | No `REVERSAL` reservation row; original execution and reversal stay separate immutable records |
-| System Administrator and separation of duties on one record | **Resolved** in rule | U3: existing and new checks exempt an active administrator; audit only |
+| System Administrator and separation of duties on one record | **Resolved** in rule | U3: existing and new checks exempt an active administrator; audit only. Existing checks: a separate change, time not decided (DM6) |
 | Cash execution fields | **Resolved** | R5 |
 | Legacy letters and outstanding legacy obligations | **Resolved** | R6 narrowed by U6, IC1, T1 |
 | Partial, split or over-execution | **Resolved** | D7 (one execution per installment; replacement after reversal is a new installment, N3, O3) |
@@ -1224,7 +1243,7 @@ conditions; both come later.
 
 | Cat. | Meaning | Items |
 |---|---|---|
-| **G** | Implementation gate (before any implementation) | T5: verified clean development baseline (**met**, 2026-11-22) and the user's separate implementation authorization (**given for Phase 1 only**, 2026-11-23) (§0a). **Met for Phase 1 only** |
+| **G** | Implementation gate (before any implementation) | T5: verified clean development baseline (**met**, 2026-11-22) and the user's separate implementation authorization (**given for Phase 1 (2026-11-23) and Phase 2 (2026-11-25) only**) (§0a). **Met for Phases 1 and 2 only** |
 | **A** | Approved and ready for implementation once the G gate is met | Phases 1–5 and 7 as specified; Phase 4 installment model (I1, I2, O1–O5, U7, IC8, IC9), legacy obligation classification and execution (IC1, T1), reversal and recovery rules (N3, C3–C6, C5a, O6, O7, U8, U9, IC10), `NOT_RECOVERABLE` and reopening behaviour with F2's correction records (F1's journal feature is deferred); Phase 6 numbering, abbreviations and correction (O8, U4, IC7, E1), templates and letters (D1–D5, R6 as narrowed by IC1, T4), legacy documentary installments (D6, U6); Phase 6a emergency procedure (O9, U1, U5, IC2–IC6, IC11, T2), including legacy-linked emergency payments (T1a; the cases X1 and X2 concern are built only as refusals, being not applicable to the verified clean-start baseline); emergency and normal reporting (T3) with execution-level VAT and withholding allocation (T3a, T3b) and legacy per-request reporting (T3c); System Admin authority (SA, U3) with the current role model (H1); emergency lifecycle, reversal and replacement (M1) and controlled offline emergency templates (M2); R4 short-code rule. X5 (shared and unshared accounts, P1), X6 with P3, P10 and P11, wording changes (P12), the Recovery module and the emergency replacement (Phases 4, 4a, 6a; Finance-approved 2026-11-23). **Not included:** what the open points leave undecided, see E |
 | **B** | Deferred feature | F1 automated unrecoverable-payment journal, with its chart-of-accounts mapping, the carrying of the Recovery receivable and the withdrawal of a write-off on reopening: next update. Not a Finance approval blocker of the initial release |
 | **C** | **Only remaining Finance approval blocker** | Review and acceptance of the sample letters (R3), one acceptance covering SL1–SL8 of the register: normal and emergency samples, proposed emergency wording and number of templates, R2 bank, branch and short-code sentences, amount wording and the R1 table with the billion word, company differences, blank forms and offline-copy controls, printed check. **Pending** |

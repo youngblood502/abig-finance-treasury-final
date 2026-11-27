@@ -8,7 +8,7 @@ export const FREQUENCIES: Record<string, string> = { WEEKLY: "Every week", MONTH
 
 export interface RecurringTemplate {
   id: string; company_id: string; company: string; created_by: string; creator: string | null; name: string; payee_type: string; supplier_id: string | null; person_payee_id: string | null;
-  payee: string | null; debit_account_id: string; account_label: string | null; payment_method: string; amount: string; amount_is_estimate: boolean; frequency: string;
+  payee: string | null; debit_account_id: string; account_label: string | null; payment_method: string; destination_type: string | null; amount: string; amount_is_estimate: boolean; frequency: string;
   next_date: string; end_date: string | null; due_days: number; priority: string; description: string | null; is_active: boolean; last_generated_on: string | null;
   last_error: string | null; last_error_at: Date | null; ended: boolean;
 }
@@ -17,7 +17,7 @@ export interface GeneratedRequest { id: string; request_no: string; recurring_te
 export const templateList = async (tx: Tx, company: string | null) => {
   const templates = await tx.q<RecurringTemplate>(
     `SELECT t.id, t.company_id, c.legal_name AS company, t.created_by, u.full_name AS creator, t.name, t.payee_type::text AS payee_type, t.supplier_id, t.person_payee_id,
-            COALESCE(s.legal_name, p.full_name) AS payee, t.debit_account_id, a.account_label, t.payment_method::text AS payment_method, t.amount, t.amount_is_estimate, t.frequency,
+            COALESCE(s.legal_name, p.full_name) AS payee, t.debit_account_id, a.account_label, t.payment_method::text AS payment_method, t.destination_type::text AS destination_type, t.amount, t.amount_is_estimate, t.frequency,
             t.next_date, t.end_date, t.due_days, t.priority, t.description, t.is_active, t.last_generated_on, t.last_error, t.last_error_at,
             (t.end_date IS NOT NULL AND t.next_date > t.end_date) AS ended
        FROM recurring_payment_templates t JOIN companies c ON c.id = t.company_id LEFT JOIN users u ON u.id = t.created_by

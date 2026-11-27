@@ -25,7 +25,7 @@ type Opts = { next?: string; end?: string | null; estimate?: boolean; frequency?
 const save = async (c: Client, o: Opts = {}, id: string | null = null) => {
   await actAs(c, o.who ?? user.meron);
   return fn(c, "recurring_template_save", id, ASKU, "Office rent", "SUPPLIER", o.payee ?? S_HAWASSA, o.account ?? AWASH, o.method ?? "TRANSFER", o.amount ?? 1000,
-    o.estimate ?? false, o.frequency ?? "MONTHLY", o.next ?? "2027-01-31", o.end ?? null, o.dueDays ?? 0, "NORMAL", null) as Promise<string>;
+    o.estimate ?? false, o.frequency ?? "MONTHLY", o.next ?? "2027-01-31", o.end ?? null, o.dueDays ?? 0, "NORMAL", null, o.method === "CASH" || o.method === "CHEQUE" ? null : "BANK_ACCOUNT") as Promise<string>;
 };
 const integrity = async (c: Client) => (await c.query(integritySql())).rows.filter((r) => Number(r.violations) > 0);
 
@@ -133,15 +133,18 @@ describe("who may keep templates", () => {
   it("only Accountants with recurring_payment:manage in the company, with valid details; changes are audited", async () => {
     await tx(async (c) => {
       await clock(c, "2027-01-15");
-      const attempt = "SELECT recurring_template_save(NULL,$1,'X','SUPPLIER',$2,$3,'TRANSFER',100,false,'MONTHLY','2027-01-31'::date,NULL,0,'NORMAL',NULL)";
+      const attempt = "SELECT recurring_template_save(NULL,$1,'X','SUPPLIER',$2,$3,'TRANSFER',100,false,'MONTHLY','2027-01-31'::date,NULL,0,'NORMAL',NULL,'BANK_ACCOUNT')";
       for (const who of [user.dawit, user.kebede, user.tigist, user.selam]) { await actAs(c, who); expect({ who, err: await fails(c, attempt, [ASKU, S_HAWASSA, AWASH]) }).toMatchObject({ who, err: expect.stringMatching(/may not manage recurring payments/) }); }
       await actAs(c, user.meron);
       const bad = (sql: string, p: unknown[] = [ASKU, S_HAWASSA, AWASH]) => fails(c, sql, p);
-      expect(await bad("SELECT recurring_template_save(NULL,$1,'X','SUPPLIER',$2,$3,'TRANSFER',100,false,'MONTHLY','2027-01-14'::date,NULL,0,'NORMAL',NULL)")).toMatch(/today or later/);
-      expect(await bad("SELECT recurring_template_save(NULL,$1,'X','SUPPLIER',$2,$3,'TRANSFER',100,false,'MONTHLY','2027-01-31'::date,'2027-01-01'::date,0,'NORMAL',NULL)")).toMatch(/end date cannot be before/);
-      expect(await bad("SELECT recurring_template_save(NULL,$1,'X','SUPPLIER',$2,$3,'CASH',100,false,'MONTHLY','2027-01-31'::date,NULL,0,'NORMAL',NULL)")).toMatch(/cash payment must come from a cash account/);
-      expect(await bad("SELECT recurring_template_save(NULL,$1,'X','SUPPLIER',$2,$3,'TRANSFER',0,false,'MONTHLY','2027-01-31'::date,NULL,0,'NORMAL',NULL)")).toMatch(/check/i);
-      expect(await bad("SELECT recurring_template_save(NULL,$1,'X','SUPPLIER',$2,$3,'TRANSFER',100,false,'MONTHLY','2027-01-31'::date,NULL,0,'NORMAL',NULL)", [ASKU, "d0000000-0000-4000-8000-000000000002", AWASH])).toMatch(/supplier is not active/);
+      expect(await bad("SELECT recurring_template_save(NULL,$1,'X','SUPPLIER',$2,$3,'TRANSFER',100,false,'MONTHLY','2027-01-14'::date,NULL,0,'NORMAL',NULL,'BANK_ACCOUNT')")).toMatch(/today or later/);
+      expect(await bad("SELECT recurring_template_save(NULL,$1,'X','SUPPLIER',$2,$3,'TRANSFER',100,false,'MONTHLY','2027-01-31'::date,'2027-01-01'::date,0,'NORMAL',NULL,'BANK_ACCOUNT')")).toMatch(/end date cannot be before/);
+      expect(await bad("SELECT recurring_template_save(NULL,$1,'X','SUPPLIER',$2,$3,'CASH',100,false,'MONTHLY','2027-01-31'::date,NULL,0,'NORMAL',NULL,NULL)")).toMatch(/cash payment must come from a cash account/);
+      expect(await bad("SELECT recurring_template_save(NULL,$1,'X','SUPPLIER',$2,$3,'TRANSFER',0,false,'MONTHLY','2027-01-31'::date,NULL,0,'NORMAL',NULL,'BANK_ACCOUNT')")).toMatch(/check/i);
+      expect(await bad("SELECT recurring_template_save(NULL,$1,'X','SUPPLIER',$2,$3,'TRANSFER',100,false,'MONTHLY','2027-01-31'::date,NULL,0,'NORMAL',NULL,'BANK_ACCOUNT')", [ASKU, "d0000000-0000-4000-8000-000000000002", AWASH])).toMatch(/supplier is not active/);
+      // The kind of destination is part of it, and on a route the method can reach.
+      expect(await bad("SELECT recurring_template_save(NULL,$1,'X','SUPPLIER',$2,$3,'TRANSFER',100,false,'MONTHLY','2027-01-31'::date,NULL,0,'NORMAL',NULL,NULL)")).toMatch(/choose where the payment goes/);
+      expect(await bad("SELECT recurring_template_save(NULL,$1,'X','SUPPLIER',$2,$3,'TRANSFER',100,false,'MONTHLY','2027-01-31'::date,NULL,0,'NORMAL',NULL,'TELEBIRR_MOBILE')")).toMatch(/cannot go to a Telebirr mobile/);
       const t = await save(c, { next: "2027-01-31" });
       await save(c, { next: "2027-01-31", amount: 1200, estimate: true }, t);
       await actAs(c, user.lidya); await save(c, { next: "2027-01-31", amount: 1250, who: user.lidya }, t);   // another ASKU accountant may change it; Drafts stay in Meron's name

@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { finish } from "@/lib/flash";
 import { revalidatePath } from "next/cache";
 import { adminBackPath, isUuid } from "@/lib/admin";
 import { adminResetTotp, adminSetPassword, adminUnlock, revokeSessions } from "@/lib/auth";
@@ -23,12 +24,12 @@ async function admin<T>(fn: (tx: import("@/lib/db").Tx, uid: string) => Promise<
     return fn(tx, uid);
   }).catch(translate);
 }
-async function done(back: string, ok: string | (() => string), fn: () => Promise<unknown>, secret?: () => string | undefined): Promise<never> {
+async function done(back: string, ok: string | (() => string), fn: () => Promise<unknown>, secret?: () => string | undefined): Promise<void> {
   let err: string | null = null;
   try { await fn(); } catch (e) { err = message(e); }
   const s = secret?.(); if (s && !err) (await cookies()).set("abig_flash_secret", s, { httpOnly: true, sameSite: "strict", path: "/admin", maxAge: 60, secure: process.env.NODE_ENV === "production" });
   revalidatePath("/admin", "layout");
-  redirect(`${back}${back.includes("?") ? "&" : "?"}${err ? "err=" + encodeURIComponent(err) : "msg=" + encodeURIComponent(typeof ok === "string" ? ok : ok())}`);
+  await finish(back, err ? { err } : { msg: typeof ok === "string" ? ok : ok() });   // same page: no redirect (finding 8); otherwise as before
 }
 const audit = (tx: import("@/lib/db").Tx, uid: string, action: string, entity: string | null, meta: object, type = "USER") =>
   tx.q("INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata) VALUES ($1,$2,$3,$4,$5)", [uid, action, type, entity, JSON.stringify(meta)]);

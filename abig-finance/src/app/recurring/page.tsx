@@ -12,6 +12,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { companyScope } from "@/lib/company-scope";
 import { withUser } from "@/lib/db";
 import { dstr, dtime, etb, PAYMENT_METHODS } from "@/lib/format";
+import { DESTINATION_LABEL } from "@/lib/destinations";
 import { can, requireAccess } from "@/lib/rbac";
 import { FREQUENCIES, templateList, templateStatus, type RecurringTemplate } from "@/lib/recurring";
 import { requestFormOptions, type FormAccount, type FormPayee } from "@/lib/requests";
@@ -39,6 +40,7 @@ function TemplateForm({ t, payees, accounts }: { t?: Template; payees: FormPayee
       <label className="f">Pay from (debit account)<select name="account" required defaultValue={t?.debit_account_id ?? ""}><option value="" disabled>Choose an account</option>
         {accounts.filter((a) => !t || a.company_id === t.company_id).map((a) => <option key={`${a.company_id}|${a.id}`} value={a.id}>{t ? "" : `${payees.find((p) => p.company_id === a.company_id)?.company ?? ""} · `}{a.account_label}</option>)}</select></label>
       <label className="f">Payment method<select name="payment_method" defaultValue={t?.payment_method ?? "TRANSFER"}>{Object.entries(PAYMENT_METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+      <label className="f">Pays to (transfer and Telebirr)<select name="destination_type" defaultValue={t?.destination_type ?? ""}><option value="">Not needed (cash or cheque)</option>{Object.entries(DESTINATION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}{k === "TELEBIRR_MOBILE" ? " (Telebirr only)" : ""}</option>)}</select><span className="text-xs font-normal text-muted-foreground">Each Draft takes the payee&apos;s current details of this kind.</span></label>
       <label className="f">Amount (ETB)<input name="amount" type="number" min="0.01" step="0.01" required defaultValue={t ? Number(t.amount) : undefined} /></label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="estimate" defaultChecked={t?.amount_is_estimate} />This is an estimate: confirm the amount on each Draft before it can be submitted</label>
       <label className="f">How often<select name="frequency" defaultValue={t?.frequency ?? "MONTHLY"}>{Object.entries(FREQUENCIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>

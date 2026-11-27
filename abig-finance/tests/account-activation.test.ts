@@ -147,7 +147,7 @@ describe("deactivating an account with commitments on it", () => {
       const reserved = await reservedOn(c), verified = await verifiedOn(c), { id: unpaid } = await authorized(c, { dues: [day(20)] });
       const scheduled = await reservedOn(c, AWASH, false); await actAs(c, user.meron); await fn(c, "wf_schedule", scheduled, day(5));
       await actAs(c, user.meron);
-      const template = await fn(c, "recurring_template_save", null, ASKU, "Office rent", "SUPPLIER", S_HAWASSA, AWASH, "TRANSFER", 500, false, "MONTHLY", day(3), null, 0, "NORMAL", null);
+      const template = await fn(c, "recurring_template_save", null, ASKU, "Office rent", "SUPPLIER", S_HAWASSA, AWASH, "TRANSFER", 500, false, "MONTHLY", day(3), null, 0, "NORMAL", null, "BANK_ACCOUNT");
       const before = await ledger(c), acct = await account(c, AWASH);
       expect(acct.res).toBe(2000);
 
@@ -184,7 +184,7 @@ describe("deactivating an account with commitments on it", () => {
       expect(await fails(c, "SELECT wf_submit($1)", [draft])).toMatch(/not available|inactive/);
       expect(await fails(c, "SELECT wf_schedule($1,$2::date)", [draft, day(5)])).toMatch(/not available|inactive/);
       expect(await fails(c, "SELECT record_execution($1,NULL,'TRX-1')", [unpaid])).toMatch(/is inactive, so no payment can be sent from it/);
-      expect(await fails(c, "SELECT recurring_template_save(NULL,$1,'X','SUPPLIER',$2,$3,'TRANSFER',100,false,'MONTHLY',$4::date,NULL,0,'NORMAL',NULL)", [ASKU, S_HAWASSA, AWASH, day(3)])).toMatch(/inactive|not available/);
+      expect(await fails(c, "SELECT recurring_template_save(NULL,$1,'X','SUPPLIER',$2,$3,'TRANSFER',100,false,'MONTHLY',$4::date,NULL,0,'NORMAL',NULL,'BANK_ACCOUNT')", [ASKU, S_HAWASSA, AWASH, day(3)])).toMatch(/inactive|not available/);
       expect(await fails(c, "SELECT record_balance_check($1,$2)", [AWASH, 1000000])).toMatch(/may not update the balance/);
       await actAs(c, user.dawit);
       expect(await fails(c, "SELECT wf_verify($1,$2)", [reserved, (await req(c, reserved)).version])).toMatch(/not available|inactive/);
@@ -247,7 +247,7 @@ describe("scheduled payments and recurring templates", () => {
     await tx(async (c) => {
       await clock(c, 0);
       await actAs(c, user.meron);
-      const t = await fn(c, "recurring_template_save", null, ASKU, "Office rent", "SUPPLIER", S_HAWASSA, AWASH, "TRANSFER", 700, false, "MONTHLY", day(0), null, 5, "NORMAL", null);
+      const t = await fn(c, "recurring_template_save", null, ASKU, "Office rent", "SUPPLIER", S_HAWASSA, AWASH, "TRANSFER", 700, false, "MONTHLY", day(0), null, 5, "NORMAL", null, "BANK_ACCOUNT");
       await actAs(c, user.kebede); await deactivate(c, AWASH);
       const res = (await account(c, AWASH)).res;
       expect(Number(await fn(c, "generate_recurring_requests"))).toBe(0);

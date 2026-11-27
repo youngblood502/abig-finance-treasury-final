@@ -18,7 +18,7 @@ const addPerson = async (c: Client, company: string, name: string, phone: string
   return (await rows(c, "SELECT person_payee_create($1,$2,$3,$4,$5,$6,'TRANSFER') AS id", [company, name, phone, id.enc, id.last4, id.hash]))[0].id as string;
 };
 const addDetail = async (c: Client, p: string, kind: string, bank: string | null, last4: string | null, phone: string | null) =>
-  (await rows(c, "SELECT person_detail_add($1,$2,$3,$4,$5) AS id", [p, kind, bank, last4, phone]))[0].id as string;
+  (await rows(c, "SELECT person_detail_add($1,$2,$3,$4,$5,$6) AS id", [p, kind, bank, last4, phone, kind === "BANK" ? "v1:x" : null]))[0].id as string;   // a bank account needs its full number
 const state = async (c: Client, id: string) => (await rows(c, "SELECT workflow_state::text s, version v FROM payment_requests WHERE id=$1", [id]))[0];
 const balance = async (c: Client, id: string) => { const r = (await rows(c, "SELECT current_balance c, reserved_balance r, available_balance a, shortfall_amount s FROM company_bank_accounts WHERE id=$1", [id]))[0]; return { current: Number(r.c), reserved: Number(r.r), available: Number(r.a), shortfall: Number(r.s) }; };
 const asPerson = (method: string) => ({ person, detail: method === "TRANSFER" ? bankDetail : method === "TELEBIRR" ? teleDetail : null });
@@ -35,8 +35,6 @@ beforeAll(async () => {
   person = await addPerson(owner, ASKU, "Almaz Bekele", "0911 234 567", ID);
   bankDetail = await addDetail(owner, person, "BANK", "CBE", "5521", null);
   teleDetail = await addDetail(owner, person, "TELEBIRR", null, null, "0911 234 567");
-  await actAs(owner, user.dawit);
-  await owner.query("SELECT person_detail_decide($1, true, NULL)", [bankDetail]); await owner.query("SELECT person_detail_decide($1, true, NULL)", [teleDetail]);
   await owner.query("COMMIT");
 });
 afterAll(async () => { await owner?.end(); });
@@ -185,63 +183,60 @@ describe("ID numbers", () => {
   });
 });
 
-describe("independent verification of a person's bank and Telebirr details", () => {
-  it("the person who entered them cannot verify them, even holding every role", async () => {
+describe("a person's current bank and Telebirr details (DM2: entered by one person, current at once, nobody verifies them)", () => {
+  const current = async (c: Client, id: string) => (await rows(c, "SELECT is_current c FROM person_payment_details WHERE id=$1", [id]))[0].c as boolean;
+  it("nobody verifies them: the function is gone and no status can be set", async () => {
     await tx(async (c) => {
       await actAs(c, user.yared); const d = await addDetail(c, person, "BANK", "Awash", "1111", null);
-      expect(await fails(c, "SELECT person_detail_decide($1,true,NULL)", [d])).toMatch(/someone other than the person who entered them/);
-      await actAs(c, user.dawit); await c.query("SELECT person_detail_decide($1,true,NULL)", [d]);
-      const row = (await rows(c, "SELECT status, verified_by FROM person_payment_details WHERE id=$1", [d]))[0]; expect(row).toEqual({ status: "VERIFIED", verified_by: user.dawit });
+      expect((await rows(c, "SELECT to_regprocedure('person_detail_decide(uuid,boolean,text)') f"))[0].f).toBeNull();
+      expect((await rows(c, "SELECT status, verified_by, is_current FROM person_payment_details WHERE id=$1", [d]))[0]).toEqual({ status: null, verified_by: null, is_current: true });
+      expect(await fails(c, "UPDATE person_payment_details SET status = 'VERIFIED', verified_by = $2 WHERE id = $1", [d, user.dawit])).toMatch(/cannot be edited/);
     });
   });
-  it("needs a Finance Manager of that company", async () => {
+  it("are entered only by those who manage people in that company", async () => {
     await tx(async (c) => {
-      await actAs(c, user.meron); const d = await addDetail(c, person, "TELEBIRR", null, null, "0922 111 222");
-      await actAs(c, user.lidya); expect(await fails(c, "SELECT person_detail_decide($1,true,NULL)", [d])).toMatch(/only a Finance Manager/);
-      await actAs(c, user.fikru); expect(await fails(c, "SELECT person_detail_decide($1,true,NULL)", [d])).toMatch(/not found/);
+      for (const who of [user.kebede, user.hana]) { await actAs(c, who); expect(await fails(c, "SELECT person_detail_add($1,'BANK','Awash','1111',NULL)", [person])).toMatch(/may not change people|not found/); }
+      await actAs(c, user.fikru); expect(await fails(c, "SELECT person_detail_add($1,'BANK','Awash','1111',NULL)", [person])).toMatch(/not found/);
     });
   });
-  it("a new version replaces only the same kind, and only once verified; until then the old one stays in use", async () => {
+  it("a new version replaces only the same kind, at once; the one before stays on record", async () => {
     await tx(async (c) => {
       await actAs(c, user.meron); const d = await addDetail(c, person, "BANK", "Awash", "2222", null);
-      const status = async (id: string) => (await rows(c, "SELECT status FROM person_payment_details WHERE id=$1", [id]))[0].status;
-      expect(await status(d)).toBe("PENDING"); expect(await status(bankDetail)).toBe("VERIFIED");
-      await actAs(c, user.dawit); await c.query("SELECT person_detail_decide($1,true,NULL)", [d]);
-      expect(await status(d)).toBe("VERIFIED"); expect(await status(bankDetail)).toBe("SUPERSEDED"); expect(await status(teleDetail)).toBe("VERIFIED");
+      expect([await current(c, d), await current(c, bankDetail), await current(c, teleDetail)]).toEqual([true, false, true]);
+      expect((await rows(c, "SELECT replaces_id FROM person_payment_details WHERE id=$1", [d]))[0].replaces_id).toBe(bankDetail);
     });
   });
-  it("unverified details cannot be paid to", async () => {
+  it("details just entered can be paid to; without any, a transfer or a Telebirr payment is refused", async () => {
     await tx(async (c) => {
       await actAs(c, user.meron); const p = await addPerson(c, ASKU, "Dawit Tesfaye", "0933 000 000", "NEW-ID-77");
+      const none = await mk(c, user.meron, { amounts: [100], ref: "N", person: p, detail: null });
+      expect(await fails(c, "SELECT wf_submit($1)", [none])).toMatch(/this person's payment details are required for a bank transfer/);
       const d = await addDetail(c, p, "BANK", "CBE", "3333", null);
-      const id = await mk(c, user.meron, { amounts: [100], person: p, detail: d });
-      expect(await fails(c, "SELECT wf_submit($1)", [id])).toMatch(/verified bank details are required/);
+      await fn(c, "wf_submit", await mk(c, user.meron, { amounts: [100], person: p, detail: d }));
       const t = await mk(c, user.meron, { amounts: [100], ref: "T", person: p, detail: null, method: "TELEBIRR", account: wallet });
-      expect(await fails(c, "SELECT wf_submit($1)", [t])).toMatch(/verified Telebirr details are required/);
+      expect(await fails(c, "SELECT wf_submit($1)", [t])).toMatch(/this person's payment details are required for a Telebirr/);
     });
   });
-  it("details of the wrong kind for the method do not count", async () => {
+  it("a transfer cannot be aimed at Telebirr mobile details, not even as a draft", async () => {
     await tx(async (c) => {
-      await actAs(c, user.meron); const id = await mk(c, user.meron, { amounts: [100], person, detail: teleDetail });   // a transfer aimed at Telebirr details
-      expect(await fails(c, "SELECT wf_submit($1)", [id])).toMatch(/verified bank details are required/);
+      await actAs(c, user.meron);
+      expect(await fails(c, `INSERT INTO payment_requests (debtor_company_id, payee_type, person_payee_id, person_payment_detail_id, debit_account_id, created_by, total_amount, payment_method)
+        VALUES ($1,'PERSON',$2,$3,$4,$5,100,'TRANSFER')`, [ASKU, person, teleDetail, AWASH, user.meron])).toMatch(/cannot go to a Telebirr mobile number/);
     });
   });
   it("a request already moving is stopped if its details are replaced before payment", async () => {
     await tx(async (c) => {
       await actAs(c, user.meron); const id = await mk(c, user.meron, { amounts: [100], ...asPerson("TRANSFER") }); const v1 = await fn(c, "wf_submit", id);
       await actAs(c, user.dawit); const v2 = await fn(c, "wf_verify", id, v1);
-      await actAs(c, user.meron); const d = await addDetail(c, person, "BANK", "Awash", "4444", null);
-      await actAs(c, user.yared); await c.query("SELECT person_detail_decide($1,true,NULL)", [d]);
-      await actAs(c, user.kebede); expect(await fails(c, "SELECT wf_authorize($1,$2)", [id, v2])).toMatch(/verified bank details are required/);
+      await actAs(c, user.meron); await addDetail(c, person, "BANK", "Awash", "4444", null);
+      await actAs(c, user.kebede); expect(await fails(c, "SELECT wf_authorize($1,$2)", [id, v2])).toMatch(/no longer the payee's current ones/);
     });
   });
-  it("a rejection needs a reason; details cannot be edited or removed", async () => {
+  it("details cannot be edited or removed", async () => {
     await tx(async (c) => {
       await actAs(c, user.meron); const d = await addDetail(c, person, "BANK", "Awash", "5555", null);
-      await actAs(c, user.dawit); expect(await fails(c, "SELECT person_detail_decide($1,false,' ')", [d])).toMatch(/needs a reason/);
-      await c.query("SELECT person_detail_decide($1,false,'Name does not match')", [d]);
-      expect(await fails(c, "SELECT person_detail_decide($1,true,NULL)", [d])).toMatch(/only pending/);
       expect(await fails(c, "UPDATE person_payment_details SET account_last4 = '9999' WHERE id = $1", [d])).toMatch(/cannot be edited/);
+      expect(await fails(c, "UPDATE person_payment_details SET is_current = true WHERE id = $1", [bankDetail])).toMatch(/cannot be edited/);
       expect(await fails(c, "DELETE FROM person_payment_details WHERE id = $1", [d])).toMatch(/append-only|cannot be/);
     });
     await as(user.dawit, async (c) => { expect(await fails(c, "UPDATE person_payment_details SET status = 'VERIFIED' WHERE person_id = $1", [person])).toMatch(/permission denied/); });
@@ -251,7 +246,7 @@ describe("independent verification of a person's bank and Telebirr details", () 
       await actAs(c, user.meron);
       expect(await fails(c, "SELECT person_detail_add($1,'BANK','',NULL,NULL)", [person])).toMatch(/enter the bank/);
       expect(await fails(c, "SELECT person_detail_add($1,'TELEBIRR',NULL,NULL,'123')", [person])).toMatch(/Ethiopian mobile/);
-      expect(await fails(c, "SELECT person_detail_add($1,'PIGEON',NULL,NULL,NULL)", [person])).toMatch(/choose bank or Telebirr/);
+      expect(await fails(c, "SELECT person_detail_add($1,'PIGEON',NULL,NULL,NULL)", [person])).toMatch(/choose a bank account, a Telebirr mobile number or a Telebirr short code/);
     });
   });
 });
@@ -297,10 +292,10 @@ describe("a request has either a supplier or a person, never both", () => {
       expect(await fails(c, "SELECT wf_adjust($1,$2,$3::jsonb,'switch')", [id, v, JSON.stringify({ supplier_id: S_HAWASSA, supplier_bank_detail_id: BD_HAWASSA })])).toMatch(/payment_requests_payee_chk/);
     });
   });
-  it("suppliers work as before: bank details still required and verified", async () => {
+  it("suppliers: payment details are required for a transfer", async () => {
     await tx(async (c) => {
       await actAs(c, user.meron); const id = await mk(c, user.meron, { amounts: [100], bank: undefined }); await c.query("UPDATE payment_requests SET supplier_bank_detail_id = NULL WHERE id = $1", [id]);
-      expect(await fails(c, "SELECT wf_submit($1)", [id])).toMatch(/verified supplier bank details are required/);
+      expect(await fails(c, "SELECT wf_submit($1)", [id])).toMatch(/supplier payment details are required/);
     });
   });
 });
@@ -315,7 +310,7 @@ describe("account types", () => {
     });
   });
   it("existing accounts are bank accounts and are shown as before", async () => {
-    await as(user.meron, async (c) => { expect((await rows(c, "SELECT account_kind::text k, wallet_phone FROM company_bank_accounts WHERE id=$1", [AWASH]))[0]).toEqual({ k: "BANK", wallet_phone: null }); });
+    await as(user.meron, async (c) => { expect((await rows(c, "SELECT account_kind::text k, app_wallet_phone(id) AS wallet_phone FROM company_bank_accounts WHERE id=$1", [AWASH]))[0]).toEqual({ k: "BANK", wallet_phone: null }); });   // a wallet's number comes from app_wallet_phone (decision 7 of 26 November 2026)
     expect(accountPlace({ account_kind: "BANK", bank_name: "CBE", account_last4: "4417" })).toBe("CBE ••••4417");
     expect(accountPlace({ account_kind: "WALLET", wallet_phone: "+251911000111" })).toBe("Telebirr +251911000111");
     expect(accountPlace({ account_kind: "CASH" })).toBe("Cash");

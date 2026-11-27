@@ -40,7 +40,7 @@ export const DUE_OPTIONS = [{ value: "overdue", label: "Overdue" }, { value: "we
 
 export interface WeekStatusRow { account_id: string; account_label: string; week_start: string; status: string; has_opening: boolean; can_check: boolean; can_prepare: boolean }
 export interface AccountFacts { account_kind: string; current_balance: string; reserved_balance: string; available_balance: string; shortfall_amount: string; min_buffer: string; large_deposit_threshold: string; owner: string | null; companies: string[] }
-export interface OutstandingRow { id: string; request_no: string; company: string; payee: string | null; method: string; amount: string; cheque_no: string | null; processed_at: Date | null; age_days: number; overdue: boolean; carried: boolean; default_processed: boolean; tick_undone: boolean }
+export interface OutstandingRow { id: string; request_no: string; company: string; payee: string | null; method: string; amount: string; cheque_no: string | null; processed_at: Date | null; age_days: number; overdue: boolean; carried: boolean; default_processed: boolean; tick_undone: boolean; /** HELD, OUTDATED or DEACTIVATED: it must not be sent now, so it does not start ticked. */ stopped: string | null; /** As the page saw it: a check against a payment changed since is refused. */ version: number | null }
 export interface LogRow { id: string; updated_at: Date; previous_balance: string | null; new_balance: string; updated_by_name: string | null; request_no: string | null; entry_kind: string; bank_figure: string | null; outstanding_total: string | null; implied_deposit: string | null; anomalies: string[] }
 export interface WeekRow { id: string; week_start: string; status: string; opening_entry_id: string | null }
 
@@ -58,7 +58,7 @@ export const accountDetail = async (tx: Tx, account: string) => {
     // A check's items are never changed, and only undo_processed_tick() clears a tick, so a payment that is unticked now but was ticked by a check has had its tick undone.
     payments: await tx.q<OutstandingRow>(
       `SELECT o.id, o.request_no, o.company, o.payee, o.method, o.amount, o.cheque_no, o.processed_at, o.age_days, o.overdue, o.carried, o.default_processed,
-              o.processed_at IS NULL AND EXISTS (SELECT 1 FROM balance_check_items i WHERE i.request_id = o.id AND i.processed) AS tick_undone
+              o.processed_at IS NULL AND EXISTS (SELECT 1 FROM balance_check_items i WHERE i.request_id = o.id AND i.processed) AS tick_undone, payment_stopped(o.id) AS stopped, outstanding_version(o.id) AS version
          FROM outstanding_payments($1) o`, [account]),
     log: await tx.q<LogRow>("SELECT id, updated_at, previous_balance, new_balance, updated_by_name, request_no, entry_kind, bank_figure, outstanding_total, implied_deposit, anomalies FROM account_balance_history($1, 100)", [account]),
     weeks: await tx.q<WeekRow>("SELECT id, week_start, status::text AS status, opening_entry_id FROM treasury_weeks WHERE account_id = $1 ORDER BY week_start DESC LIMIT 12", [account]),
@@ -68,7 +68,7 @@ export const accountDetail = async (tx: Tx, account: string) => {
 
 export interface AccountUser { id: string; account_id: string; company_id: string; name: string; is_owner: boolean; permissions: string[] }
 export interface AccountRow {
-  id: string; account_label: string; account_kind: string; wallet_phone: string | null; bank_name: string | null; account_last4: string | null; number_state: NumberState; min_buffer: string; large_deposit_threshold: string; is_active: boolean;
+  id: string; account_label: string; account_kind: string; wallet_phone: string | null; wallet_short_code: string | null; branch_name_en: string | null; branch_name_am: string | null; bank_name: string | null; account_last4: string | null; number_state: NumberState; min_buffer: string; large_deposit_threshold: string; is_active: boolean;
   current_balance: string; reserved_balance: string; available_balance: string; shortfall_amount: string; balance_updated_at: Date | null; owner_company_id: string | null; owner: string | null;
   can_update: boolean; can_manage: boolean; access: AccessLevel; users: AccountUser[]; history: (LogRow & { account_id: string })[];
   /** Set while the account is inactive. An account made inactive before reasons were recorded has none. */
@@ -83,7 +83,7 @@ export interface AccountStatusEvent { account_id: string; id: string; action: "D
 /** The accounts screen: every account with who shares it and its recent log, read in one pass rather than account by account. */
 export const accountList = async (tx: Tx, company: string | null) => {
   const accounts = await tx.q<Omit<AccountRow, "users" | "history" | "commitments" | "statusHistory">>(
-    `SELECT a.id, a.account_label, a.account_kind::text AS account_kind, a.wallet_phone, b.name AS bank_name, a.account_last4, account_number_state(a.id) AS number_state, a.min_buffer, a.large_deposit_threshold, a.is_active, a.deactivated_at, a.deactivation_reason::text AS deactivation_reason, a.deactivation_note,
+    `SELECT a.id, a.account_label, a.account_kind::text AS account_kind, app_wallet_phone(a.id) AS wallet_phone, app_wallet_short_code(a.id) AS wallet_short_code, a.branch_name_en, a.branch_name_am, b.name AS bank_name, a.account_last4, account_number_state(a.id) AS number_state, a.min_buffer, a.large_deposit_threshold, a.is_active, a.deactivated_at, a.deactivation_reason::text AS deactivation_reason, a.deactivation_note,
             a.current_balance, a.reserved_balance, a.available_balance, a.shortfall_amount, a.balance_updated_at, o.id AS owner_company_id, o.legal_name AS owner,
             app_can_snapshot(a.id) AS can_update, app_can_manage_access(a.id) AS can_manage, app_account_access(a.id) AS access
        FROM company_bank_accounts a LEFT JOIN banks b ON b.id = a.bank_id LEFT JOIN companies o ON o.id = account_owner_company(a.id)
@@ -101,7 +101,7 @@ export const accountList = async (tx: Tx, company: string | null) => {
 };
 
 /** How a payment starts on the balance check. Someone took this tick back on purpose, so it stays off until a person ticks it again. */
-export const startsTicked = (p: Pick<OutstandingRow, "default_processed" | "tick_undone">) => p.default_processed && !p.tick_undone;
+export const startsTicked = (p: Pick<OutstandingRow, "default_processed" | "tick_undone"> & { stopped?: string | null }) => p.default_processed && !p.stopped && !p.tick_undone;
 
 /** Which payments a figure covers, in words. On a shared account the same number can mean different things to different people. */
 export const outstandingScope = (access: AccessLevel, shared: boolean) => (access === "NONE" ? "Your company only" : shared ? "All companies on this account" : "This account");

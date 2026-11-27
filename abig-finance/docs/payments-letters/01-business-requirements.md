@@ -10,7 +10,7 @@ U1–U9, IC1–IC11, E1, T1–T4, T3a–T3c, T1a, C5a, the clean-start baseline 
 wording is Finance-approved (R1, R2) and the templates are approved subject to Finance's sample-letter review, which is pending (R3); R4's rule is
 approved and active and needs no external confirmation for the first release; for F1–F2 the accounting principles are approved, and F1's automated
 journal feature is deferred to the next update. The implementation gate (T5: verified clean development baseline, met on 2026-11-22; separate
-implementation authorization, given on 2026-11-23 for Phase 1 only) and what remains before production are listed in §15. Two Finance decisions found by the
+implementation authorization, given for Phase 1 (2026-11-23) and Phase 2 (2026-11-25) only) and what remains before production are listed in §15. Two Finance decisions found by the
 2026-11-22 audit, X5 and X6, were decided by Finance on 2026-11-23 (Option A and Option B), with R1, R2, R3, F1 and F2, the recovery
 rules and the Recovery module: see [07-finance-decision-register.md](07-finance-decision-register.md) (the register).
 
@@ -20,6 +20,7 @@ rules and the Recovery module: see [07-finance-decision-register.md](07-finance-
   Recovery module and its roles, emergency replacement, rejected requests. Recorded from Finance's feedback; signed evidence is not held yet.
 - **Project recommendation (not Finance-approved):** the changed **amount wording** (R1, † in `04` §8) and the **emergency letter wording** (§6e), both put
   to Finance in the sample-letter acceptance; the composition of the first release (`02` §1b).
+- **Project decision (project user, 2026-11-25; not Finance-approved):** DM1–DM14 on the destination model (register §12b; §3–§5, §12a).
 - **Deferred feature:** F1's automated unrecoverable-payment journal (next update).
 - **Outstanding Finance acceptance, the only remaining Finance approval blocker:** the sample letters (§15 C).
 - **Mandatory production-release conditions** (not Finance approval blockers, equally mandatory): §15 H. **Open points:** §15 E.
@@ -71,17 +72,22 @@ rules and the Recovery module: see [07-finance-decision-register.md](07-finance-
   reviewed change, without a data change.
 - **Not sensitive.** Anyone already allowed to see an account or payment record sees its full identifiers. No extra reveal permission
   and no reveal audit event. Existing record access rules stay. Passwords, credentials and keys remain protected.
+  **Exception (DM4, project decision):** the full number of a **shared company account** is seen with full access to that account only. Supplier and person
+  numbers follow the rule above; supplier records are readable by every member of any company, so their full numbers become so too.
+- **Same number (DM7):** two payees may share a short code or mobile number, with a warning that is recorded in the audit trail and reveals no payee the
+  person may not see. A company's own wallets stay unique.
 - **Defaults** (the route matrix always overrides them):
   - Registered business payees (suppliers): Telebirr short code.
   - Persons: Telebirr mobile, wallet-originated only.
   - One-time payees get a required classification `BUSINESS` or `INDIVIDUAL`: business → short code; individual → mobile (wallet only).
     Existing one-time payees that cannot be classified are flagged for review, never guessed.
+  - If the payee has no usable detail of the default kind, nothing is preselected; the creator chooses among what the payee has and the route allows (DM8).
 
 ### 4. Destination detail responsibility (Approved)
 
 - **Accountants** enter, check, correct and maintain bank and Telebirr destination details, including branch names.
 - **No second-person verification** of destination details. A details status (`PENDING`, `VERIFIED`, `REJECTED`) is no longer a condition
-  for using them. Historical verification records are kept for audit; existing `PENDING` and `REJECTED` details do not block use and keep
+  for using them. **Release gate (DM13):** the release does not begin while such details would become current. Historical verification records are kept for audit; existing `PENDING` and `REJECTED` details do not block use and keep
   their historical status visible.
 - Every change is audited: who, when, old value, new value.
 - Accountants gain **no** authorization power.
@@ -94,11 +100,27 @@ rules and the Recovery module: see [07-finance-decision-register.md](07-finance-
   letters, execution records and audit history are unchanged.
   (Implementation note: ABIG has no state called `PENDING_VERIFICATION`; the equivalent is `RESERVED`, "Funds reserved, waiting for
   verification".)
+- **Project decisions on this review (DM1, DM2, DM5):**
+  - **Authorized requests before Phase 4 (DM1):** authorization debits the account until Phase 4 moves the debit to execution. Until then an authorized request
+    whose destination changes stays authorized and is **held** until it is verified and authorized again, for every kind of payee, with no balance entry. An Accountant changes
+    the details; the Verifier and the Authorizer are two other people (DM10). They may be changed only if unusable (deactivated or no longer current), and never once the payment was sent (DM11). The
+    return to `RESERVED` and IC9 above apply from Phase 4. Requests that are submitted or verified return to `RESERVED` from Phase 2, reservation kept.
+  - **Once sent, for good (DM11):** a payment that was ever recorded or ticked as sent keeps its destination until Phase 4, also if that record was a mistake and was removed or undone. A held or outdated payment does not start
+    ticked in a balance check (DM14).
+  - **Independent people (DM12):** whoever entered the details a request pays to, or chose them for it by any path (an Accountant's change, a reviewer's adjustment), neither verifies
+    nor authorizes it. This takes the place of the second person who verified details. Nobody is exempt.
+  - **Only the edited request (DM2)** returns. Other open requests that point to details no longer current are shown and cannot be executed until someone
+    chooses the current details (which returns that request to review) or the old ones are confirmed by the same verification and authorization.
+  - **Inactive company (DM5a):** the change is allowed; the request waits until someone can verify it again. **Scheduled request (DM5b):** it keeps its state
+    and date; the change is audited, and it is verified and authorized after it is submitted.
+- **Changed supplier details (DM3):** supplier details are shared by all companies. Each change is told to the Finance Managers of every company linked to the
+  supplier, and a request shows that the details changed since the last payment. No second person.
 
 ### 5. Bank details, branches and banks (Approved)
 
 - Banks carry an English name and an Amharic name. (A bank letter abbreviation is not needed: the letter number contains no bank
   abbreviation; its only abbreviation is the issuing company's, configured on the company, O8, §11.)
+- A bank's Amharic name is entered by Accountants and administrators; bank records are shared by all companies; old and new values are audited (DM9).
 - Branch names are stored in English and Amharic separately and maintained by Accountants.
 - In a letter: the actual branch name when recorded; otherwise the default **Head Office** (English) / **ዋና መስሪያ ቤት** (Amharic).
 - Amharic branch wording: `[Branch name] ቅርንጫፍ` (suffix after the name). The Head Office default is written `ዋና መስሪያ ቤት` **without**
@@ -395,7 +417,7 @@ A legacy request can therefore never be debited twice, and no letter is ever gen
      and one user added by hand through the application) with their memberships, roles and group grants, banks, the four accounts and
      their access grants, company logos, suppliers with their bank details and company links, authentication events and configuration
      audit events.
-  3. **ABIG-PMS implementation authorization: given by the user on 23 November 2026 for Phase 1 only, in the isolated development/test environment** (GO/NO-GO in `02` §0a). Later phases need further review. The reset itself is not
+  3. **ABIG-PMS implementation authorization: given by the user for Phase 1 (23 November 2026) and Phase 2 (25 November 2026) only, in the isolated development/test environment** (GO/NO-GO in `02` §0a). Later phases need further review. The reset itself is not
      implementation authorization.
   4. **Production readiness: separate and outstanding.** §15 C, E and H, the fresh production database with controlled master-data
      provisioning and its go-live clean-start verification (M3, §15), the rehearsal and the sample-letter acceptance (`02` §10) come later. The
@@ -779,7 +801,7 @@ states, and never claims execution before confirmation. Styled like the existing
   information; Amharic wording and amount conversion; the embedded Noto Serif Ethiopic font; alignment, spacing, wrapping and layout; A4
   print quality; and correct company-specific numbering. No template is activated before its rendered sample is approved. The requirement
   is approved (R3); on 2026-11-23 Finance approved the templates **subject to reviewing sample letters before production use**, and that
-  review is **pending**. Draft review samples were prepared on 2026-11-23 ([sample-output](sample-output/README.md)): normal letters for the four
+  review is **pending**. **Update 26 November 2026:** Finance approved the sample-letter content and appearance (as reported by the project user; `07` §9 A); the templates and the common wording are approved in the application by two different people (`07` §12 P15). Draft review samples were prepared on 2026-11-23 ([sample-output](sample-output/README.md)): normal letters for the four
   companies, to a bank account and to a Telebirr short code, emergency letters of both kinds in the proposed wording (§6e), and blank emergency
   forms. Finance has not reviewed or accepted them. R3 also covers every emergency letter template and its controlled offline copy
   (M2, §6e).
@@ -818,7 +840,7 @@ states, and never claims execution before confirmation. Styled like the existing
   normal workflow, and there is no manual registration of normal numbers. The only exception is the separate **emergency procedure** (O9,
   IC2, §6e), whose letters use their own `{abbreviation}-EMG-PMS-` series from the controlled register (IC5) and never a normal number.
 - **Start of the sequence (A3, C2, O8):** each issuing company's first letter in an Ethiopian year is `{abbreviation}-PMS-001/{year}`, and
-  every company starts again at 001 on መስከረም 1 of each new Ethiopian year (the first restart is መስከረም 1 ቀን 2020 ዓ.ም, 11 September 2027).
+  every company starts again at 001 on መስከረም 1 of each new Ethiopian year (the first restart is መስከረም 1 ቀን 2020 ዓ.ም, 12 September 2027: 2019 is an Ethiopian leap year, so ጳጉሜ has 6 days and ends on 11 September; corrected on 26 November 2026, approved by the project user).
   A3's cutover date, **21 November 2026** (ህዳር 12 ቀን 2019 ዓ.ም), is the earliest date the series can carry; since numbers are only generated
   by the live system, each company's first generated letter is 001 whenever go-live happens.
 - **Historical letters (A3, C2):** every letter issued before go-live, including letters handwritten between 21 November 2026 and go-live,
@@ -880,6 +902,7 @@ states, and never claims execution before confirmation. Styled like the existing
 - **Separation of duties (U3):** no separation-of-duties restriction applies to the System Administrator. It may perform conflicting
   workflow steps on the same record (for example create and verify a request, or plan and approve an installment). No override approval,
   override flag or warning is required; the audit trail records each step with its actor and time.
+  The checks that exist today do not exempt administrators yet; changing them is a separate change, not part of Phase 2 (DM6).
 - This unrestricted application authority does not change the normal business-role workflow for other users: Accountants, Verifiers,
   Finance Managers and Authorizers keep exactly the permissions and separation of duties described in this document.
 
@@ -918,7 +941,7 @@ states, and never claims execution before confirmation. Styled like the existing
 
 | Ref | Decision | Section |
 |---|---|---|
-| Q1 | Bank numbers, mobiles and short codes not sensitive; no extra reveal permission or reveal audit | §3, §9 |
+| Q1 | Bank numbers, mobiles and short codes not sensitive; no extra reveal permission or reveal audit. Narrowed by DM4 for shared company accounts | §3, §9 |
 | Q2 | Incoming-in-transit handling for internal credits | §7 |
 | Q3 | True installment-level execution | §6 |
 | Q4 | No destination-detail maker-checker; destination change returns the request to verification | §4 |
@@ -1013,6 +1036,7 @@ states, and never claims execution before confirmation. Styled like the existing
 | RM | **Finance-approved 2026-11-23:** separate Recovery module linked to the original payment, execution, reversal, debtor company and bank account; Accountants record, Finance Managers manage and confirm; partial recovery reduces the hold proportionally, each recovery and hold adjustment recorded separately; `NOT_RECOVERABLE` hold release only after Finance approval and accounting treatment are completed; cancelled replacement keeps the hold, with the `NOT_RECOVERABLE` exception (P10); reopening preserves originals; recovery reporting; no automatic replacement execution | §6c |
 | EM | **Finance-approved 2026-11-23:** emergency replacement through the emergency process: own authorization, new manually allocated number, never reused; relationship between the original emergency payment, reversal and replacement maintained (confirms M1) | §6e |
 | DV | **Finance permission 2026-11-23:** implementation and testing of X5/X6 behaviour and the Recovery module in an isolated development/demo environment, urgently; not production approval, and not the user's implementation authorization (T5) | §15 G |
+| DM1–DM14 | **Project decisions 2026-11-25, not Finance-approved:** destination model: hold for authorized requests, only the edited request returns, notice of supplier changes, shared account numbers, inactive companies and scheduled requests, U3 apart, shared numbers, defaults, Amharic bank names, who changes a held request and when (register §12b) | §3–§5, §12a |
 
 
 ### 15. Implementation gate and remaining items before production
@@ -1027,7 +1051,7 @@ one Finance approval blocker (C), clarifications (D), decisions and open points 
 |---|---|---|
 | Development database `abig_treasury` reset on the user's explicit authorization | Verified backup and disposable restore, passing rehearsal, execution log; committed 2026-11-22 16:00:02 EAT (`03` §7a) | **Done** |
 | Verified clean testing baseline: no payment request, balance log entry, reservation or legacy obligation; integrity checks zero; no orphaned rows; structure and migration history unchanged | Post-reset verification, 2026-11-22 (§6a, `03` §7a) | **Met**; re-verified by the migration pre-check (`03` §7a) |
-| ABIG-PMS implementation separately authorized by the user | Finance's permission for isolated development and testing of X5/X6 and the Recovery module is recorded (register §8); the user's own authorization of ABIG-PMS implementation, which T5 requires, is separate | **Given for Phase 1 only** (2026-11-23), isolated development/test environment; later phases after further review |
+| ABIG-PMS implementation separately authorized by the user | Finance's permission for isolated development and testing of X5/X6 and the Recovery module is recorded (register §8); the user's own authorization of ABIG-PMS implementation, which T5 requires, is separate | **Given for Phase 1 (2026-11-23) and Phase 2 (2026-11-25) only**, isolated development/test environment; later phases after further review |
 
 If an unresolved legacy obligation is discovered or proposed for migration, the clean-start condition fails and implementation does not
 proceed until it is resolved or the user explicitly approves a separate exception-handling decision.

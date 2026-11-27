@@ -118,11 +118,11 @@ orphans, safeguards, the rules of issue 3. M4 alters no stored row; the four mig
 
 | # | Observation | Severity | Recommendation |
 |---|---|---|---|
-| R1 | A system administrator cannot verify or authorize requests of an **inactive** company, because the set of permitted companies holds active ones only. Members of that company can. Existed before | Low; it can slow payments if the remaining Verifier or Authorizer is absent | Leave. If wanted otherwise, the owner decides; it widens permissions |
+| R1 | A system administrator cannot verify or authorize requests of an **inactive** company, because the set of permitted companies holds active ones only. Members of that company can. Existed before | Low; it can slow payments if the remaining Verifier or Authorizer is absent | Leave. If wanted otherwise, the owner decides; it widens permissions. **Accepted by the owner, 26 November 2026** |
 | R2 | After a person is deactivated, a company may have nobody left who can verify or authorize its open payments. They wait, reserved, until someone is added (P20) | Medium, operational | Repair the company promptly; the notice tells who to act |
 | R3 | A returned request becomes a draft and cannot be submitted again while its company is inactive; an open request can still be adjusted under the existing control | Low | Consistent with the decisions; note it in training |
 | R4 | There is no payment reversal yet | Known | Phase 4 |
-| R5 | The last other administrator can be deactivated; only the one acting is protected. Removing administrator rights (`is_system_admin`, existing code) does not take the lock of a deactivation, so one administrator removing the other's rights while being deactivated by them could still leave none | Medium | Keep more than two administrators; a rule on the last one needs the owner's decision |
+| R5 | The last other administrator can be deactivated; only the one acting is protected. Removing administrator rights (`is_system_admin`, existing code) does not take the lock of a deactivation, so one administrator removing the other's rights while being deactivated by them could still leave none | Medium | Keep more than two administrators; a rule on the last one needs the owner's decision. **Decided and implemented 26 November 2026:** migration `20261126000100_last_system_admin` refuses any change that would leave no active system administrator (transaction lock; `tests/last-admin.test.ts`) |
 | R6 | The application's database role can add ordinary audit entries under the acting person's own name | Low; existing | Independent security review |
 | R7 | Entries about a membership or role are visible to that company's audit readers (not the reason of a deactivation) | Low; existing | Leave |
 | R8 | Person and role changes wait for each other briefly (one setup lock) | Low | Measure on production volumes |
@@ -136,7 +136,7 @@ None has been done, and none is claimed: the checks of the live database before 
 the release order and announced downtime (`OPERATIONS.md`), a rehearsal on production-like volumes, an independent security review, the pilot, the policy-defaults sign-off, a named system owner,
 the fresh production database and master data (M3), sample-letter acceptance (R3), and the owner's approval of the release. Full list: register `07` §9.
 
-**Production-readiness concern: the last system administrator (R5). Open.** Removing administrator rights (`is_system_admin`) takes no lock shared with a removal or a deactivation the other way: two
+**Production-readiness concern: the last system administrator (R5). Closed 26 November 2026 (see the table above).** Original note: Removing administrator rights (`is_system_admin`) takes no lock shared with a removal or a deactivation the other way: two
 administrators acting against each other at the same moment could leave none, and then nobody could manage people, roles or companies in the application. The correction 1(c) covers two
 deactivations only. No policy on removing administrators was changed: whether and how the last one is protected is the owner's decision. To be decided before production; until then keep more than two administrators.
 

@@ -17,7 +17,10 @@ export function RegisterAccountForm({ owners }: { owners: { id: string; name: st
         <label className="f">Bank<input name="bank" required /></label>
         <label className="f">Full account number<input name="account_number" required minLength={6} maxLength={40} inputMode="numeric" autoComplete="off" spellCheck={false} /><span className="text-xs font-normal text-muted-foreground">Encrypted when saved. Lists show only the last 4 digits.</span></label>
       </>)}
-      {kind === "WALLET" && <label className="f">Telebirr phone<input name="phone" type="tel" required placeholder="0911 234 567" /></label>}
+      {kind === "WALLET" && (<>
+        <label className="f">Telebirr phone<input name="phone" type="tel" placeholder="0911 234 567" /></label>
+        <label className="f">Telebirr short code<input name="short_code" maxLength={64} autoComplete="off" spellCheck={false} /><span className="text-xs font-normal text-muted-foreground">A wallet needs a phone, a short code, or both.</span></label>
+      </>)}
       <AmountInput name="buffer" label="Minimum buffer" defaultValue={0} />
       <div><SubmitButton>Register</SubmitButton></div>
     </form>

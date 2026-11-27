@@ -9,6 +9,9 @@ export function translate(e: unknown): never {
     if (err.constraint === "person_payees_phone_key") throw new WorkflowError(409, "Someone in this company already has that phone number.");
     if (err.constraint === "person_payees_id_hash_key") throw new WorkflowError(409, "Someone in this company already has that ID number.");
     if (err.constraint === "company_bank_accounts_wallet_phone") throw new WorkflowError(409, "A Telebirr wallet with that phone number already exists.");
+    if (err.constraint === "company_bank_accounts_wallet_short_code") throw new WorkflowError(409, "A Telebirr wallet with that short code already exists.");
+    if (err.constraint === "payment_requests_route_chk" || err.constraint === "recurring_payment_templates_route_chk") throw new WorkflowError(422, "That payment method cannot pay to that kind of destination.");
+    if (err.constraint === "payment_requests_destination_chk") throw new WorkflowError(422, "Choose where the payment goes.");
     if (err.constraint === "payment_requests_payee_chk") throw new WorkflowError(422, "A request pays exactly one supplier, one person or one one-time payee, and cannot be switched to another kind of payee.");
     if (err.constraint === "payment_requests_one_time_payee_once") throw new WorkflowError(409, "Those payee details already belong to another request.");
     if (err.constraint === "suppliers_phone_check" || err.constraint === "one_time_payees_phone_chk") throw new WorkflowError(422, "Enter a valid phone number, or leave it empty.");

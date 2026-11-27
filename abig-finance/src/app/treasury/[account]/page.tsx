@@ -54,7 +54,7 @@ export default async function TreasuryAccount({ params, searchParams }: { params
       {s.can_check && (
         // The key starts the form again when the list changes, so ticks always begin from each payment's default.
         <BalanceCheckForm key={waiting.map((p) => p.id).join()} accountId={account} opening={opening} hadOpening={d.hadOpening} fieldLabel={`${place} (ETB)`} previous={Number(a.current_balance)} reserved={Number(a.reserved_balance)} threshold={Number(a.large_deposit_threshold)}
-          payments={waiting.map((p) => ({ id: p.id, requestNo: p.request_no, company: p.company, payee: p.payee, method: p.method, amount: Number(p.amount), chequeNo: p.cheque_no, carried: p.carried, overdue: p.overdue, ageDays: p.age_days, startsTicked: startsTicked(p), tickUndone: p.tick_undone }))} />
+          payments={waiting.map((p) => ({ id: p.id, requestNo: p.request_no, company: p.company, payee: p.payee, method: p.method, amount: Number(p.amount), chequeNo: p.cheque_no, carried: p.carried, overdue: p.overdue, ageDays: p.age_days, startsTicked: startsTicked(p), tickUndone: p.tick_undone, stopped: p.stopped, version: p.version }))} />
       )}
       {!s.can_check && waiting.length > 0 && <Card title="Outstanding payments"><ul className="m-0 list-none p-0">{waiting.map((p) => <PaymentLine key={p.id} p={p} />)}</ul></Card>}
       {ticked.length > 0 && (

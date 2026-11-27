@@ -156,17 +156,16 @@ describe("adjustments and the reapproval matrix", () => {
       await fn(c, "wf_authorize", id, v3);
     });
   });
-  it("a changed bank detail must be verified and restarts verification; a superseded one blocks approval", async () => {
+  it("changed details restart verification; details that are no longer current block approval (DM2)", async () => {
     await as(user.meron, async (c) => {
       const [id, v1] = await submitted(c);
-      const nb = (await rows(c, "INSERT INTO supplier_bank_details (supplier_id, bank_name, account_last4, created_by) VALUES ($1,'Dashen','7777',$2) RETURNING id", [S_HAWASSA, user.meron]))[0].id;
+      const nb = (await rows(c, "SELECT supplier_bank_detail_add($1,'Dashen','7777','v1:x') AS id", [S_HAWASSA]))[0].id;
       await actAs(c, user.dawit);
-      expect(await fails(c, "SELECT wf_adjust($1,$2,$3,'Supplier changed bank')", [id, v1, JSON.stringify({ supplier_bank_detail_id: nb })])).toMatch(/verified supplier bank details/); // still pending
-      await c.query("UPDATE supplier_bank_details SET status='VERIFIED' WHERE id=$1", [nb]); // old detail is now superseded
-      expect(await fails(c, "SELECT wf_verify($1,$2)", [id, v1])).toMatch(/verified supplier bank details/);
+      expect(await fails(c, "SELECT wf_verify($1,$2)", [id, v1])).toMatch(/no longer the payee's current ones/);
       const v2 = await fn(c, "wf_adjust", id, v1, JSON.stringify({ supplier_bank_detail_id: nb }), "Supplier changed bank");
       expect((await state(c, id)).s).toBe("RESERVED");
-      await fn(c, "wf_verify", id, v2);
+      expect(await fails(c, "SELECT wf_verify($1,$2)", [id, v2])).toMatch(/you chose where this payment goes/);   // DM12: whoever chose it does not verify it
+      await actAs(c, user.yared); await fn(c, "wf_verify", id, v2);
     });
   });
   it("needs a reason, the right role for the stage, supported fields, a real change and consistent totals", async () => {

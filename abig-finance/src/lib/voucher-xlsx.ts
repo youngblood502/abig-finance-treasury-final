@@ -32,6 +32,7 @@ export async function voucherXlsx(v: Voucher, { logo = null, logoMime }: XlsxOpt
       ws.addImage(image, { tl: { col: 2.55, row: 0.1 }, ext: { width: 56, height: 56 }, editAs: "oneCell" });
     } catch { /* an unreadable logo leaves the space empty */ }
   }
+  if (v.notice) { const r = ws.addRow([v.notice]); ws.mergeCells(r.number, 1, r.number, 3); r.font = { bold: true, size: 12, color: { argb: "FFB3261E" } }; r.alignment = { wrapText: true, vertical: "middle" }; r.height = 34; }
   ws.addRow(["Company TIN", v.companyTin ?? "Not recorded"]);
   ws.addRow([]);
   const section = (name: string) => { const r = ws.addRow([name]); r.font = { bold: true, color: { argb: "FFFFFFFF" } }; r.eachCell((c) => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GREEN } }; }); ws.mergeCells(r.number, 1, r.number, 3); };

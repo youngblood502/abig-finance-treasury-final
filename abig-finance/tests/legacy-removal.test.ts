@@ -72,7 +72,7 @@ describe("the current workflow on a fresh installation", () => {
       const clock = (day: string) => c.query(`CREATE OR REPLACE FUNCTION treasury_now() RETURNS timestamptz LANGUAGE sql VOLATILE AS $f$ SELECT '${day}T09:00:00+03:00'::timestamptz $f$`);
       await clock(today);
       await actAs(c, user.meron); const s = await mk(c, user.meron, { amounts: [900], dues: [plus(20)] }); await fn(c, "wf_schedule", s, plus(2));
-      const t = await fn(c, "recurring_template_save", null, ASKU, "Fresh rent", "SUPPLIER", S_HAWASSA, "b0000000-0000-4000-8000-000000000002", "TRANSFER", 1000, false, "MONTHLY", plus(2), null, 0, "NORMAL", null);
+      const t = await fn(c, "recurring_template_save", null, ASKU, "Fresh rent", "SUPPLIER", S_HAWASSA, "b0000000-0000-4000-8000-000000000002", "TRANSFER", 1000, false, "MONTHLY", plus(2), null, 0, "NORMAL", null, "BANK_ACCOUNT");
       await clock(plus(2));
       expect(Number(await fn(c, "release_scheduled_requests"))).toBe(1);
       expect(Number(await fn(c, "generate_recurring_requests"))).toBe(1);

@@ -4,7 +4,7 @@ import { Client } from "pg";
 import type { Tx } from "../src/lib/db";
 import { compose } from "../src/worker/mail";
 import { notificationTitle } from "../src/lib/notification-text";
-import { ACTIVATE, actAs, ASKU, authorized, AWASH, BERBERO, CBE, DEACTIVATE, fails, fn, mk, REACTIVATE, rows, setupDb, user } from "./helpers";
+import { PHASE_2, ACTIVATE, actAs, ASKU, authorized, AWASH, BERBERO, CBE, DEACTIVATE, fails, fn, mk, REACTIVATE, rows, setupDb, user } from "./helpers";
 
 // Finance decisions P20, P21 and P22 of 24 November 2026: a deactivated company can be repaired and stays deactivated; a person can be deactivated at once,
 // and every active company that depends on them with them; and who is told of a held scheduled payment.
@@ -495,7 +495,7 @@ describe("the migration", () => {
   it("changes no stored row, keeps what the application could do, and stops if it is run again or too early", async () => {
     const { readFileSync } = await import("node:fs"); const { join } = await import("node:path");
     const M = "20261124000100_company_repair_and_person_deactivation", sql = readFileSync(join(__dirname, "../prisma/migrations", M, "migration.sql"), "utf8");
-    const d = await setupDb("abig_test_company_repair_old", { before: M });
+    const d = await setupDb("abig_test_company_repair_old", { before: M, until: PHASE_2 });
     try {
       const tables = (await rows(d.owner, "SELECT tablename t FROM pg_tables WHERE schemaname = 'public' ORDER BY 1")).map((r) => r.t as string);
       const sums = async () => Object.fromEntries(await Promise.all(tables.map(async (t) => [t, (await rows(d.owner, `SELECT md5(COALESCE(string_agg(x::text, '|' ORDER BY x::text), '')) h FROM ${t} x`))[0].h])));
