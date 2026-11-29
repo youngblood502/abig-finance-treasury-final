@@ -70,7 +70,7 @@ describe("creating a request", { timeout: 60_000 }, () => {
     const a = await call(user.meron, actions.createAndSubmitRequest, form({ payment_method: "CHEQUE", destination: BD_HAWASSA })); expect(a.err).toBeNull(); expect(await saved(a.path)).toEqual({ s: "RESERVED", sd: null, pd: null, t: null });
   });
   it("refuses what a form should never post, and saves nothing: a prohibited route, another payee's details, earlier or deactivated ones, or nonsense", async () => {
-    const n = await count(), NOT = "Choose one of this payee's current payment details.";
+    const n = await count(), NOT = "Choose one of this payee's active bank accounts or current payment details. The one chosen is not this payee's, is inactive, or was corrected since.";   // Phase 4 wording
     expect((await call(user.meron, actions.createRequest, form({ target: toPerson(), destination: pMobile }))).err).toMatch(/cannot go to a Telebirr mobile number/);
     for (const destination of [BD_ETHIO, pBank, "a0000000-0000-4000-8000-00000000ffff", "nothing", "' OR 1=1 --"]) expect({ destination, err: (await call(user.meron, actions.createRequest, form({ destination }))).err }).toEqual({ destination, err: NOT });
     const older = sCode; await owner.query("BEGIN"); await actAs(owner, user.meron); sCode = await fn(owner, "supplier_destination_add", S_HAWASSA, "TELEBIRR_SHORT_CODE", null, null, null, null, null, "667799", null) as string; await owner.query("COMMIT");
@@ -96,7 +96,10 @@ describe("entering details", { timeout: 60_000 }, () => {
     for (const short_code of ["12 34", " 1234", "", "12 34"]) expect({ short_code, err: (await call(user.meron, actions.addBankDetail, { supplier: S_HAWASSA, kind: "TELEBIRR_SHORT_CODE", short_code })).err }).toMatchObject({ short_code, err: expect.stringMatching(/without spaces/) });
     expect((await call(user.meron, actions.addBankDetail, { supplier: S_HAWASSA, kind: "BANK", bank: "CBE", account_number: "12" })).err).toMatch(/full account number/);
     expect((await call(user.meron, actions.addBankDetail, { supplier: S_HAWASSA, kind: "PIGEON" })).err).toMatch(/choose a bank account/);
-    expect((await call(user.meron, actions.addBankDetail, { supplier: S_HAWASSA, kind: "BANK", bank: "CBE", account_number: "1234567890", branch_en: "Head Office" })).err).toMatch(/leave the branch empty/);
+    // Since Phase 3 a bank account is added with its holder under Bank accounts (decision 3): this form refuses it, and the branch rule is checked by the account form.
+    expect((await call(user.meron, actions.addBankDetail, { supplier: S_HAWASSA, kind: "BANK", bank: "CBE", account_number: "1234567890", branch_en: "Head Office" })).err).toMatch(/added under Bank accounts, with the account holder/);
+    await owner.query("UPDATE banks SET name_am = 'አዋሽ ባንክ' WHERE name = 'Awash'");   // Awash: CBE's Amharic name is set through the screen below
+    expect((await call(user.meron, actions.addBankAccount, { payee_type: "SUPPLIER", payee: S_HAWASSA, bank_id: "f0000000-0000-4000-8000-000000000002", holder: "Hawassa Packaging PLC", account_number: "1234567890", branch_en: "Head Office" })).err).toMatch(/leave the br/);
     expect(await call(user.kebede, actions.addBankDetail, { supplier: S_HAWASSA, kind: "BANK", bank: "CBE", account_number: "1234567890" })).toMatchObject({ err: "You do not have permission to do that." });
   });
   it("warns of a number that is already recorded elsewhere, without saying whose (DM7)", async () => {

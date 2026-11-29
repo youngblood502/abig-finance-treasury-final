@@ -10,7 +10,7 @@ SELECT * FROM (
   UNION ALL SELECT 'recurring payment without usable details', c.code, t.id::text, t.name || ' ' || t.payment_method || ' to ' || t.destination_type
     FROM recurring_payment_templates t JOIN companies c ON c.id = t.company_id WHERE t.payment_method IN ('TRANSFER','TELEBIRR')
      AND NOT EXISTS (SELECT 1 FROM supplier_bank_details d WHERE d.supplier_id = t.supplier_id AND d.is_current AND d.is_active AND detail_destination_type(d.kind) = t.destination_type)
-     AND NOT EXISTS (SELECT 1 FROM person_payment_details d WHERE d.person_id = t.person_payee_id AND d.is_current AND detail_destination_type(d.kind) = t.destination_type)
+     AND NOT EXISTS (SELECT 1 FROM person_payment_details d WHERE d.person_id = t.person_payee_id AND d.is_current AND COALESCE((to_jsonb(d)->>'is_active')::boolean, true) AND detail_destination_type(d.kind) = t.destination_type)   -- is_active: from 20261128000000 on
   -- 3. Details that are current although they were never verified, or were rejected, when that was asked. They may be used; an Accountant should confirm them with the payee.
   UNION ALL SELECT 'current details that were ' || lower(d.status), '', d.id::text, s.legal_name || ' ' || detail_label(d.kind, d.bank_name, d.account_last4, d.telebirr_short_code, d.telebirr_mobile)
     FROM supplier_bank_details d JOIN suppliers s ON s.id = d.supplier_id WHERE d.is_current AND d.status IN ('PENDING','REJECTED')

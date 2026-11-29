@@ -1,8 +1,10 @@
 import { cookies } from "next/headers";
 import { removeCompanyLogo, saveRole, saveRolePermissions, setCompanyLogo, updateCompany } from "@/app/admin-actions";
+import { CompanyLetterSettings } from "@/components/admin/company-letter-settings";
 import { CompanyPanelBody } from "@/components/admin/company-status";
 import { CompanyMark } from "@/components/company-mark";
 import type { CurrentLogo } from "@/lib/company-logo";
+import type { CompanyLetterConfig } from "@/lib/letter-templates";
 import { LOGO_MAX_PX, LOGO_MIN_PX } from "@/lib/logo-url";
 import { dtime } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
@@ -20,7 +22,7 @@ export async function SecretNotice() {
   return <div role="status" className="mb-3 rounded-md border bg-card p-3 text-sm"><b className="break-all">{secret}</b><p className="m-0 mt-1 text-muted-foreground">Shown once. Give it to the person privately. They must change it at first sign-in.</p></div>;
 }
 
-export function CompanyPanel({ c, logo = null }: { c: AdminCompany; logo?: CurrentLogo | null }) {
+export function CompanyPanel({ c, logo = null, letters = null }: { c: AdminCompany; logo?: CurrentLogo | null; letters?: CompanyLetterConfig | null }) {
   return (
     <SidePanel title={c.legal_name} description={`Code ${c.code}. The code never changes.`} trigger={<Button variant="outline" size="sm">Edit</Button>}>
       <form action={updateCompany} className="mt-3 flex flex-col gap-3"><input type="hidden" name="id" value={c.id} />
@@ -42,6 +44,7 @@ export function CompanyPanel({ c, logo = null }: { c: AdminCompany; logo?: Curre
         </form>
         {logo && <div className="mt-2"><ConfirmDialog title={`Remove ${c.legal_name}'s logo?`} description="Its payment vouchers will show the company code instead. The logo's history is kept." confirmLabel="Remove logo" cancelLabel="Keep it" action={removeCompanyLogo} fields={{ company: c.id }} trigger={<Button variant="outline" size="sm">Remove logo</Button>} /></div>}
       </section>
+      <CompanyLetterSettings companyId={c.id} name={c.legal_name} cfg={letters} />
       <CompanyPanelBody c={c} />
     </SidePanel>
   );

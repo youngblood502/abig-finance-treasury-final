@@ -22,7 +22,7 @@ const sha = (s) => createHash("sha256").update(s).digest("hex");
 // The destination model (Phase 2) is released as one: all five or none, under the release gate (DM13), with the tables it reads locked from the gate to the end.
 const RELEASE = ["20261125000000_destination_structure", "20261125000100_destination_routes", "20261125000200_current_destinations", "20261125000300_identifier_visibility", "20261125000400_one_time_destinations"];
 // What the last migration creates: --baseline is refused on a database that does not have it. Change it with every new migration (tests/destination-defects.test.ts checks it).
-const BUILT = "letter_issuer_problem(uuid)";
+const BUILT = "payment_request_destination_account()";
 const preflight = () => readFileSync(join(root, "ops", "destination-preflight.sql"), "utf8").replace(/^\\set.*$/m, "");
 const c = new pg.Client({ connectionString: url }); await c.connect();
 

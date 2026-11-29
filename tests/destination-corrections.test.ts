@@ -158,7 +158,7 @@ describe("3. DM12, one-time payees: everybody who entered something of the reque
 });
 
 describe("4. DM12, recurring payments: whoever last set the template's destination", () => {
-  const SAVE = "SELECT recurring_template_save($1,$2,'Rent','SUPPLIER',$3,$4,$5,$6,false,'MONTHLY',addis_day(treasury_now()),NULL,0,'NORMAL',NULL,$7::destination_type) AS id";
+  const SAVE = "SELECT recurring_template_save($1,$2,'Rent','SUPPLIER',$3,$4,$5,$6,false,'MONTHLY',addis_day(treasury_now()),NULL,0,'NORMAL',NULL,$7::destination_type, CASE WHEN $7::destination_type = 'BANK_ACCOUNT' AND $5 IN ('TRANSFER','TELEBIRR') THEN (SELECT account_id FROM supplier_bank_details WHERE supplier_id = $3 AND kind = 'BANK' AND is_current AND is_active ORDER BY version LIMIT 1) END) AS id";   // Phase 4: a bank transfer names the payee's bank account, chosen explicitly
   const save = async (c: Client, id: string | null, who: string, type: string | null, o: { method?: string; amount?: number; payee?: string } = {}) => { await actAs(c, who); return (await rows(c, SAVE, [id, ASKU, o.payee ?? supplier, AWASH, o.method ?? "TRANSFER", o.amount ?? 100, type]))[0].id as string; };
   const draft = async (c: Client, t: string) => { await c.query("SELECT generate_recurring_requests()"); const id = (await rows(c, "SELECT id FROM payment_requests WHERE recurring_template_id = $1 AND created_by = $2", [t, user.meron]))[0].id as string; await actAs(c, user.meron); await fn(c, "wf_submit", id); return id; };
   it("neither verifies nor authorizes what it made, and is not offered it; somebody else does it", async () => {

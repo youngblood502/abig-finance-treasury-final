@@ -203,10 +203,10 @@ describe("supplier numbers: every member of any company, because every member ma
       expect(await audits(c, "SUPPLIER_ACCOUNT_NUMBER_VIEWED")).toBe(0);
     });
   });
-  it("is not shown to a group reporter, who is nobody's member and is not shown payees, or to anyone signed out", async () => {
+  it("is shown to a group reporter too, as to any signed-in user (Phase 3, decision 6), and never to anyone signed out", async () => {
     for (const who of [user.selam]) await as(who, async (c) => {
-      expect(await fn(c, "supplier_account_state", supplierBank)).toBe("MASKED");
-      expect(await reveal(c, "reveal_supplier_account", supplierBank)).toBeNull();
+      expect(await fn(c, "supplier_account_state", supplierBank)).toBe("RECORDED");
+      expect(await revealNumber(tx(c), "supplier", supplierBank)).toBe(NUM.supplier);
       expect(await audits(c, "SUPPLIER_ACCOUNT_NUMBER_VIEWED")).toBe(0);
     });
     await as(null, async (c) => { expect(await reveal(c, "reveal_supplier_account", supplierBank)).toBeNull(); });
@@ -224,12 +224,13 @@ describe("person numbers: members of the person's company, who may see the perso
       expect(await audits(c, "PERSON_ACCOUNT_NUMBER_VIEWED")).toBe(0);
     });
   });
-  it("is not shown to another company, to group reporting, or for a Telebirr detail", async () => {
+  it("is shown to another company and to group reporting too, as to any signed-in user (Phase 3, decision 6); never signed out, and a Telebirr detail has none", async () => {
     for (const who of [user.tigist, user.selam, user.bereket]) await as(who, async (c) => {
-      expect(await fn(c, "person_account_state", personBank)).toBe("MASKED");
-      expect(await reveal(c, "reveal_person_account", personBank)).toBeNull();
+      expect(await fn(c, "person_account_state", personBank)).toBe("RECORDED");
+      expect(await revealNumber(tx(c), "person", personBank)).toBe(NUM.person);
       expect(await audits(c, "PERSON_ACCOUNT_NUMBER_VIEWED")).toBe(0);
     });
+    await as(null, async (c) => { expect(await reveal(c, "reveal_person_account", personBank)).toBeNull(); expect(await fn(c, "person_account_state", personBank)).toBe("MASKED"); });
     await as(user.meron, async (c) => { expect(await fn(c, "person_account_state", telebirr)).toBe("MASKED"); expect(await reveal(c, "reveal_person_account", telebirr)).toBeNull(); });
   });
   it("the server action's kind check refuses anything else", () => {
@@ -371,14 +372,14 @@ describe("entering the full number of an existing account", () => {
   });
 });
 
-describe("a supplier's number follows the supplier's record, which every member may see, whatever the link (Q1, accepted with DM4)", () => {
+describe("a supplier's number: any signed-in user, whatever the link (Q1, DM4; Phase 3, decision 6)", () => {
   const rolledBack = async (body: (c: Client) => Promise<void>) => { await owner.query("BEGIN"); try { await body(owner); } finally { await owner.query("ROLLBACK"); } };
   const outcome = async (c: Client) => {
     const out: Record<string, string> = {};
     for (const who of [user.meron, user.dawit, user.kebede, user.admin, user.bereket, user.selam]) { await actAs(c, who); out[who] = (await reveal(c, "reveal_supplier_account", supplierBank)) ? "shown" : await fn(c, "supplier_account_state", supplierBank); }
     return out;
   };
-  const expected = { [user.meron]: "shown", [user.dawit]: "shown", [user.kebede]: "shown", [user.admin]: "shown", [user.bereket]: "shown", [user.selam]: "MASKED" };
+  const expected = { [user.meron]: "shown", [user.dawit]: "shown", [user.kebede]: "shown", [user.admin]: "shown", [user.bereket]: "shown", [user.selam]: "shown" };   // the group reporter too since Phase 3
   it("an ACTIVE link", async () => { await rolledBack(async (c) => { expect(await outcome(c)).toEqual(expected); }); });
   for (const status of ["INACTIVE", "BLOCKED"]) it(`an ${status} link, or none: the same, and nothing is audited`, async () => {
     await rolledBack(async (c) => {
@@ -390,10 +391,11 @@ describe("a supplier's number follows the supplier's record, which every member 
   it("a deactivated supplier: the record is still readable, and so is its number", async () => {
     await rolledBack(async (c) => { await c.query("UPDATE suppliers SET is_active = false WHERE id = $1", [S_HAWASSA]); expect(await outcome(c)).toEqual(expected); });
   });
-  it("whoever has no company any more sees neither the record nor the number", async () => {
+  it("a signed-in user without a company any more still sees the number (decision 6: any signed-in user); without a user, nothing", async () => {
     await rolledBack(async (c) => {
       await c.query("UPDATE company_memberships SET revoked_at = now() WHERE user_id = $1", [user.bereket]);
-      await actAs(c, user.bereket); expect(await reveal(c, "reveal_supplier_account", supplierBank)).toBeNull();
+      await actAs(c, user.bereket); expect(await reveal(c, "reveal_supplier_account", supplierBank)).toMatch(/^v1:/);
+      await c.query("SELECT set_config('app.user_id', '', true)"); expect(await reveal(c, "reveal_supplier_account", supplierBank)).toBeNull();
     });
     await as(user.bereket, async (c) => { expect(await reveal(c, "reveal_supplier_account", supplierBank)).toMatch(/^v1:/); });
   });

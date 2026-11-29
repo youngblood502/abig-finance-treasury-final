@@ -9,6 +9,8 @@ import PDFDocument from "pdfkit";
 // right-aligned on the wider of the two lines, so a short real number never pushes the date past the margin (the samples used a long placeholder).
 
 export interface LetterLayout {
+  /** Letterhead: the issuing company's image (Administration, Companies) when it has one, at `width`; otherwise these text lines, if any. `asset` is only
+   *  on layouts saved before letterheads moved to the company, and is not used. */
   header?: { asset?: string; width?: number; lines?: { text: string; size: number; align?: "center" | "left"; gap?: number }[]; rule?: string };
   footer?: { asset?: string; width?: number };
   page?: { margin?: number; fontSize?: number; lineHeight?: number };
@@ -19,6 +21,7 @@ export interface LetterValues {
   number: string; date: string; sourceBank: string; sourceBranch: string; sourceAccount: string; amount: string; words: string;
   beneficiary: string; bank: string; branch: string; account: string; code: string; destinationType: "BANK_ACCOUNT" | "TELEBIRR_SHORT_CODE";
 }
+/** The issuing company's letterhead and footer images. */
 export interface LetterImages { header?: Buffer | null; footer?: Buffer | null }
 
 const FONT_DIR = join(process.cwd(), "node_modules/@fontsource/noto-serif-ethiopic/files");
@@ -71,8 +74,8 @@ export async function transferLetterPdf(l: LetterLayout, v: LetterValues, img: L
     doc.text("DRAFT — NOT ISSUED", (W - doc.widthOfString("DRAFT — NOT ISSUED")) / 2, H / 2 - 30, { lineBreak: false }); doc.restore(); doc.fillOpacity(1);
   }
   let y = 46;
-  if (l.header?.asset && img.header) {
-    const im = (doc as unknown as { openImage(b: Buffer): { width: number; height: number } }).openImage(img.header), w = Math.min(l.header.width ?? 467, W - 2 * 40);
+  if (img.header) {
+    const im = (doc as unknown as { openImage(b: Buffer): { width: number; height: number } }).openImage(img.header), w = Math.min(l.header?.width ?? 467, W - 2 * 40);
     doc.image(im as unknown as Buffer, (W - w) / 2, y, { width: w }); y += (w * im.height) / im.width;
   } else if (l.header?.lines?.length) {
     for (const x of l.header.lines) { y += x.size * 1.3 + (x.gap ?? 0); draw(x.text, M, y, x.size, x.align ?? "center"); }
@@ -101,8 +104,8 @@ export async function transferLetterPdf(l: LetterLayout, v: LetterValues, img: L
   y += 20; draw(l.regards, W - M - 150, y, size);
   y += 112; // the empty signature and stamp area (01 §10)
   for (const [i, c] of (l.copyTo ?? []).entries()) { draw(c, i ? M + 40 : M, y, size); y += lh; }
-  if (l.footer?.asset && img.footer) {
-    const im = (doc as unknown as { openImage(b: Buffer): { width: number; height: number } }).openImage(img.footer), w = Math.min(l.footer.width ?? 467, W - 2 * 40), h = (w * im.height) / im.width;
+  if (img.footer) {
+    const im = (doc as unknown as { openImage(b: Buffer): { width: number; height: number } }).openImage(img.footer), w = Math.min(l.footer?.width ?? 467, W - 2 * 40), h = (w * im.height) / im.width;
     if (H - 40 - h < y) throw new Error("the letter does not fit on one A4 page with its footer");
     doc.image(im as unknown as Buffer, (W - w) / 2, H - 40 - h, { width: w });
   } else if (y > H - 40) throw new Error("the letter does not fit on one A4 page");

@@ -17,6 +17,8 @@ import { canChangeSupplierStatus } from "@/lib/payee-screens";
 import { protectIdNumber } from "@/lib/payees";
 import { DESTINATION_LABEL, destinationOfKind, needsDestination, ONE_TIME_CLASSES, routeAllowed, type DestinationType } from "@/lib/destinations";
 import { protectAccountNumber } from "@/lib/account-numbers";
+import { assertNotDuplicate, type PayeeType } from "@/lib/bank-accounts";
+import { isUuid } from "@/lib/admin";
 import { notificationLink } from "@/lib/notification-text";
 import { runWorkflow, type WorkflowAction } from "@/lib/workflow";
 import { centsToPlain, parseCents, taxFields } from "@/lib/tax";
@@ -86,8 +88,8 @@ async function chosenDestination(tx: Tx, payee: "SUPPLIER" | "PERSON", payeeId: 
   if (!needsDestination(method) || !chosen) return null;
   const row = !UUID_RE.test(chosen) ? undefined : (await tx.q<{ kind: string }>(payee === "SUPPLIER"
     ? "SELECT kind FROM supplier_bank_details WHERE id = $1 AND supplier_id = $2 AND is_current AND is_active"
-    : "SELECT kind FROM person_payment_details WHERE id = $1 AND person_id = $2 AND is_current", [chosen, payeeId]))[0];
-  if (!row) throw new WorkflowError(422, "Choose one of this payee's current payment details.");
+    : "SELECT kind FROM person_payment_details WHERE id = $1 AND person_id = $2 AND is_current AND is_active", [chosen, payeeId]))[0];
+  if (!row) throw new WorkflowError(422, "Choose one of this payee's active bank accounts or current payment details. The one chosen is not this payee's, is inactive, or was corrected since.");
   if (!routeAllowed(method, destinationOfKind(row.kind))) throw new WorkflowError(422, "A bank transfer cannot go to a Telebirr mobile number. Pay it from a Telebirr wallet, or choose another destination.");
   return chosen;
 }
@@ -267,11 +269,14 @@ function detailFields(f: FormData) {
     // Read as typed: the database refuses any space in a short code instead of quietly removing it.
     code: kind === "TELEBIRR_SHORT_CODE" ? String(f.get("short_code") ?? "") : null, phone: kind === "TELEBIRR" || kind === "TELEBIRR_MOBILE" ? str(f, "phone") : null };
 }
+/** Bank accounts have their own form (with the account holder and the bank from the registry, decisions 2 and 3); this one is for Telebirr details. */
+const BANK_ELSEWHERE = "Bank accounts are added under Bank accounts, with the account holder. This form is for Telebirr details.";
 const DETAILS_ENTERED = "New payment details entered. They are the current ones now.", SHARED_NOTE = " Note: this number is already recorded for another payee or account. Check it before paying.";
 export async function addBankDetail(f: FormData) {
   let shared = false;
   return act("/suppliers", "", guard(["supplier:manage"], (uid) => dbl(withUser(uid, async (tx) => {
     const d = detailFields(f);
+    if (d.kind === "BANK") throw new WorkflowError(422, BANK_ELSEWHERE);
     const id = (await tx.q<{ id: string }>("SELECT supplier_destination_add($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id", [str(f, "supplier"), d.kind, d.bank, d.last4, d.enc, d.branchEn, d.branchAm, d.code, d.phone]))[0].id;
     shared = (await tx.q<{ s: boolean | null }>("SELECT supplier_detail_shared($1) AS s", [id]))[0]?.s === true;
   }))), () => DETAILS_ENTERED + (shared ? SHARED_NOTE : ""));
@@ -289,6 +294,60 @@ export async function deactivateBankDetail(f: FormData) {
 export async function reactivateBankDetail(f: FormData) {
   return act("/suppliers", "Bank details reactivated.",
     guard(["payment_request:verify"], (uid) => dbl(withUser(uid, (tx) => tx.q("SELECT supplier_bank_detail_reactivate($1,$2)", [str(f, "id"), str(f, "note")])))));
+}
+
+// ---------- Vendor bank accounts (ABIG-PMS Phase 3) ----------
+// A supplier or a person may have several bank accounts. Adding one starts an account; correcting one adds a version of it (requests on the version before are held
+// for review, as when details changed); deactivating and reactivating apply to the whole account. The database checks who may and keeps every version and its audit.
+const PAYEE_PAGE: Record<PayeeType, string> = { SUPPLIER: "/suppliers", PERSON: "/payees" };
+const payeeType = (f: FormData): PayeeType => (str(f, "payee_type") === "PERSON" ? "PERSON" : "SUPPLIER");
+const accountFn = (type: PayeeType, what: string) => `${type === "SUPPLIER" ? "supplier" : "person"}_bank_account_${what}`;
+/** The account form, checked and encrypted. The number may be left empty on a correction (the current version's is kept). */
+function accountFields(f: FormData, numberRequired: boolean) {
+  const raw = str(f, "account_number"), n = raw || numberRequired ? protectAccountNumber(raw) : null, bank = str(f, "bank_id");
+  if (!isUuid(bank)) throw new WorkflowError(422, "Choose the bank from the list.");
+  return { raw, bank, holder: str(f, "holder"), branchEn: str(f, "branch_en") || null, branchAm: str(f, "branch_am") || null, last4: n?.last4 ?? null, enc: n?.enc ?? null };
+}
+/** The payee an account belongs to, as the database records it (never what the form says). */
+async function accountPayee(tx: Tx, type: PayeeType, account: string): Promise<string> {
+  if (!isUuid(account)) throw new WorkflowError(400, "Open the bank account again.");
+  const r = await tx.q<{ p: string }>(type === "SUPPLIER" ? "SELECT supplier_id AS p FROM supplier_bank_details WHERE account_id = $1 LIMIT 1" : "SELECT person_id AS p FROM person_payment_details WHERE account_id = $1 LIMIT 1", [account]);
+  if (!r[0]) throw new WorkflowError(404, "bank account not found");
+  return r[0].p;
+}
+const manage = (type: PayeeType) => (type === "SUPPLIER" ? "supplier:manage" : "payee:manage");
+export async function addBankAccount(f: FormData) {
+  const type = payeeType(f);
+  return act(PAYEE_PAGE[type], "Bank account added. It can be used for payments at once.", guard([manage(type)], (uid) => dbl(withUser(uid, async (tx) => {
+    const a = accountFields(f, true), payee = str(f, "payee");
+    if (!isUuid(payee)) throw new WorkflowError(400, "Open the payee again.");
+    await assertNotDuplicate(tx, type, payee, a.raw);
+    await tx.q(`SELECT ${accountFn(type, "add")}($1,$2,$3,$4,$5,$6,$7)`, [payee, a.bank, a.branchEn, a.branchAm, a.holder, a.last4, a.enc]);
+  }))));
+}
+export async function correctBankAccount(f: FormData) {
+  const type = payeeType(f);
+  return act(PAYEE_PAGE[type], "Bank account corrected: the new version is the current one. Requests that name the earlier version are held until they are reviewed, as when payment details change.",
+    guard([manage(type)], (uid) => dbl(withUser(uid, async (tx) => {
+      const account = str(f, "account"), a = accountFields(f, false), payee = await accountPayee(tx, type, account);
+      if (a.raw) await assertNotDuplicate(tx, type, payee, a.raw, account);
+      await tx.q(`SELECT ${accountFn(type, "correct")}($1,$2,$3,$4,$5,$6,$7)`, [account, a.bank, a.branchEn, a.branchAm, a.holder, a.last4, a.enc]);
+    }))));
+}
+export async function deactivateBankAccount(f: FormData) {
+  const type = payeeType(f);
+  return act(PAYEE_PAGE[type], "Bank account deactivated. Requests that use it were left as they were and cannot go on to payment until active details are chosen.",
+    guard([manage(type), "payment_request:verify"], (uid) => dbl(withUser(uid, async (tx) => {
+      await accountPayee(tx, type, str(f, "account"));
+      await tx.q(`SELECT ${accountFn(type, "deactivate")}($1,$2)`, [str(f, "account"), str(f, "reason")]);
+    }))));
+}
+export async function reactivateBankAccount(f: FormData) {
+  const type = payeeType(f);
+  return act(PAYEE_PAGE[type], "Bank account reactivated.", guard(["payment_request:verify"], (uid) => dbl(withUser(uid, async (tx) => {
+    await accountPayee(tx, type, str(f, "account"));
+    await tx.q(`SELECT ${accountFn(type, "reactivate")}($1,$2)`, [str(f, "account"), str(f, "note")]);
+  }))));
 }
 
 // ---------- Where a request pays to ----------
@@ -425,6 +484,7 @@ export async function addPersonDetail(f: FormData) {
   let shared = false;
   return act("/payees", "", guard(["payee:manage"], (uid) => dbl(withUser(uid, async (tx) => {
     const d = detailFields(f);
+    if (d.kind === "BANK") throw new WorkflowError(422, BANK_ELSEWHERE);
     const id = (await tx.q<{ id: string }>("SELECT person_destination_add($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id", [str(f, "person"), d.kind, d.bank, d.last4, d.enc, d.branchEn, d.branchAm, d.code, d.phone]))[0].id;
     shared = (await tx.q<{ s: boolean | null }>("SELECT person_detail_shared($1) AS s", [id]))[0]?.s === true;
   }))), () => DETAILS_ENTERED + (shared ? SHARED_NOTE : ""));
@@ -489,10 +549,11 @@ export async function saveRecurringTemplate(f: FormData) {
   const [company, payeeType, payee] = str(f, "target").split("|");
   const id = str(f, "id") || null;
   return act("/recurring", id ? "Recurring payment saved. Changes apply to the Drafts created from now on." : "Recurring payment added. A Draft is created on each date; nothing is submitted or reserved automatically.",
-    guard(["recurring_payment:manage"], (uid) => dbl(withUser(uid, (tx) => tx.q("SELECT recurring_template_save($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::date,$12::date,$13,$14,$15,$16)", [
+    guard(["recurring_payment:manage"], (uid) => dbl(withUser(uid, (tx) => tx.q("SELECT recurring_template_save($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::date,$12::date,$13,$14,$15,$16,$17)", [
       id, company || null, str(f, "name"), payeeType || null, payee || null, str(f, "account") || null, str(f, "payment_method") || "TRANSFER", num(f, "amount"),
       str(f, "estimate") === "on", str(f, "frequency") || "MONTHLY", str(f, "next_date") || null, str(f, "end_date") || null, Number(str(f, "due_days") || 0),
       str(f, "priority") || "NORMAL", str(f, "description") || null, needsDestination(str(f, "payment_method") || "TRANSFER") ? str(f, "destination_type") || null : null,
+      needsDestination(str(f, "payment_method") || "TRANSFER") && str(f, "destination_type") === "BANK_ACCOUNT" && UUID_RE.test(str(f, "bank_account")) ? str(f, "bank_account") : null,
     ])))));
 }
 export async function setRecurringActive(f: FormData) {

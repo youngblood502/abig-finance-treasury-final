@@ -1,5 +1,49 @@
 # Bank transfer letters (01 §8–§11, 02 Phase 6)
 
+> **Updated 27 November 2026 (ABIG-PMS updated requirements, Phase 1; migration `20261127000000_simplified_letter_templates`).** Templates are no longer approved:
+> anyone with access to Letter templates (a System Administrator, or `letter_template:edit` or `:approve` in the company) creates, edits (in place, with a revision
+> and the previous and new content audited), previews (sample PDF, watermarked, no number) and deletes (hidden; letters made with it keep it) the company's
+> named templates. Each company's **abbreviation, letterhead image and optional footer image** are set under **Administration, Companies** (System Administrator)
+> and used by every letter it issues. A letter uses the issuer's only template, or the one the Accountant chooses when it has several (required); with none, it
+> cannot be generated or submitted. The snapshot records the template, its name and revision, the wording version, and the letterhead and footer used.
+>
+> **Standard wording (migration `20261127000100_standard_letter_wording`, same day).** The common wording's propose/approve workflow is removed, with its
+> functions (`letter_wording_propose` / `_approve`) and permissions (`letter_wording:propose` / `:approve`). Whoever may manage letter templates saves the
+> standard wording directly at **Letter templates, Standard wording** (`/letters/wording`, `letter_wording_save`). Each save is a new, immutable version
+> (status `CURRENT`; the previous one becomes `RETIRED`), audited as `LETTER_WORDING_SAVED` with the user, time, and previous and new wording; saving
+> unchanged text does nothing, and an editor whose page is out of date is refused. New letters use the `CURRENT` version; issued letters keep the version
+> they were made with (`transfer_letters.wording_version_id`, snapshot and PDF unchanged). With no `CURRENT` version, no letter can be generated or submitted.
+> Existing data: the approved version became `CURRENT` with its text and approval record unchanged; proposals never approved stay `DRAFT` and were never used.
+>
+> **Scale words for large amounts (migration `20261127000200_letter_wording_scales`, same day).** The wording's thousand, million and higher words are a list,
+> `entries.scales = [{power: 3, word}, {power: 6, word}, {power: 9, word}, ...]`, one per power of a thousand from 10^3 upwards, in order, without a gap, each
+> word different, at most 33 (10^99). The screen's "Large numbers (scales)" section shows them with the amount they reach, and adds the next scale by filling
+> the next empty row; removing works from the top only. Amounts are written in groups of three digits, each followed by its scale word, with whole birr as
+> BigInt (no fixed highest scale in the code). An amount above the scales' limit (10^(highest power + 3) - 1 birr, plus santim) is refused, by the database
+> when the letter is generated (`transfer_letter_facts`, before any number) and by the application in the preview, with what is missing and how to add it;
+> words are never shortened. Versions saved before this change keep their `thousand` / `million` keys, read as the scales 10^3 and 10^6, so the wording in
+> use writes exactly what it wrote before; no stored version was changed, and the first save on the screen writes the list. No scale word beyond million
+> was added: billion and higher are Finance's to give. Stored payment amounts are `numeric(19,4)` (below 10^15 birr), so scales above 10^12 can be configured
+> but no payment reaches them.
+>
+> Who may save it (decided 27 November 2026): System Administrators and Finance Managers across the group (letter template access in any company). The screen
+> says plainly that a save changes the standard wording of all companies.
+>
+> Rows below that describe template or wording approval, retirement or Finance Managers' image uploads are superseded by this note; everything else
+> (numbering, immutability, access, PDF, audit) is unchanged.
+>
+> **Outstanding (Phase 1, recorded 27 November 2026, not resolved):**
+> 1. *Migration line endings:* `20261127000000_simplified_letter_templates/migration.sql` is stored with CRLF line endings (as `20261126000000_transfer_letters`
+>    is); it was applied to `abig_treasury` with that checksum, so converting it to LF also needs that recorded checksum corrected. `20261127000100` is LF.
+> 2. *ASKU letterhead:* none of ASKU's templates named one of the three images uploaded earlier, so the migration moved no letterhead to ASKU. On `abig_treasury`
+>    a System Administrator set one on 27 November 2026 at 14:37 under Administration, Companies; that it is the right artwork is still to be confirmed, and the
+>    three earlier images stay unassigned.
+> 3. *Test timeouts under load:* in full runs some tests (account-activation, treasury-screens, user-identity, reconciliation-screens, weekly-concurrency) exceed
+>    Vitest's 5-second default; each file passes on its own. Not changed in Phase 1.
+> 4. *Restore drill fingerprint:* `ops/restore-drill.sh` compares `hashtextextended(row::text)`, and PostgreSQL quotes non-ASCII values in row text according to
+>    the server's locale, so a restore on a server with another locale reports a table as different (seen for `company_bank_accounts`, Amharic branch name)
+>    although every value is identical (verified with a `jsonb` comparison). Not changed in Phase 1.
+
 Status, 26 November 2026: **implemented and tested on the isolated test server.** Finance approved the sample letters; official letters still need, in the application, an approved wording version and each company's approved template (below). Deployment scope: Option A, letters without payment execution; **a letter is not proof of payment**. Not committed.
 
 ## What exists

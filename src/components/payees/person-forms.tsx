@@ -22,12 +22,12 @@ export function AddPersonForm({ companies, back }: { companies: { id: string; na
   );
 }
 
-/** Payment details for one person. Only the fields for the chosen kind are shown. */
+/** Telebirr details for one person (bank accounts have their own form, with the account holder). Only the fields for the chosen kind are shown. */
 export function PersonDetailForm({ person }: { person: string }) {
   return (
     <form action={addPersonDetail} className="flex flex-col gap-3 border-t pt-3">
       <input type="hidden" name="person" value={person} />
-      <DetailFields payee="PERSON" />
+      <DetailFields payee="PERSON" telebirrOnly />
       <div><SubmitButton variant="outline">Save payment details</SubmitButton></div>
     </form>
   );

@@ -2,6 +2,8 @@ import { addBankDetail, addSupplier, deactivateBankDetail, linkSupplier, reactiv
 import { AccountNumber } from "@/components/ui/reveal-number";
 import { Flash } from "@/components";
 import { PaymentHistory, PayeeTabs, Section, VersionList } from "@/components/payees/payee-parts";
+import { BankAccounts } from "@/components/payees/bank-accounts";
+import { bankOptions, type BankOption } from "@/lib/bank-accounts";
 import { DetailFields } from "@/components/requests/destination-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,21 +25,25 @@ const TinField = ({ value }: { value?: string | null }) => <label className="f">
 const PhoneField = ({ value }: { value?: string | null }) => <label className="f">Phone (optional)<input name="phone" type="tel" defaultValue={value ?? ""} placeholder="0911 234 567 or 011 551 2345" /></label>;
 interface Company { id: string; name: string }
 
-function SupplierPanel({ s, userId, canVerify, canEdit, canSetStatus, entering }: { s: SupplierRow; userId: string; canVerify: boolean; canEdit: boolean; canSetStatus: boolean; entering: Company[] }) {
+function SupplierPanel({ s, userId, canVerify, canEdit, canSetStatus, entering, banks }: { s: SupplierRow; userId: string; canVerify: boolean; canEdit: boolean; canSetStatus: boolean; entering: Company[]; banks: BankOption[] }) {
   const linkable = entering.filter((c) => !s.links.some((l) => l.company_id === c.id));
   return (
     <SidePanel title={s.legal_name} description={[s.tin ? `TIN ${s.tin}` : "No TIN recorded", s.phone ?? "no phone recorded"].join(", ")} trigger={<Button variant="outline" size="sm">Details</Button>}>
+      <Section title="Bank accounts">
+        <BankAccounts type="SUPPLIER" payee={s.id} accounts={s.accounts} banks={banks} userId={userId} canManage={canEdit} canVerify={canVerify} />
+      </Section>
       <Section title="Payment details">
+        <p className="m-0 mb-2 text-sm text-muted-foreground">Telebirr details, and every version of all payment details. Bank accounts are added and changed above.</p>
         <VersionList userId={userId} activation={{ canDeactivate: canEdit || canVerify, canReactivate: canVerify, deactivate: deactivateBankDetail, reactivate: reactivateBankDetail }}
-          versions={s.versions.map((v) => ({ ...v, label: detailLabel(v), branch: [v.branch_name_en, v.branch_name_am].filter(Boolean).join(" · ") || null, display: v.kind === "BANK" ? <>{v.bank_name} <AccountNumber kind="supplier" id={v.id} last4={v.account_last4} state={v.number_state} /></> : undefined }))} />
+          versions={s.versions.map((v) => ({ ...v, noActivation: v.kind === "BANK", label: detailLabel(v), branch: [v.branch_name_en, v.branch_name_am].filter(Boolean).join(" · ") || null, display: v.kind === "BANK" ? <>{v.bank_name} <AccountNumber kind="supplier" id={v.id} last4={v.account_last4} state={v.number_state} /></> : undefined }))} />
         {canEdit && (
           <form action={addBankDetail} className="mt-3 flex flex-col gap-3 border-t pt-3"><input type="hidden" name="supplier" value={s.id} />
-            <DetailFields payee="SUPPLIER" />
+            <DetailFields payee="SUPPLIER" telebirrOnly />
             <div><SubmitButton variant="outline">Save payment details</SubmitButton></div></form>
         )}
       </Section>
       {s.statusEvents.length > 0 && (
-        <Section title="Payment details status history">
+        <Section title="Bank account and payment details status history">
           <ul className="m-0 list-none p-0">{s.statusEvents.map((e, i) => (
             <li key={i} className="border-t py-2 text-sm first:border-t-0"><b>Version {e.version} {e.action === "DEACTIVATED" ? "deactivated" : "reactivated"}</b> by {e.actor}, {dtime(e.occurred_at)}<br /><span className="text-muted-foreground">{e.reason}</span></li>
           ))}</ul>
@@ -66,7 +72,7 @@ export default async function Suppliers({ searchParams }: { searchParams: Promis
   const sp = await searchParams; const uid = await currentUserId(); const me = await requireMe();
   requireAccess(me, "/suppliers");
   const company = await companyScope(uid);
-  const d = await withUser(uid, async (tx) => ({ suppliers: await supplierList(tx, company), mayChangeStatus: await canChangeSupplierStatus(tx), companies: await tx.q<Company>("SELECT id, legal_name AS name FROM company_directory() WHERE is_active"), banks: await tx.q<{ name: string; name_am: string | null }>("SELECT name, name_am FROM bank_names()") }));
+  const d = await withUser(uid, async (tx) => ({ suppliers: await supplierList(tx, company), mayChangeStatus: await canChangeSupplierStatus(tx), companies: await tx.q<Company>("SELECT id, legal_name AS name FROM company_directory() WHERE is_active"), banks: await tx.q<{ name: string; name_am: string | null }>("SELECT name, name_am FROM bank_names()"), registry: await bankOptions(tx) }));
   const canNameBanks = me.isAdmin || can(me, "payment_request:update");   // Accountants and administrators; the database checks again
   // Entering suppliers needs supplier:manage; verifying a supplier's bank details needs payment_request:verify (Finance Managers).
   const entering: Company[] = me.isAdmin ? d.companies : me.memberships.filter((m) => m.permissions.includes("supplier:manage")).map((m) => ({ id: m.company_id, name: m.company }));
@@ -78,7 +84,7 @@ export default async function Suppliers({ searchParams }: { searchParams: Promis
       cells: {
         name: <><b>{s.legal_name}</b>{!s.is_active && <Badge variant="destructive" className="ml-2">Inactive</Badge>}</>, tin: s.tin ?? <span className="text-muted-foreground">None</span>, phone: s.phone ?? <span className="text-muted-foreground">None</span>, companies: s.links.length > 0 ? s.links.map((l) => l.company).join(", ") : "None",
         bank: <>{current.length ? current.map((v) => <span key={v.id} className="block">{v.kind === "BANK" ? <>{v.bank_name} <AccountNumber kind="supplier" id={v.id} last4={v.account_last4} state={v.number_state} /></> : detailLabel(v)}</span>) : <span className="text-muted-foreground">None (cash or cheque only)</span>}{off && <Badge variant="destructive" className="ml-2">Deactivated</Badge>}</>,
-        open: <SupplierPanel s={s} userId={me.id} canVerify={canVerify} canEdit={canEdit} canSetStatus={canSetStatus} entering={entering} />,
+        open: <SupplierPanel s={s} userId={me.id} canVerify={canVerify} canEdit={canEdit} canSetStatus={canSetStatus} entering={entering} banks={d.registry} />,
       },
     };
   });

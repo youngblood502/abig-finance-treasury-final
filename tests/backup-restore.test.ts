@@ -67,7 +67,7 @@ describe("what the backup records", () => {
     expect(m[0]).toBe("abig-backup-manifest|2"); expect(m.at(-1)).toBe(`end|${m.length - 1}`);
     expect(of("dump")).toEqual([`dump|${sha(readFileSync(file(good, "abig-db-")))}`]); expect(of("archive")).toEqual([`archive|${sha(readFileSync(file(good, "abig-files-")))}`]);
     expect(of("gap").sort()).toEqual([...GAPS].sort()); expect(of("badfile")).toEqual([]); expect(of("check").length).toBeGreaterThan(50); expect(of("safeguards")).toHaveLength(1); expect(of("sequence").length).toBeGreaterThan(0);
-    expect(of("table").length).toBe(52);   // recurring_destination_history (the independent review of Phase 2, finding E); six letter tables (20261126000000_transfer_letters) expect(of("file").sort()).toEqual(readdirSync(store).map((f) => { const d = readFileSync(join(store, f)); return `file|${f}|${d.length}|${sha(d)}`; }).sort());
+    expect(of("table").length).toBe(55);   // recurring_destination_history (the independent review of Phase 2, finding E); six letter tables (20261126000000_transfer_letters); three account tables (20261128000000_vendor_bank_accounts) expect(of("file").sort()).toEqual(readdirSync(store).map((f) => { const d = readFileSync(join(store, f)); return `file|${f}|${d.length}|${sha(d)}`; }).sort());
     for (const line of readFileSync(file(good, "SHA256SUMS-"), "utf8").trim().split("\n")) { const [s, f] = line.split(/\s+\*?/); expect(sha(readFileSync(join(good, f)))).toBe(s); }
     expect(readdirSync(good).map((f) => f.replace(/\d{8}T\d{6}Z/, "S")).sort()).toEqual(["SHA256SUMS-S", "abig-db-S.dump", "abig-files-S.tar.gz", "abig-manifest-S.txt"]);
   });
@@ -92,7 +92,7 @@ describe("what the backup records", () => {
 describe("the drill passes", () => {
   it("a whole backup whose gaps are exactly those approved, in any order, with comments", () => {
     const r = drill(copy(), list([...GAPS].reverse().map((g) => g + "   # known since 2026"))); expect({ status: r.status, out: r.status ? r.out : "" }).toEqual({ status: 0, out: "" });
-    expect(r.out).toContain("DRILL PASSED"); expect(r.out).toContain("6 known gap(s), exactly as approved"); expect(r.out).toContain("it is not signed"); expect(r.out).toMatch(/Restored: 52 tables with \d+ rows, 3 uploaded file\(s\)/);
+    expect(r.out).toContain("DRILL PASSED"); expect(r.out).toContain("6 known gap(s), exactly as approved"); expect(r.out).toContain("it is not signed"); expect(r.out).toMatch(/Restored: 55 tables with \d+ rows, 3 uploaded file\(s\)/);
   });
   it("a signed one, with its key", async () => {
     const k = join(dir, "key"); writeFileSync(k, randomBytes(24).toString("hex")); const d = join(dir, "signed"); expect(backup(d, { BACKUP_MANIFEST_KEY_FILE: unix(k) }).status).toBe(0);
