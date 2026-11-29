@@ -4,7 +4,7 @@ import type { Tx } from "../src/lib/db";
 import { DEACTIVATION_REASONS } from "../src/lib/format";
 import { compose, notificationTitle } from "../src/lib/notification-text";
 import { accountList } from "../src/lib/treasury-screens";
-import { actAs, ASKU, authorized, AWASH, BD_ETHIO, BERBERO, CBE, fails, fn, mk, rows, setupDb, S_ETHIO, S_HAWASSA, user } from "./helpers";
+import { actAs, ASKU, authorized, AWASH, BD_ETHIO, BD_HAWASSA, BERBERO, CBE, fails, fn, mk, rows, setupDb, S_ETHIO, S_HAWASSA, user } from "./helpers";
 
 // Deactivating and reactivating accounts. ASKU owns the Awash account (Kebede, its Owner, manages it); BEES owns the CBE account (Abebe) and shares it
 // with ASKU and Berbero. Most tests run in a rolled-back transaction on the owner connection with the treasury clock set, as the scheduled payment
@@ -38,6 +38,8 @@ async function reservedOn(c: Client, acct = AWASH, submit = true, amounts = [100
 }
 async function verifiedOn(c: Client) { const id = await reservedOn(c); await actAs(c, user.dawit); await fn(c, "wf_verify", id, (await req(c, id)).version); return id; }
 
+/** Phase 4: a recurring bank transfer names the payee's bank account, chosen explicitly: Hawassa Packaging's (the seed's details BD_HAWASSA). */
+const hawassaAccount = async (c: Client) => (await rows(c, "SELECT account_id a FROM supplier_bank_details WHERE id = $1", [BD_HAWASSA]))[0].a as string;
 describe("deactivating and reactivating each kind of account", () => {
   it("a bank account, a Telebirr wallet and a cash account: status, details and history", async () => {
     await tx(async (c) => {
@@ -147,7 +149,7 @@ describe("deactivating an account with commitments on it", () => {
       const reserved = await reservedOn(c), verified = await verifiedOn(c), { id: unpaid } = await authorized(c, { dues: [day(20)] });
       const scheduled = await reservedOn(c, AWASH, false); await actAs(c, user.meron); await fn(c, "wf_schedule", scheduled, day(5));
       await actAs(c, user.meron);
-      const template = await fn(c, "recurring_template_save", null, ASKU, "Office rent", "SUPPLIER", S_HAWASSA, AWASH, "TRANSFER", 500, false, "MONTHLY", day(3), null, 0, "NORMAL", null, "BANK_ACCOUNT");
+      const template = await fn(c, "recurring_template_save", null, ASKU, "Office rent", "SUPPLIER", S_HAWASSA, AWASH, "TRANSFER", 500, false, "MONTHLY", day(3), null, 0, "NORMAL", null, "BANK_ACCOUNT", await hawassaAccount(c));
       const before = await ledger(c), acct = await account(c, AWASH);
       expect(acct.res).toBe(2000);
 
@@ -184,7 +186,7 @@ describe("deactivating an account with commitments on it", () => {
       expect(await fails(c, "SELECT wf_submit($1)", [draft])).toMatch(/not available|inactive/);
       expect(await fails(c, "SELECT wf_schedule($1,$2::date)", [draft, day(5)])).toMatch(/not available|inactive/);
       expect(await fails(c, "SELECT record_execution($1,NULL,'TRX-1')", [unpaid])).toMatch(/is inactive, so no payment can be sent from it/);
-      expect(await fails(c, "SELECT recurring_template_save(NULL,$1,'X','SUPPLIER',$2,$3,'TRANSFER',100,false,'MONTHLY',$4::date,NULL,0,'NORMAL',NULL,'BANK_ACCOUNT')", [ASKU, S_HAWASSA, AWASH, day(3)])).toMatch(/inactive|not available/);
+      expect(await fails(c, "SELECT recurring_template_save(NULL,$1,'X','SUPPLIER',$2,$3,'TRANSFER',100,false,'MONTHLY',$4::date,NULL,0,'NORMAL',NULL,'BANK_ACCOUNT',(SELECT account_id FROM supplier_bank_details WHERE id = 'e0000000-0000-4000-8000-000000000001'))", [ASKU, S_HAWASSA, AWASH, day(3)])).toMatch(/inactive|not available/);
       expect(await fails(c, "SELECT record_balance_check($1,$2)", [AWASH, 1000000])).toMatch(/may not update the balance/);
       await actAs(c, user.dawit);
       expect(await fails(c, "SELECT wf_verify($1,$2)", [reserved, (await req(c, reserved)).version])).toMatch(/not available|inactive/);
@@ -247,7 +249,7 @@ describe("scheduled payments and recurring templates", () => {
     await tx(async (c) => {
       await clock(c, 0);
       await actAs(c, user.meron);
-      const t = await fn(c, "recurring_template_save", null, ASKU, "Office rent", "SUPPLIER", S_HAWASSA, AWASH, "TRANSFER", 700, false, "MONTHLY", day(0), null, 5, "NORMAL", null, "BANK_ACCOUNT");
+      const t = await fn(c, "recurring_template_save", null, ASKU, "Office rent", "SUPPLIER", S_HAWASSA, AWASH, "TRANSFER", 700, false, "MONTHLY", day(0), null, 5, "NORMAL", null, "BANK_ACCOUNT", await hawassaAccount(c));
       await actAs(c, user.kebede); await deactivate(c, AWASH);
       const res = (await account(c, AWASH)).res;
       expect(Number(await fn(c, "generate_recurring_requests"))).toBe(0);

@@ -1,9 +1,9 @@
 import type { LetterLayout } from "./transfer-letter-pdf";
 
-// Starting points for a company's first DRAFT template: the wording of the reviewed samples (docs/payments-letters/sample-output/source/templates.json,
-// 23 November 2026), copied from each company's own letter. NOT Finance-approved: the R2 bank-and-branch sentence and the T4 short-code sentence are not
-// on file (sample README, review items 2 and 3), so the forms below are those of the samples. A Finance Manager reviews and edits the draft, and a different
-// Finance Manager approves it after the rendered sample is accepted (R3). Letterhead images are uploaded separately; nothing here is read from `letter template/`.
+// Starting points for a new template ("Start from a Finance sample letter"): the wording of the samples Finance approved on 26 November 2026
+// (docs/payments-letters/sample-output/source/templates.json, 23 November 2026), copied from each company's own letter, unchanged. Templates are no longer
+// approved in the application (27 November 2026); the common wording still is. Letterhead and footer images are the company's (Administration, Companies);
+// nothing here is read from `letter template/`.
 
 const common = {
   numberLabel: "ቁጥር:", to: "ለ", city: "አዲስ አበባ",

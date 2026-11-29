@@ -54,7 +54,8 @@ describe("the screens as the application role", () => {
     await as(user.nardos, async (c) => {
       expect(await rows(c, "SELECT id FROM person_payment_details WHERE person_id = $1", [askuPerson])).toEqual([]);
       expect(await fails(c, "SELECT person_detail_add($1,'BANK','Dashen','1111',NULL)", [askuPerson])).toMatch(/person not found/);
-      expect(await rows(c, "SELECT reveal_person_account($1) v, person_detail_shared($1) s", [pending])).toEqual([{ v: null, s: null }]);
+      // Its number is shown to any signed-in user since Phase 3 (decision 6); the person and their details stay out of reach.
+      expect(await rows(c, "SELECT reveal_person_account($1) v, person_detail_shared($1) s", [pending])).toEqual([{ v: "v1:x", s: null }]);
     });
   });
   it("an ID number stays masked, and cannot be read here at all", async () => {

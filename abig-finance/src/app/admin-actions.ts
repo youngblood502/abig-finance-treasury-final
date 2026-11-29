@@ -315,3 +315,52 @@ export async function sendEmailTest(f: FormData) {
     if (!r.ok) throw new WorkflowError(502, r.source === "NONE" ? r.error! : `The test email could not be sent. ${r.error}`);
   });
 }
+
+// ---------- Company letter settings (abbreviation, letterhead, footer) ----------
+/** The letter abbreviation (U4): a system administrator; refused once the company has issued a letter with it. */
+export async function setCompanyLetterAbbrev(f: FormData) {
+  return done("/admin?tab=companies", "Letter abbreviation saved.", () => admin((tx) => tx.q("SELECT set_company_letter_abbrev($1,$2)", [str(f, "company"), str(f, "abbrev")])));
+}
+const LETTER_IMAGE: Record<string, string> = { LETTERHEAD: "Letterhead", FOOTER: "Letter footer" };
+/**
+ * Uploads the company's letterhead or footer image, validated as a logo is, into private storage; the database records it (admin only, audited) and the earlier
+ * image is kept. As with logos, a failed database call removes the new file only when the database confirms nothing was recorded.
+ */
+export async function setCompanyLetterImage(f: FormData) {
+  const company = str(f, "company"), kind = str(f, "kind");
+  return done("/admin?tab=companies", `${LETTER_IMAGE[kind] ?? "Image"} saved. Letters this company issues from now on use it.`, async () => {
+    if (!isUuid(company)) throw new WorkflowError(400, "Choose a company.");
+    if (!(kind in LETTER_IMAGE)) throw new WorkflowError(400, "Choose a letterhead or a footer.");
+    const file = f.get("image");
+    await admin(async () => {});   // only a system administrator gets as far as having a file looked at
+    if (!(file instanceof File) || file.size === 0) throw new WorkflowError(400, "Choose a PNG or JPEG file.");
+    const img = await validateLogo(file);
+    const key = randomBytes(32).toString("hex");
+    try {
+      await admin(async (tx) => {
+        await tx.q("SELECT admin_company_letter_image_set($1,$2,$3,$4,$5,$6,$7,$8)", [company, kind, key, img.mime, img.sha256, img.size, img.width, img.height]);
+        try { await putObject(key, img.data); } catch { throw new WorkflowError(503, "The image could not be stored. Nothing was changed; try again."); }
+      });
+    } catch (e) {
+      const recorded = await letterImageRecorded(company, kind);
+      if (recorded === key) return;
+      if (recorded !== null) await removeObject(key).catch(() => {});
+      else console.error(`letter image upload for ${company}: the outcome is unknown, so its new file was kept (${message(e)})`);
+      throw e;
+    }
+  });
+}
+/** The object key of the company's current letterhead or footer, "" when it has none, or null when the database cannot be asked. */
+async function letterImageRecorded(company: string, kind: string): Promise<string | null> {
+  try {
+    const r = await admin((tx) => tx.q<{ k: string | null }>(`SELECT letter_asset_object(${kind === "FOOTER" ? "footer_id" : "letterhead_id"}) AS k FROM company_letter_config($1)`, [company]));
+    return r[0]?.k ?? "";
+  } catch { return null; }
+}
+export async function removeCompanyLetterImage(f: FormData) {
+  const company = str(f, "company"), kind = str(f, "kind");
+  return done("/admin?tab=companies", `${LETTER_IMAGE[kind] ?? "Image"} removed. Letters already issued keep theirs.`, async () => {
+    if (!isUuid(company) || !(kind in LETTER_IMAGE)) throw new WorkflowError(400, "Choose a company and an image.");
+    await admin((tx) => tx.q("SELECT admin_company_letter_image_remove($1,$2)", [company, kind]));
+  });
+}

@@ -10,7 +10,7 @@ export const destinationOfKind = (kind: string): DestinationType | undefined => 
 export const routeAllowed = (method: string, type: DestinationType | undefined) => !!type && (ROUTES[method] ?? []).includes(type);
 
 /** One of a payee's current payment details, as a form offers it. The label is masked. */
-export interface DestinationOption { id: string; type: DestinationType; label: string; /** Its status in the earlier application, for details from before 25 November 2026. */ status?: string | null }
+export interface DestinationOption { id: string; type: DestinationType; label: string; /** Its status in the earlier application, for details from before 25 November 2026. */ status?: string | null; /** A bank account's stable identity (Phase 4); the option's id is its current version. */ account?: string | null }
 /** An option in words: the label of a Telebirr destination says its kind already. */
 export const optionText = (o: DestinationOption) => (o.type === "BANK_ACCOUNT" ? `Bank account: ${o.label}` : o.type === "TELEBIRR_MOBILE" ? o.label.replace(/^Telebirr /, "Telebirr mobile ") : o.label)
   + (o.status === "REJECTED" ? " (was rejected)" : o.status === "PENDING" ? " (was never verified)" : "");
@@ -42,10 +42,13 @@ export const detailLabel = (v: { kind: string; bank_name: string | null; account
 export const labelSql = (d: string, mobile: "telebirr_mobile" | "telebirr_phone") =>
   `CASE ${d}.kind WHEN 'BANK' THEN ${d}.bank_name || ' ••••' || ${d}.account_last4 WHEN 'TELEBIRR_SHORT_CODE' THEN 'Telebirr short code ' || ${d}.telebirr_short_code ELSE 'Telebirr ' || ${d}.${mobile} END`;
 export const typeSql = (d: string) => `CASE ${d}.kind WHEN 'BANK' THEN 'BANK_ACCOUNT' WHEN 'TELEBIRR_SHORT_CODE' THEN 'TELEBIRR_SHORT_CODE' ELSE 'TELEBIRR_MOBILE' END`;
-/** A payee's current details as JSON: only current and active ones. `id` is the payee's id in the surrounding query. */
+/** SQL for a bank account option's label: bank in English and Amharic, masked number, holder and branch. The full number never appears in a form (Phase 4). */
+const bankOptionSql = (d: string) => `${d}.bank_name || COALESCE(' · ' || ${d}.bank_name_am, '') || ' ••••' || ${d}.account_last4 || COALESCE(' — ' || ${d}.account_holder, '') || COALESCE(', ' || ${d}.branch_name_en || ' branch', '')`;
+/** A payee's current details as JSON: only current and active ones (each active bank account's current version). `id` is the payee's id in the surrounding query. */
 export const optionsSql = (payee: "SUPPLIER" | "PERSON", id: string) => {
-  const [table, owner, mobile, active] = payee === "SUPPLIER" ? ["supplier_bank_details", "supplier_id", "telebirr_mobile" as const, " AND o.is_active"] : ["person_payment_details", "person_id", "telebirr_phone" as const, ""];
-  return `COALESCE((SELECT jsonb_agg(jsonb_build_object('id', o.id, 'type', ${typeSql("o")}, 'label', ${labelSql("o", mobile)}, 'status', o.status) ORDER BY o.kind) FROM ${table} o WHERE o.${owner} = ${id} AND o.is_current${active}), '[]'::jsonb)`;
+  const [table, owner, mobile, active] = payee === "SUPPLIER" ? ["supplier_bank_details", "supplier_id", "telebirr_mobile" as const, " AND o.is_active"] : ["person_payment_details", "person_id", "telebirr_phone" as const, " AND o.is_active"];   // people's accounts can be deactivated since Phase 3
+  return `COALESCE((SELECT jsonb_agg(jsonb_build_object('id', o.id, 'type', ${typeSql("o")}, 'label', CASE WHEN o.kind = 'BANK' THEN ${bankOptionSql("o")} ELSE ${labelSql("o", mobile)} END, 'status', o.status,
+    'account', CASE WHEN o.kind = 'BANK' THEN o.account_id END) ORDER BY o.kind, o.bank_name, o.version) FROM ${table} o WHERE o.${owner} = ${id} AND o.is_current${active}), '[]'::jsonb)`;
 };
 
 /** What the state of a request's destination means, for whoever has to act on it. */

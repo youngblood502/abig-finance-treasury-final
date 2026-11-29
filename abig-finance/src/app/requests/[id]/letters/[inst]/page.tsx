@@ -22,9 +22,11 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
   if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[0-9a-f-]{36}$/i.test(inst)) notFound();
   const me = await requireMe(); requireAccess(me, "/requests");
   const uid = await currentUserId();
+  // The template: the one chosen on this page, or the issuer's only one. With several and none chosen, the preview shows the most recent and generation waits for a choice.
+  const chosen = sp.template && /^[0-9a-f-]{36}$/i.test(sp.template) ? sp.template : null;
   let preview: Awaited<ReturnType<typeof previewLetter>> | null = null, why: string | null = null, blocked: string | null = null;
-  try { preview = await previewLetter(uid, inst); } catch (e) { why = message(e); }
-  if (preview) { try { await withUser(uid, (tx) => letterFacts(tx, inst)); } catch (e) { blocked = message(e); } }
+  try { preview = await previewLetter(uid, inst, chosen); } catch (e) { why = message(e); }
+  if (preview) { try { await withUser(uid, (tx) => letterFacts(tx, inst, false, chosen)); } catch (e) { blocked = message(e); } }
   const letters: LetterRow[] = await withUser(uid, (tx) => lettersOf(tx, id)).then((r) => r.filter((x) => x.installment_id === inst)).catch(() => []);
   if (!preview && why === "installment not found") notFound();
   const f = preview?.f, v = preview?.v, current = letters.find((x) => !x.superseded_at);
@@ -38,22 +40,33 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
       {f && v && (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-            <Badge variant={f.templateStatus === "APPROVED" ? "default" : "warning"}>Template version {f.templateVersion}: {f.templateStatus.toLowerCase()}</Badge>
-            <Badge variant={f.wordingStatus === "APPROVED" ? "default" : "warning"}>Wording version {f.wordingVersion}: {f.wordingStatus.toLowerCase()}</Badge>
-            <Button asChild variant="outline" size="sm"><a href={`/requests/${id}/letters/${inst}/pdf`}>Preview PDF (draft)</a></Button>
+            <Badge variant="outline">Template: {f.templateName} (revision {f.templateRevision})</Badge>
+            <Badge variant={f.wordingStatus === "CURRENT" ? "default" : "warning"}>Standard wording version {f.wordingVersion}{f.wordingStatus === "CURRENT" ? "" : ": not set (preview only)"}</Badge>
+            <Button asChild variant="outline" size="sm"><a href={`/requests/${id}/letters/${inst}/pdf${f.templateChosen ? `?template=${f.template}` : ""}`}>Preview PDF (draft)</a></Button>
           </div>
+          {f.templates.length > 1 && (
+            <form method="get" className="mb-3 flex flex-wrap items-end gap-2 rounded-xl border bg-card p-4">
+              <label className="f">{f.issuerName} has {f.templates.length} letter templates. Choose the one for this letter (required)
+                <select name="template" defaultValue={f.templateChosen ? f.template : ""} required>
+                  <option value="" disabled>Choose a template</option>
+                  {f.templates.map((t) => <option key={t.id} value={t.id}>{t.name}{t.description ? ` — ${t.description}` : ""}</option>)}
+                </select></label>
+              <SubmitButton variant="outline">Use this template</SubmitButton>
+              {!f.templateChosen && <p className="m-0 w-full text-sm text-muted-foreground">The preview below uses the most recently changed template until you choose one.</p>}
+            </form>)}
           <p role="note" className="rounded-md border p-3 text-sm"><b>A letter is not proof of payment.</b> Generating or downloading it does not record the payment as sent, executed or paid; the transfer itself happens at the bank, outside this application.</p>
           {blocked && <p role="status" className="rounded-md border border-warning/40 bg-warning/5 p-3 text-sm"><b>Cannot be generated:</b> {blocked}</p>}
           <article lang="am" aria-label="Letter preview" className="relative mx-auto mb-4 max-w-[210mm] overflow-hidden rounded-md border bg-white p-10 text-[15px] leading-8 text-black shadow-sm" style={{ fontFamily: "'Noto Serif Ethiopic', serif" }}>
             {!current && <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center text-6xl font-bold text-red-700/10 -rotate-45">DRAFT — NOT ISSUED</div>}
-            {f.layout.header?.lines?.map((l, i) => <div key={i} className="text-center" style={{ fontSize: l.size }}>{l.text}</div>)}
-            {f.layout.header?.asset && <div className="text-center text-xs text-muted-foreground">[letterhead image]</div>}
+            {f.letterhead ? <div className="text-center text-xs text-muted-foreground">[{f.issuerName}&apos;s letterhead image]</div>
+              : f.layout.header?.lines?.map((l, i) => <div key={i} className="text-center" style={{ fontSize: l.size }}>{l.text}</div>)}
             <div className="mt-6 text-right"><div>{f.layout.numberLabel} {current ? current.number_text : v.number}</div><div>{v.date}</div></div>
             <div className="mt-4">{f.layout.to}{v.sourceBank}</div><div>{f.layout.city}</div>
             <p className="mt-4 indent-7 text-justify">{preview!.paragraph}</p>
             <div className="mt-4 text-right">{f.layout.regards}</div>
             <div className="h-24" aria-label="Signature and stamp" />
             {(f.layout.copyTo ?? []).map((c, i) => <div key={i} className={i ? "ml-10" : ""}>{c}</div>)}
+            {f.footer && <div className="mt-6 text-center text-xs text-muted-foreground">[{f.issuerName}&apos;s footer image]</div>}
           </article>
           {mayGenerate && (
             <form action={generateTransferLetter} className="mb-4 rounded-xl border bg-card p-4">

@@ -65,12 +65,13 @@ const KINDS: Record<"SUPPLIER" | "PERSON", [string, string][]> = {
   SUPPLIER: [["TELEBIRR_SHORT_CODE", "Telebirr short code"], ["BANK", "Bank account"], ["TELEBIRR_MOBILE", "Telebirr mobile number (paid from a wallet only)"]],
   PERSON: [["BANK", "Bank account"], ["TELEBIRR", "Telebirr mobile number (paid from a wallet only)"], ["TELEBIRR_SHORT_CODE", "Telebirr short code"]],
 };
-/** The fields of one kind of payment details. The chosen kind posts as `kind`; only its own fields are shown. */
-export function DetailFields({ payee }: { payee: "SUPPLIER" | "PERSON" }) {
-  const [kind, setKind] = useState("BANK");
+/** The fields of one kind of payment details. The chosen kind posts as `kind`; only its own fields are shown. `telebirrOnly`: the payee screens, where bank accounts have their own form (Phase 3). */
+export function DetailFields({ payee, telebirrOnly = false }: { payee: "SUPPLIER" | "PERSON"; telebirrOnly?: boolean }) {
+  const kinds = KINDS[payee].filter(([k]) => !telebirrOnly || k !== "BANK");
+  const [kind, setKind] = useState(kinds[0][0]);
   return (
     <>
-      <label className="f">Kind<select name="kind" value={kind} onChange={(e) => setKind(e.target.value)}>{KINDS[payee].map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+      <label className="f">Kind<select name="kind" value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       {kind === "BANK" && (<>
         <label className="f">Bank<input name="bank" required maxLength={120} /></label>
         <label className="f">Full account number<input name="account_number" required minLength={6} maxLength={40} inputMode="numeric" autoComplete="off" spellCheck={false} /><span className="text-xs font-normal text-muted-foreground">Encrypted when saved. Lists show only the last 4 digits.</span></label>

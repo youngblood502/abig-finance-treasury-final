@@ -4,6 +4,7 @@ import { decryptSecret, encryptSecret } from "./crypto";
 import { withUser, type Tx } from "./db";
 import { translate, WorkflowError } from "./errors";
 import { amountFigure, amountInWords, ethiopianDateText, type Wording } from "./ethiopian";
+import { letterConfig, templateById } from "./letter-templates";
 import { getObject, putObject, removeObject } from "./storage";
 import { letterParagraph, transferLetterPdf, type LetterImages, type LetterLayout, type LetterValues } from "./transfer-letter-pdf";
 
@@ -13,15 +14,18 @@ import { letterParagraph, transferLetterPdf, type LetterImages, type LetterLayou
 
 export interface LetterFacts {
   installment: string; seq: number; amount: string; request: string; requestNo: string; state: string; debtor: string; issuer: string; issuerName: string; abbrev: string;
-  template: string; templateVersion: number; templateStatus: string; layout: LetterLayout; wording: string; wordingVersion: number; wordingStatus: string; entries: Wording;
+  letterhead: string | null; footer: string | null;
+  template: string; templateVersion: number; templateRevision: number; templateName: string; templateChosen: boolean; templates: { id: string; name: string; description: string | null }[]; layout: LetterLayout; wording: string; wordingVersion: number; wordingStatus: string; entries: Wording;
   account: string; sourceBank: string | null; sourceBranchAm: string | null; destinationType: "BANK_ACCOUNT" | "TELEBIRR_SHORT_CODE";
   beneficiary: { kind: "supplier" | "person" | "one_time"; detail: string; name: string; bank: string | null; bankAm: string | null; branchAm: string | null; shortCode: string | null };
   date: string; ethiopianYear: number; current: { id: string; number: string } | null;
 }
 export const NUMBER_PENDING = "[allocated when the letter is generated]";
 
-export async function letterFacts(tx: Tx, installment: string, draft = false): Promise<LetterFacts> {
-  return (await tx.q<{ f: LetterFacts }>("SELECT transfer_letter_facts($1, $2) AS f", [installment, draft]).catch(translate))[0].f;
+/** What the letter would say, with the issuer's template: the one given (checked by the database to be one of the issuer's active templates), or its only one.
+ *  With several and none given, a draft preview uses the most recently changed one (templateChosen false) and a generation is refused. */
+export async function letterFacts(tx: Tx, installment: string, draft = false, template: string | null = null): Promise<LetterFacts> {
+  return (await tx.q<{ f: LetterFacts }>("SELECT transfer_letter_facts($1, $2, $3) AS f", [installment, draft, template]).catch(translate))[0].f;
 }
 
 const need = (v: string | null | undefined, what: string): string => { if (!v || !v.trim()) throw new WorkflowError(422, what); return v.trim(); };
@@ -53,24 +57,28 @@ export async function letterValues(tx: Tx, f: LetterFacts, number: string): Prom
   };
 }
 
-async function images(tx: Tx, l: LetterLayout): Promise<LetterImages> {
+/** The issuing company's letterhead and footer images (Administration, Companies). */
+async function images(tx: Tx, ids: { letterhead: string | null; footer: string | null }): Promise<LetterImages> {
   const one = async (id?: string) => {
     if (!id) return null;
     const key = (await tx.q<{ k: string | null }>("SELECT letter_asset_object($1) AS k", [id]))[0]?.k;
-    if (!key) throw new WorkflowError(422, "A letterhead image of the template cannot be read.");
+    if (!key) throw new WorkflowError(422, "The company's letterhead or footer image cannot be read.");
     return getObject(key);
   };
-  return { header: await one(l.header?.asset), footer: await one(l.footer?.asset) };
+  return { header: await one(ids.letterhead ?? undefined), footer: await one(ids.footer ?? undefined) };
 }
 
 /** The snapshot kept with the letter: every value printed, and what it was made from. The full account numbers are kept encrypted, as everywhere else in the
  *  database (APP_ENCRYPTION_KEY), with their last four digits; the paragraph is kept with them masked. */
-const snapshot = (f: LetterFacts, v: LetterValues) => {
+const snapshot = (f: LetterFacts, v: LetterValues, bankAccount: string | null = null) => {
   const mask = (n: string) => (n ? "••••" + n.slice(-4) : "");
   const { sourceAccount, account, ...printed } = v;
   return {
     issuer: f.issuer, issuerName: f.issuerName, debtor: f.debtor, request: f.request, requestNo: f.requestNo, installment: f.installment, seq: f.seq, amount: f.amount,
-    template: f.template, templateVersion: f.templateVersion, wordingVersion: f.wordingVersion, beneficiaryKind: f.beneficiary.kind, detail: f.beneficiary.detail,
+    template: f.template, templateName: f.templateName, templateVersion: f.templateVersion, templateRevision: f.templateRevision, wording: f.wording, wordingVersion: f.wordingVersion,
+    letterhead: f.letterhead, footer: f.footer,
+    /** Phase 4: the beneficiary's bank account (its stable identity) next to the version printed (`detail`); none for a Telebirr short code or a one-time payee. */
+    bankAccount, beneficiaryKind: f.beneficiary.kind, detail: f.beneficiary.detail,
     printed: { ...printed, number: undefined, sourceAccount: mask(sourceAccount), account: mask(account) },
     sourceAccountEnc: encryptSecret(sourceAccount), accountEnc: account ? encryptSecret(account) : null,
     paragraph: letterParagraph(f.layout, { ...v, sourceAccount: mask(sourceAccount), account: mask(account) }),
@@ -81,18 +89,18 @@ export const letterTitle = (f: Pick<LetterFacts, "issuerName" | "requestNo" | "s
 export const letterFilename = (number: string) => `transfer-letter-${number.replace(/[^A-Za-z0-9-]+/g, "-")}.pdf`;
 
 /** A preview: the HTML values, or a watermarked PDF. Allowed on a draft template; nothing is allocated, written or audited. */
-export async function previewLetter(uid: string, installment: string) {
+export async function previewLetter(uid: string, installment: string, template: string | null = null) {
   return withUser(uid, async (tx) => {
-    const f = await letterFacts(tx, installment, true);
+    const f = await letterFacts(tx, installment, true, template);
     const v = await letterValues(tx, f, NUMBER_PENDING);
     return { f, v, paragraph: letterParagraph(f.layout, v) };
   });
 }
-export async function previewLetterPdf(uid: string, installment: string): Promise<Buffer> {
+export async function previewLetterPdf(uid: string, installment: string, template: string | null = null): Promise<Buffer> {
   return withUser(uid, async (tx) => {
-    const f = await letterFacts(tx, installment, true);
+    const f = await letterFacts(tx, installment, true, template);
     const v = await letterValues(tx, f, NUMBER_PENDING);
-    return transferLetterPdf(f.layout, v, await images(tx, f.layout), { draft: true, title: letterTitle(f, "DRAFT") });
+    return transferLetterPdf(f.layout, v, await images(tx, f), { draft: true, title: letterTitle(f, "DRAFT") });
   });
 }
 
@@ -106,12 +114,12 @@ export async function generateLetter(uid: string, installment: string, template:
   let stored = false;
   try {
     return await withUser(uid, async (tx) => {
-      const f = await letterFacts(tx, installment);
-      if (f.template !== template) throw new WorkflowError(409, "The issuer's approved template changed since the page was opened. Open it again.");
+      const f = await letterFacts(tx, installment, false, template);
       const v0 = await letterValues(tx, f, NUMBER_PENDING);
-      const snap = snapshot(f, v0);
+      const bankAccount = (await tx.q<{ a: string | null }>("SELECT COALESCE(supplier_bank_account_id, person_payment_account_id) AS a FROM payment_requests WHERE id = $1", [f.request]))[0]?.a ?? null;
+      const snap = snapshot(f, v0, bankAccount);
       const issued = (await tx.q<{ letter_id: string; number_text: string }>("SELECT * FROM transfer_letter_issue($1,$2,$3,$4,$5)", [installment, template, snap, v0.date, reason || null]).catch(translate))[0];
-      const pdf = await transferLetterPdf(f.layout, { ...v0, number: issued.number_text }, await images(tx, f.layout), { draft: false, title: letterTitle(f, issued.number_text) });
+      const pdf = await transferLetterPdf(f.layout, { ...v0, number: issued.number_text }, await images(tx, f), { draft: false, title: letterTitle(f, issued.number_text) });
       try { await putObject(key, pdf); stored = true; } catch { throw new WorkflowError(503, "The letter could not be stored. Nothing was generated and no number was used; try again."); }
       await tx.q("SELECT transfer_letter_store($1,$2,$3,$4)", [issued.letter_id, key, createHash("sha256").update(pdf).digest("hex"), pdf.length]).catch(translate);
       return { id: issued.letter_id, number: issued.number_text };
@@ -138,3 +146,26 @@ export async function downloadLetter(uid: string, letter: string): Promise<{ pdf
 
 export interface LetterRow { id: string; installment_id: string; seq: number; number_text: string; ethiopian_date: string; amount: string; issuer: string; generated_by: string; generated_at: Date; superseded_at: Date | null; superseded_reason: string | null; sha256: string; template_version: number }
 export const lettersOf = (tx: Tx, request: string) => tx.q<LetterRow>("SELECT * FROM transfer_letters_of($1)", [request]);
+
+/** Sample values for a template preview: placeholders in brackets, an example amount, today's date. Not a payment; no number is allocated (NUMBER_PENDING). */
+export const SAMPLE_AMOUNT = "12345.67";
+export function sampleValues(w: Wording, today: string): LetterValues {
+  return { number: NUMBER_PENDING, date: ethiopianDateText(today, w), destinationType: "BANK_ACCOUNT", sourceBank: "[Source bank]", sourceBranch: "[Source branch]",
+    sourceAccount: "[Source account number]", amount: amountFigure(SAMPLE_AMOUNT), words: amountInWords(SAMPLE_AMOUNT, w), beneficiary: "[Beneficiary]", bank: "[Beneficiary bank]",
+    branch: "[Branch]", account: "[Beneficiary account number]", code: "" };
+}
+
+/** A template's preview PDF: its text with sample values, the company's letterhead and footer, the standard wording in use (or the latest recorded draft while none is set),
+ *  watermarked DRAFT. For those who may manage the template only. Reads only: nothing is allocated, stored or audited. */
+export async function templatePreviewPdf(uid: string, template: string): Promise<Buffer> {
+  return withUser(uid, async (tx) => {
+    const t = await templateById(tx, template);
+    if (!t) throw new WorkflowError(404, "template not found");
+    const w = (await tx.q<{ entries: Wording }>("SELECT entries FROM letter_wording_list() WHERE status <> 'RETIRED' ORDER BY status = 'CURRENT' DESC, version DESC LIMIT 1"))[0];
+    if (!w) throw new WorkflowError(422, "There is no common wording version to preview with.");
+    const cfg = (await letterConfig(tx, t.company_id))[0];
+    const today = (await tx.q<{ d: string }>("SELECT letter_today()::text AS d"))[0].d;
+    return transferLetterPdf(t.layout, sampleValues(w.entries, today), await images(tx, { letterhead: cfg?.letterhead_id ?? null, footer: cfg?.footer_id ?? null }),
+      { draft: true, title: `${t.company}: ${t.name} (sample)` });
+  });
+}

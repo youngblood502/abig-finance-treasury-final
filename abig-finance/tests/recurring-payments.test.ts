@@ -25,8 +25,11 @@ type Opts = { next?: string; end?: string | null; estimate?: boolean; frequency?
 const save = async (c: Client, o: Opts = {}, id: string | null = null) => {
   await actAs(c, o.who ?? user.meron);
   return fn(c, "recurring_template_save", id, ASKU, "Office rent", "SUPPLIER", o.payee ?? S_HAWASSA, o.account ?? AWASH, o.method ?? "TRANSFER", o.amount ?? 1000,
-    o.estimate ?? false, o.frequency ?? "MONTHLY", o.next ?? "2027-01-31", o.end ?? null, o.dueDays ?? 0, "NORMAL", null, o.method === "CASH" || o.method === "CHEQUE" ? null : "BANK_ACCOUNT") as Promise<string>;
+    o.estimate ?? false, o.frequency ?? "MONTHLY", o.next ?? "2027-01-31", o.end ?? null, o.dueDays ?? 0, "NORMAL", null, o.method === "CASH" || o.method === "CHEQUE" ? null : "BANK_ACCOUNT",
+    o.method === "CASH" || o.method === "CHEQUE" ? null : await bankAccountOf(c, o.payee ?? S_HAWASSA)) as Promise<string>;   // Phase 4: the payee's bank account, chosen explicitly
 };
+/** The supplier's active bank account (its first): what a person chooses in the form; never chosen by the database. */
+const bankAccountOf = async (c: Client, supplier: string) => (await rows(c, "SELECT account_id a FROM supplier_bank_details WHERE supplier_id = $1 AND kind = 'BANK' AND is_current AND is_active ORDER BY version LIMIT 1", [supplier]))[0]?.a ?? null;
 const integrity = async (c: Client) => (await c.query(integritySql())).rows.filter((r) => Number(r.violations) > 0);
 
 describe("three months of a monthly recurring payment", () => {

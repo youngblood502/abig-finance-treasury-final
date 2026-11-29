@@ -1,4 +1,4 @@
-// What this file is: a description of the database that the SQL migrations in prisma/migrations build, up to 20261126000200_letter_issuer_at_submission.
+// What this file is: a description of the database that the SQL migrations in prisma/migrations build, up to 20261129000000_request_bank_accounts.
 // The migrations define the database; nothing generates or applies a migration from this file, and the application does not use a Prisma client (it runs SQL
 // through src/lib/db.ts). tests/prisma-schema.test.ts compares it with a freshly migrated disposable database: tables, columns, types, nullability, defaults,
 // primary keys, unique constraints, foreign keys and their actions, plain indexes and enums. Never run `prisma db push`, `migrate dev` or `migrate deploy`.
@@ -34,8 +34,12 @@ model Company {
   letterAbbrevSetBy           String?                   @map("letter_abbrev_set_by") @db.Uuid
   letterAbbrevSetAt           DateTime?                 @map("letter_abbrev_set_at") @db.Timestamptz(6)
   letterAbbrevLockedAt        DateTime?                 @map("letter_abbrev_locked_at") @db.Timestamptz(6)
+  letterheadAssetId           String?                   @map("letterhead_asset_id") @db.Uuid
+  letterFooterAssetId         String?                   @map("letter_footer_asset_id") @db.Uuid
   activatedByUser             User?                     @relation("Company_activated_by", fields: [activatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
   letterAbbrevSetByUser       User?                     @relation("Company_letter_abbrev_set_by", fields: [letterAbbrevSetBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  letterhead                  LetterAsset?              @relation("Company_letterhead", fields: [letterheadAssetId, id], references: [id, companyId], onDelete: NoAction, onUpdate: NoAction)
+  letterFooter                LetterAsset?              @relation("Company_letter_footer", fields: [letterFooterAssetId, id], references: [id, companyId], onDelete: NoAction, onUpdate: NoAction)
   accountStatusEvents         AccountStatusEvent[]
   auditEvents                 AuditEvent[]
   balanceCheckItems           BalanceCheckItem[]
@@ -45,7 +49,7 @@ model Company {
   companySetupBaseline        CompanySetupBaseline[]
   companySuppliers            CompanySupplier[]
   groupGrants                 GroupPermissionGrant[]
-  letterAssets                LetterAsset[]
+  letterAssets                LetterAsset[]             @relation("LetterAsset_company")
   letterNumberRegisters       LetterNumberRegister[]
   letterNumbers               LetterNumber[]
   letterTemplates             LetterTemplate[]
@@ -102,6 +106,8 @@ model User {
   letterTemplateApprovedBy                 LetterTemplate[]          @relation("LetterTemplate_approved_by")
   letterTemplateCreatedBy                  LetterTemplate[]          @relation("LetterTemplate_created_by")
   letterTemplateRetiredBy                  LetterTemplate[]          @relation("LetterTemplate_retired_by")
+  letterTemplateUpdatedBy                  LetterTemplate[]          @relation("LetterTemplate_updated_by")
+  letterTemplateDeletedBy                  LetterTemplate[]          @relation("LetterTemplate_deleted_by")
   letterWordingVersionApprovedBy           LetterWordingVersion[]    @relation("LetterWordingVersion_approved_by")
   letterWordingVersionProposedBy           LetterWordingVersion[]    @relation("LetterWordingVersion_proposed_by")
   notificationDeliveries                   NotificationDelivery[]
@@ -115,6 +121,10 @@ model User {
   personPayees                             PersonPayee[]
   personPaymentDetailCreatedBy             PersonPaymentDetail[]     @relation("PersonPaymentDetail_created_by")
   personPaymentDetailVerifiedBy            PersonPaymentDetail[]     @relation("PersonPaymentDetail_verified_by")
+  personPaymentDetailDeactivatedBy         PersonPaymentDetail[]     @relation("PersonPaymentDetail_deactivated_by")
+  supplierBankAccountsCreated              SupplierBankAccount[]     @relation("SupplierBankAccount_created_by")
+  personPaymentAccountsCreated             PersonPaymentAccount[]    @relation("PersonPaymentAccount_created_by")
+  personPaymentDetailStatusEvents          PersonPaymentDetailStatusEvent[] @relation("PersonPaymentDetailStatusEvent_actor")
   reconciliationLineCreatedBy              ReconciliationLine[]      @relation("ReconciliationLine_created_by")
   reconciliationLineVoidedBy               ReconciliationLine[]      @relation("ReconciliationLine_voided_by")
   recurringDestinationHistory              RecurringDestinationHistory[]
@@ -245,6 +255,8 @@ model Bank {
   createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   nameAm    String?       @map("name_am")
   accounts  BankAccount[]
+  supplierBankDetails SupplierBankDetail[]
+  personPaymentDetails PersonPaymentDetail[]
   // SQL: CHECK banks_name_am_chk, banks_name_check
   // SQL: row-level security
   @@map("banks")
@@ -481,6 +493,7 @@ model Supplier {
   recurringPaymentTemplates      RecurringPaymentTemplate[]
   supplierBankDetailStatusEvents SupplierBankDetailStatusEvent[]
   bankDetails                    SupplierBankDetail[]
+  bankAccounts                   SupplierBankAccount[]
   // SQL: CHECK suppliers_phone_check, suppliers_tin_check
   // SQL: triggers suppliers_phone_normalize
   // SQL: row-level security
@@ -512,6 +525,12 @@ model SupplierBankDetail {
   branchNameAm                   String?                   @map("branch_name_am")
   isCurrent                      Boolean                   @default(false) @map("is_current")
   replacesId                     String?                   @map("replaces_id") @db.Uuid
+  accountId                      String                    @map("account_id") @db.Uuid
+  accountHolder                  String?                   @map("account_holder")
+  bankId                         String?                   @map("bank_id") @db.Uuid
+  bankNameAm                     String?                   @map("bank_name_am")
+  account                        SupplierBankAccount       @relation(fields: [accountId, supplierId, kind], references: [id, supplierId, kind], onDelete: NoAction, onUpdate: NoAction)
+  bank                           Bank?                     @relation(fields: [bankId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   createdBy                      User                      @relation("bdCreated", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction)
   deactivatedByUser              User?                     @relation("SupplierBankDetail_deactivated_by", fields: [deactivatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
   replaces                       SupplierBankDetail?       @relation("SupplierBankDetail_replaces_id", fields: [replacesId], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -521,8 +540,12 @@ model SupplierBankDetail {
   supplierBankDetailStatusEvents SupplierBankDetailStatusEvent[]
   supplierBankDetailReplaces     SupplierBankDetail[]      @relation("SupplierBankDetail_replaces_id")
   @@unique([supplierId, version])
-  // SQL: CHECK supplier_bank_details_active_chk, supplier_bank_details_branch_chk, supplier_bank_details_currency_check, supplier_bank_details_current_verified_chk, supplier_bank_details_kind_check, supplier_bank_details_kind_chk, supplier_bank_details_number_enc_chk, supplier_bank_details_status_check
-  // SQL: unique index supplier_detail_one_current btree (supplier_id, kind) WHERE is_current
+  requestsByAccount              PaymentRequest[]          @relation("PaymentRequest_supplier_account")
+  @@unique([id, accountId])
+  @@index([accountId], map: "supplier_bank_details_account_idx")
+  // SQL: CHECK supplier_bank_details_active_chk, supplier_bank_details_bank_am_chk, supplier_bank_details_bank_id_chk, supplier_bank_details_branch_chk, supplier_bank_details_currency_check, supplier_bank_details_current_verified_chk, supplier_bank_details_holder_chk, supplier_bank_details_kind_check, supplier_bank_details_kind_chk, supplier_bank_details_number_enc_chk, supplier_bank_details_status_check
+  // SQL: unique index supplier_detail_one_current_per_account btree (account_id) WHERE is_current
+  // SQL: unique index supplier_detail_one_current_telebirr btree (supplier_id, kind) WHERE (is_current AND (kind <> 'BANK'::text))
   // SQL: triggers supplier_bank_details_entered, supplier_bank_details_guard, supplier_bank_details_no_delete, supplier_bank_details_no_truncate
   // SQL: row-level security
   @@map("supplier_bank_details")
@@ -579,6 +602,8 @@ model PaymentRequest {
   payeeType                   PayeeType                 @default(SUPPLIER) @map("payee_type")
   personPayeeId               String?                   @map("person_payee_id") @db.Uuid
   personPaymentDetailId       String?                   @map("person_payment_detail_id") @db.Uuid
+  supplierBankAccountId       String?                   @map("supplier_bank_account_id") @db.Uuid
+  personPaymentAccountId      String?                   @map("person_payment_account_id") @db.Uuid
   scheduledFor                DateTime?                 @map("scheduled_for") @db.Date
   scheduleError               String?                   @map("schedule_error")
   scheduleErrorAt             DateTime?                 @map("schedule_error_at") @db.Timestamptz(6)
@@ -622,6 +647,8 @@ model PaymentRequest {
   reconciliation              TreasuryWeek?             @relation(fields: [reconciliationId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "payment_requests_reconciliation_fkey")
   recurringTemplate           RecurringPaymentTemplate? @relation(fields: [recurringTemplateId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   bankDetail                  SupplierBankDetail?       @relation(fields: [supplierBankDetailId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  supplierBankAccountVersion  SupplierBankDetail?       @relation("PaymentRequest_supplier_account", fields: [supplierBankDetailId, supplierBankAccountId], references: [id, accountId], onDelete: NoAction, onUpdate: NoAction, map: "payment_requests_supplier_account_fk")
+  personPaymentAccountVersion PersonPaymentDetail?      @relation("PaymentRequest_person_account", fields: [personPaymentDetailId, personPaymentAccountId], references: [id, accountId], onDelete: NoAction, onUpdate: NoAction, map: "payment_requests_person_account_fk")
   supplier                    Supplier?                 @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   vatRate                     TaxVatRate?               @relation(fields: [vatRateId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   verifiedBy                  User?                     @relation("requestVerifier", fields: [verifiedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -639,17 +666,19 @@ model PaymentRequest {
   @@unique([recurringTemplateId, recurringOccurrence], map: "payment_requests_recurring_once")
   @@index([debitAccountId, status])
   @@index([debtorCompanyId, status])
-  // SQL: CHECK payment_requests_amount_input_mode_check, payment_requests_authenticator_chk, payment_requests_bank_reference_chk, payment_requests_cheque_no_chk, payment_requests_currency_check, payment_requests_debit_account_chk, payment_requests_destination_chk, payment_requests_destination_review_check, payment_requests_destination_review_chk, payment_requests_first_sent_stopped_chk, payment_requests_paid_chk, payment_requests_payee_chk, payment_requests_priority_check, payment_requests_recurring_chk, payment_requests_route_chk, payment_requests_scheduled_date_chk, payment_requests_tax_snapshot_chk, payment_requests_total_amount_check, payment_requests_verifier_chk
+  // SQL: CHECK payment_requests_amount_input_mode_check, payment_requests_authenticator_chk, payment_requests_bank_reference_chk, payment_requests_cheque_no_chk, payment_requests_currency_check, payment_requests_debit_account_chk, payment_requests_destination_chk, payment_requests_destination_review_check, payment_requests_destination_review_chk, payment_requests_first_sent_stopped_chk, payment_requests_paid_chk, payment_requests_payee_chk, payment_requests_person_account_chk, payment_requests_priority_check, payment_requests_recurring_chk, payment_requests_route_chk, payment_requests_scheduled_date_chk, payment_requests_supplier_account_chk, payment_requests_tax_snapshot_chk, payment_requests_total_amount_check, payment_requests_verifier_chk
   // SQL: unique index payment_requests_invoice_once btree (supplier_id, lower(invoice_ref)) WHERE ((invoice_ref IS NOT NULL) AND (workflow_state <> ALL (ARRAY['DRAFT'::payment_request_status, 'REJECTED'::payment_request_status, 'CANCELLED'::payment_request_status])))
   // SQL: unique index payment_requests_one_time_payee_once btree (one_time_payee_id) WHERE (one_time_payee_id IS NOT NULL)
   // SQL: index payment_requests_outstanding_idx btree (debit_account_id) WHERE (workflow_state = 'AUTHENTICATED'::payment_request_status)
+  // SQL: index payment_requests_person_account_idx btree (person_payment_account_id) WHERE (person_payment_account_id IS NOT NULL)
   // SQL: index payment_requests_person_detail_idx btree (person_payment_detail_id) WHERE (person_payment_detail_id IS NOT NULL)
   // SQL: unique index payment_requests_person_invoice_once btree (person_payee_id, lower(invoice_ref)) WHERE ((person_payee_id IS NOT NULL) AND (invoice_ref IS NOT NULL) AND (workflow_state <> ALL (ARRAY['DRAFT'::payment_request_status, 'REJECTED'::payment_request_status, 'CANCELLED'::payment_request_status])))
   // SQL: index payment_requests_person_payee_idx btree (person_payee_id) WHERE (person_payee_id IS NOT NULL)
   // SQL: index payment_requests_scheduled_due_idx btree (scheduled_for) WHERE (workflow_state = 'SCHEDULED'::payment_request_status)
+  // SQL: index payment_requests_supplier_account_idx btree (supplier_bank_account_id) WHERE (supplier_bank_account_id IS NOT NULL)
   // SQL: index payment_requests_supplier_detail_idx btree (supplier_bank_detail_id) WHERE (supplier_bank_detail_id IS NOT NULL)
   // SQL: index payment_requests_supplier_paid_idx btree (supplier_id, debtor_company_id) WHERE (workflow_state = 'PAID'::payment_request_status)
-  // SQL: triggers payment_requests_aa_sent_kept, payment_requests_active_company, payment_requests_amount_tax, payment_requests_cash_processed, payment_requests_confirmation_ends, payment_requests_debit_account_guard, payment_requests_destination_type, payment_requests_events, payment_requests_first_sent, payment_requests_funds_guard, payment_requests_guard, payment_requests_letter_issuer, payment_requests_no_delete, payment_requests_one_time_guard, payment_requests_paid_ends_review
+  // SQL: triggers payment_requests_aa_sent_kept, payment_requests_active_company, payment_requests_amount_tax, payment_requests_cash_processed, payment_requests_confirmation_ends, payment_requests_debit_account_guard, payment_requests_destination_account, payment_requests_destination_type, payment_requests_events, payment_requests_first_sent, payment_requests_funds_guard, payment_requests_guard, payment_requests_letter_issuer, payment_requests_no_delete, payment_requests_one_time_guard, payment_requests_paid_ends_review
   // SQL: row-level security
   @@map("payment_requests")
 }
@@ -981,6 +1010,8 @@ model PersonPayee {
   createdByUser             User                      @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
   paymentRequests           PaymentRequest[]
   personPaymentDetails      PersonPaymentDetail[]
+  paymentAccounts           PersonPaymentAccount[]
+  bankAccountStatusEvents   PersonPaymentDetailStatusEvent[]
   recurringPaymentTemplates RecurringPaymentTemplate[]
   @@unique([companyId, id], map: "person_payees_company_id_key")
   @@unique([companyId, idHash], map: "person_payees_id_hash_key")
@@ -1011,6 +1042,18 @@ model PersonPaymentDetail {
   branchNameAm                String?               @map("branch_name_am")
   isCurrent                   Boolean               @default(false) @map("is_current")
   replacesId                  String?               @map("replaces_id") @db.Uuid
+  accountId                   String                @map("account_id") @db.Uuid
+  accountHolder               String?               @map("account_holder")
+  bankId                      String?               @map("bank_id") @db.Uuid
+  bankNameAm                  String?               @map("bank_name_am")
+  isActive                    Boolean               @default(true) @map("is_active")
+  deactivatedAt               DateTime?             @map("deactivated_at") @db.Timestamptz(6)
+  deactivatedBy               String?               @map("deactivated_by") @db.Uuid
+  deactivationReason          String?               @map("deactivation_reason")
+  account                     PersonPaymentAccount  @relation(fields: [accountId, personId, kind], references: [id, personId, kind], onDelete: NoAction, onUpdate: NoAction)
+  bank                        Bank?                 @relation(fields: [bankId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  deactivatedByUser           User?                 @relation("PersonPaymentDetail_deactivated_by", fields: [deactivatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  statusEvents                PersonPaymentDetailStatusEvent[]
   createdByUser               User                  @relation("PersonPaymentDetail_created_by", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
   person                      PersonPayee           @relation(fields: [personId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   replaces                    PersonPaymentDetail?  @relation("PersonPaymentDetail_replaces_id", fields: [replacesId], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -1019,8 +1062,12 @@ model PersonPaymentDetail {
   personPaymentDetailReplaces PersonPaymentDetail[] @relation("PersonPaymentDetail_replaces_id")
   @@unique([personId, id], map: "person_payment_details_person_id_key")
   @@unique([personId, version])
-  // SQL: CHECK person_payment_details_branch_chk, person_payment_details_current_verified_chk, person_payment_details_kind_check, person_payment_details_kind_chk, person_payment_details_number_enc_chk, person_payment_details_status_check
-  // SQL: unique index person_detail_one_current btree (person_id, kind) WHERE is_current
+  requestsByAccount              PaymentRequest[]          @relation("PaymentRequest_person_account")
+  @@unique([id, accountId])
+  @@index([accountId], map: "person_payment_details_account_idx")
+  // SQL: CHECK person_payment_details_active_chk, person_payment_details_bank_am_chk, person_payment_details_bank_id_chk, person_payment_details_branch_chk, person_payment_details_current_verified_chk, person_payment_details_holder_chk, person_payment_details_kind_check, person_payment_details_kind_chk, person_payment_details_number_enc_chk, person_payment_details_status_check
+  // SQL: unique index person_detail_one_current_per_account btree (account_id) WHERE is_current
+  // SQL: unique index person_detail_one_current_telebirr btree (person_id, kind) WHERE (is_current AND (kind <> 'BANK'::text))
   // SQL: triggers person_payment_details_entered, person_payment_details_guard, person_payment_details_no_delete, person_payment_details_no_truncate
   // SQL: row-level security
   @@map("person_payment_details")
@@ -1053,6 +1100,12 @@ model RecurringPaymentTemplate {
   updatedAt                   DateTime                  @default(now()) @map("updated_at") @db.Timestamptz(6)
   destinationType             DestinationType?          @map("destination_type")
   destinationSetBy            String                    @map("destination_set_by") @db.Uuid
+  supplierBankAccountId       String?                   @map("supplier_bank_account_id") @db.Uuid
+  personPaymentAccountId      String?                   @map("person_payment_account_id") @db.Uuid
+  lastNotice                  String?                   @map("last_notice")
+  lastNoticeAt                DateTime?                 @map("last_notice_at") @db.Timestamptz(6)
+  supplierBankAccount         SupplierBankAccount?      @relation(fields: [supplierBankAccountId, supplierId], references: [id, supplierId], onDelete: NoAction, onUpdate: NoAction, map: "recurring_templates_supplier_account_fk")
+  personPaymentAccount        PersonPaymentAccount?     @relation(fields: [personPaymentAccountId, personPayeeId], references: [id, personId], onDelete: NoAction, onUpdate: NoAction, map: "recurring_templates_person_account_fk")
   company                     Company                   @relation(fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   createdByUser               User                      @relation("RecurringPaymentTemplate_created_by", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
   debitAccount                BankAccount               @relation(fields: [debitAccountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -1062,7 +1115,7 @@ model RecurringPaymentTemplate {
   paymentRequests             PaymentRequest[]
   recurringDestinationHistory RecurringDestinationHistory[]
   @@index([companyId], map: "recurring_templates_company_idx")
-  // SQL: CHECK recurring_payment_templates_amount_check, recurring_payment_templates_anchor_day_check, recurring_payment_templates_check, recurring_payment_templates_due_days_check, recurring_payment_templates_frequency_check, recurring_payment_templates_name_check, recurring_payment_templates_priority_check, recurring_payment_templates_route_chk
+  // SQL: CHECK recurring_payment_templates_amount_check, recurring_payment_templates_anchor_day_check, recurring_payment_templates_check, recurring_payment_templates_due_days_check, recurring_payment_templates_frequency_check, recurring_payment_templates_name_check, recurring_payment_templates_priority_check, recurring_payment_templates_route_chk, recurring_templates_bank_account_chk, recurring_templates_notice_chk
   // SQL: index recurring_templates_due_idx btree (next_date) WHERE is_active
   // SQL: row-level security
   @@map("recurring_payment_templates")
@@ -1100,6 +1153,8 @@ model SupplierBankDetailStatusEvent {
   openRequests Json               @default(dbgenerated("'{}'::jsonb")) @map("open_requests")
   actorId      String             @map("actor_id") @db.Uuid
   occurredAt   DateTime           @default(dbgenerated("clock_timestamp()")) @map("occurred_at") @db.Timestamptz(6)
+  accountId    String?            @map("account_id") @db.Uuid
+  account      SupplierBankAccount? @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   actor        User               @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   detail       SupplierBankDetail @relation(fields: [detailId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   supplier     Supplier           @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -1172,6 +1227,7 @@ model RecurringDestinationHistory {
   personPayeeId   String?                  @map("person_payee_id") @db.Uuid
   paymentMethod   PaymentMethod            @map("payment_method")
   destinationType DestinationType?         @map("destination_type")
+  bankAccountId   String?                  @map("bank_account_id") @db.Uuid
   setBy           String                   @map("set_by") @db.Uuid
   setAt           DateTime                 @default(dbgenerated("clock_timestamp()")) @map("set_at") @db.Timestamptz(6)
   setByUser       User                     @relation(fields: [setBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -1193,8 +1249,11 @@ model LetterAsset {
   height         Int
   uploadedBy     String   @map("uploaded_by") @db.Uuid
   uploadedAt     DateTime @default(dbgenerated("clock_timestamp()")) @map("uploaded_at") @db.Timestamptz(6)
-  company        Company  @relation(fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  company        Company  @relation("LetterAsset_company", fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   uploadedByUser User     @relation(fields: [uploadedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  letterheadOf   Company[] @relation("Company_letterhead")
+  footerOf       Company[] @relation("Company_letter_footer")
+  @@unique([id, companyId])
   // SQL: CHECK letter_assets_height_check, letter_assets_mime_type_check, letter_assets_object_key_check, letter_assets_sha256_check, letter_assets_size_bytes_check, letter_assets_width_check
   // SQL: triggers letter_assets_kept
   // SQL: row-level security
@@ -1247,7 +1306,7 @@ model LetterTemplate {
   version          Int
   status           String               @default("DRAFT")
   layout           Json
-  wordingVersionId String               @map("wording_version_id") @db.Uuid
+  wordingVersionId String?              @map("wording_version_id") @db.Uuid
   paper            String               @default("A4")
   createdBy        String               @map("created_by") @db.Uuid
   createdAt        DateTime             @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
@@ -1257,14 +1316,24 @@ model LetterTemplate {
   retiredBy        String?              @map("retired_by") @db.Uuid
   retiredAt        DateTime?            @map("retired_at") @db.Timestamptz(6)
   retiredReason    String?              @map("retired_reason")
+  name             String
+  description      String?
+  revision         Int                  @default(1)
+  updatedBy        String?              @map("updated_by") @db.Uuid
+  updatedAt        DateTime?            @map("updated_at") @db.Timestamptz(6)
+  deletedBy        String?              @map("deleted_by") @db.Uuid
+  deletedAt        DateTime?            @map("deleted_at") @db.Timestamptz(6)
   approvedByUser   User?                @relation("LetterTemplate_approved_by", fields: [approvedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
   company          Company              @relation(fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   createdByUser    User                 @relation("LetterTemplate_created_by", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
   retiredByUser    User?                @relation("LetterTemplate_retired_by", fields: [retiredBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  wordingVersion   LetterWordingVersion @relation(fields: [wordingVersionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  updatedByUser    User?                @relation("LetterTemplate_updated_by", fields: [updatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  deletedByUser    User?                @relation("LetterTemplate_deleted_by", fields: [deletedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  wordingVersion   LetterWordingVersion? @relation(fields: [wordingVersionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   transferLetters  TransferLetter[]
   @@unique([companyId, version])
-  // SQL: CHECK letter_templates_approval_chk, letter_templates_layout_check, letter_templates_paper_check, letter_templates_retired_chk, letter_templates_status_check, letter_templates_two_people_chk, letter_templates_version_check
+  // SQL: CHECK letter_templates_approval_chk, letter_templates_deleted_chk, letter_templates_description_chk, letter_templates_layout_check, letter_templates_name_chk, letter_templates_paper_check, letter_templates_retired_chk, letter_templates_retired_deleted_chk, letter_templates_revision_chk, letter_templates_status_check, letter_templates_two_people_chk, letter_templates_updated_chk, letter_templates_version_check
+  // SQL: unique index letter_templates_name_key btree (company_id, lower(name)) WHERE (deleted_at IS NULL)
   // SQL: unique index letter_templates_one_approved btree (company_id) WHERE (status = 'APPROVED'::text)
   // SQL: triggers letter_templates_kept, letter_templates_no_truncate
   // SQL: row-level security
@@ -1287,8 +1356,8 @@ model LetterWordingVersion {
   proposedByUser  User?            @relation("LetterWordingVersion_proposed_by", fields: [proposedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
   letterTemplates LetterTemplate[]
   transferLetters TransferLetter[]
-  // SQL: CHECK letter_wording_approved_chk, letter_wording_two_people_chk, letter_wording_versions_status_check, letter_wording_versions_version_check
-  // SQL: unique index letter_wording_one_approved btree ((true)) WHERE (status = 'APPROVED'::text)
+  // SQL: CHECK letter_wording_approved_chk, letter_wording_retired_chk, letter_wording_two_people_chk, letter_wording_versions_status_check, letter_wording_versions_version_check
+  // SQL: unique index letter_wording_one_current btree ((true)) WHERE (status = 'CURRENT'::text)
   // SQL: triggers letter_wording_kept
   // SQL: row-level security
   @@map("letter_wording_versions")
@@ -1408,4 +1477,64 @@ enum TreasuryWeekStatus {
   RECONCILING
   LOCKED
   @@map("treasury_week_status")
+}
+
+// ABIG-PMS Phase 3 (20261128000000_vendor_bank_accounts): a payee's accounts, each with its versions in supplier_bank_details / person_payment_details.
+model SupplierBankAccount {
+  id           String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  supplierId   String                          @map("supplier_id") @db.Uuid
+  kind         String
+  createdById  String?                         @map("created_by") @db.Uuid
+  createdAt    DateTime                        @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  supplier     Supplier                        @relation(fields: [supplierId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdBy    User?                           @relation("SupplierBankAccount_created_by", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  versions     SupplierBankDetail[]
+  statusEvents SupplierBankDetailStatusEvent[]
+  recurringTemplates RecurringPaymentTemplate[]
+  @@unique([id, supplierId, kind])
+  @@unique([id, supplierId])
+  @@index([supplierId], map: "supplier_bank_accounts_supplier_idx")
+  // SQL: CHECK supplier_bank_accounts_kind_check
+  // SQL: triggers supplier_bank_accounts_no_delete, supplier_bank_accounts_no_truncate
+  // SQL: row-level security
+  @@map("supplier_bank_accounts")
+}
+model PersonPaymentAccount {
+  id           String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  personId     String                           @map("person_id") @db.Uuid
+  kind         String
+  createdById  String?                          @map("created_by") @db.Uuid
+  createdAt    DateTime                         @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  person       PersonPayee                      @relation(fields: [personId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdBy    User?                            @relation("PersonPaymentAccount_created_by", fields: [createdById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  versions     PersonPaymentDetail[]
+  statusEvents PersonPaymentDetailStatusEvent[]
+  recurringTemplates RecurringPaymentTemplate[]
+  @@unique([id, personId, kind])
+  @@unique([id, personId])
+  @@index([personId], map: "person_payment_accounts_person_idx")
+  // SQL: CHECK person_payment_accounts_kind_check
+  // SQL: triggers person_payment_accounts_no_delete, person_payment_accounts_no_truncate
+  // SQL: row-level security
+  @@map("person_payment_accounts")
+}
+model PersonPaymentDetailStatusEvent {
+  id           String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  detailId     String               @map("detail_id") @db.Uuid
+  personId     String               @map("person_id") @db.Uuid
+  accountId    String               @map("account_id") @db.Uuid
+  action       String
+  reason       String
+  openRequests Json                 @default(dbgenerated("'{}'::jsonb")) @map("open_requests")
+  actorId      String               @map("actor_id") @db.Uuid
+  occurredAt   DateTime             @default(dbgenerated("clock_timestamp()")) @map("occurred_at") @db.Timestamptz(6)
+  detail       PersonPaymentDetail  @relation(fields: [detailId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  person       PersonPayee          @relation(fields: [personId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  account      PersonPaymentAccount @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  actor        User                 @relation("PersonPaymentDetailStatusEvent_actor", fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([personId, occurredAt], map: "person_payment_detail_status_events_person_idx")
+  // SQL: CHECK person_payment_detail_status_events_action_check, person_payment_detail_status_events_reason_check
+  // SQL: triggers person_payment_detail_status_events_no_change, person_payment_detail_status_events_no_truncate
+  // SQL: row-level security
+  @@map("person_payment_detail_status_events")
 }

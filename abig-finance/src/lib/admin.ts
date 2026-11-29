@@ -89,6 +89,7 @@ export const NOTIFICATION_EVENTS: Record<string, string> = {
   USER_LOCKED: "Account locked", PASSWORD_RESET_COMPLETED: "Password reset completed",
   COMPANY_DEACTIVATED: "Company deactivated with a person", ACCOUNT_DEACTIVATED: "Account deactivated", ACCOUNT_REACTIVATED: "Account reactivated",
   SUPPLIER_BANK_DETAILS_DEACTIVATED: "Supplier bank details deactivated", SUPPLIER_BANK_DETAILS_REACTIVATED: "Supplier bank details reactivated",
+  PERSON_BANK_DETAILS_DEACTIVATED: "Person's bank account deactivated",
 };
 export const RETRYABLE = new Set(["DEAD", "NO_RECIPIENTS"]);
 

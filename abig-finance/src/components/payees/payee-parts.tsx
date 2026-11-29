@@ -17,7 +17,7 @@ export function PayeeTabs({ active, suppliers, people }: { active: "suppliers" |
 export const Section = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="mt-4"><h3 className="m-0 mb-2 text-base">{title}</h3>{children}</section>;
 
 /** label is plain text for dialogs; display, when given, is what the list shows instead (for example the account number with its eye button). */
-export interface VersionItem { id: string; version: number; label: string; display?: React.ReactNode; status: string | null; is_current: boolean; shared?: boolean | null; branch?: string | null; created_by: string; entered_by?: string | null; created_at?: Date; rejection_reason: string | null; is_active?: boolean; deactivation_reason?: string | null }
+export interface VersionItem { id: string; version: number; label: string; display?: React.ReactNode; status: string | null; is_current: boolean; shared?: boolean | null; branch?: string | null; created_by: string; entered_by?: string | null; created_at?: Date; rejection_reason: string | null; is_active?: boolean; deactivation_reason?: string | null; /** Bank account versions: deactivated and reactivated as a whole account, under Bank accounts. */ noActivation?: boolean }
 /** Deactivating and reactivating a version (supplier bank details). Deactivating: whoever manages the supplier or verifies; reactivating: verifiers only. */
 export interface VersionActivation { canDeactivate: boolean; canReactivate: boolean; deactivate: (f: FormData) => Promise<void>; reactivate: (f: FormData) => Promise<void> }
 /**
@@ -37,12 +37,12 @@ export function VersionList({ versions, userId, activation }: { versions: Versio
           {v.shared && v.is_current && <p role="note" className="note m-0 mt-1">This number is already recorded for another payee or account.</p>}
           {v.rejection_reason && <p className="m-0 mt-1 text-muted-foreground">Rejected: {v.rejection_reason}</p>}
           {v.is_active === false && <p className="m-0 mt-1 text-muted-foreground">Deactivated: {v.deactivation_reason}. No new payment can use these details; requests that already name them keep them and need active details before they are paid.</p>}
-          {activation && (v.is_current || (v.status !== "REJECTED" && v.status !== "SUPERSEDED")) && v.is_active !== false && activation.canDeactivate && (
+          {activation && !v.noActivation && (v.is_current || (v.status !== "REJECTED" && v.status !== "SUPERSEDED")) && v.is_active !== false && activation.canDeactivate && (
             <div className="mt-2"><ConfirmDialog title={`Deactivate version ${v.version}?`} description={`${v.label}. No new payment can use these details. Requests that already name them are not changed, cancelled or rejected; they cannot go on to payment until active details are chosen.`} confirmLabel="Deactivate" cancelLabel="Keep them" destructive action={activation.deactivate} fields={{ id: v.id }} trigger={<Button size="sm" variant="outline">Deactivate</Button>}>
               <label className="f">Reason (required)<textarea name="reason" rows={2} required minLength={3} /></label>
             </ConfirmDialog></div>
           )}
-          {activation && v.is_active === false && v.is_current && activation.canReactivate && v.created_by !== userId && (
+          {activation && !v.noActivation && v.is_active === false && v.is_current && activation.canReactivate && v.created_by !== userId && (
             <div className="mt-2"><ConfirmDialog title={`Reactivate version ${v.version}?`} description={`${v.label}. Payments can use them again.`} confirmLabel="Reactivate" cancelLabel="Leave inactive" action={activation.reactivate} fields={{ id: v.id }} trigger={<Button size="sm" variant="outline">Reactivate</Button>}>
               <label className="f">Why can they be used again? (required)<textarea name="note" rows={2} required minLength={3} /></label>
             </ConfirmDialog></div>

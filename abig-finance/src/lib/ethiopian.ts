@@ -25,9 +25,50 @@ export function toEthiopian(iso: string): EthiopianDate {
 /** An Ethiopian year is a leap year (Pagume has 6 days) when year mod 4 is 3. */
 export const isEthiopianLeap = (year: number) => mod(year, 4) === 3;
 
+/** A scale word: the word for 10^power (power 3 is a thousand, 6 a million, 9 a billion, 12 a trillion, 15 a quadrillion, ...). */
+export interface WordingScale { power: number; word: string }
+/**
+ * A wording version's entries. `scales` lists the scale words from 10^3 upwards without a gap (20261127000200_letter_wording_scales); versions saved before
+ * it have `thousand`, `million` and `billion` instead, read as the scales 10^3, 10^6 and (when given) 10^9.
+ */
 export interface Wording {
-  months: string[]; date: string; ones: string[]; tens: string[]; teen: string; hundred: string; thousand: string; million: string; billion: string | null;
+  months: string[]; date: string; ones: string[]; tens: string[]; teen: string; hundred: string; scales?: WordingScale[];
+  thousand?: string; million?: string; billion?: string | null;
   birr: string; santimPrefix: string; santim: string; closing: string; branchSuffix: string; headOffice: string;
+}
+
+/** The English name of a scale, for messages and labels only (the letter prints the wording's own word). */
+const SCALE_NAMES = ["", "thousand", "million", "billion", "trillion", "quadrillion", "quintillion", "sextillion", "septillion", "octillion", "nonillion", "decillion"];
+export const scaleName = (power: number) => SCALE_NAMES[power / 3] ?? `10^${power}`;
+
+/** The scales of a wording version: its list, or the legacy thousand / million / billion words. */
+export function wordingScales(w: Pick<Wording, "scales" | "thousand" | "million" | "billion">): WordingScale[] {
+  if (Array.isArray(w.scales)) return w.scales;
+  return ([[3, w.thousand], [6, w.million], [9, w.billion]] as [number, string | null | undefined][]).filter(([, x]) => !!x && x.trim() !== "").map(([power, word]) => ({ power, word: word! }));
+}
+/** The highest power reached without a gap from 10^3 (0 when there is no thousand word). */
+export function scaleTop(scales: WordingScale[]): number {
+  let top = 0;
+  for (const s of scales) { if (s.power !== top + 3) break; top += 3; }
+  return top;
+}
+/** The largest whole birr amount the scales can write: 10^(top + 3) - 1. */
+export const scaleLimit = (scales: WordingScale[]): bigint => 10n ** BigInt(scaleTop(scales) + 3) - 1n;
+
+/** Why a list of scales cannot be saved, or null. The database checks the same (letter_wording_check). */
+export function scaleProblem(scales: WordingScale[]): string | null {
+  if (scales.length === 0) return "Give at least the word for a thousand (10^3).";
+  if (scales.length > 33) return "At most 33 scales (up to 10^99) are supported.";
+  const seen = new Set<string>();
+  for (const [i, s] of scales.entries()) {
+    if (!Number.isInteger(s.power) || s.power !== 3 * (i + 1)) return `The scales go up in powers of 10^3 from 10^3, in order and without a gap: 10^${3 * (i + 1)} (${scaleName(3 * (i + 1))}) was expected, 10^${s.power} was given.`;
+    const word = s.word.trim();
+    if (!word) return `The scale 10^${s.power} (${scaleName(s.power)}) needs its word.`;
+    if (word.length > 60) return `The word for 10^${s.power} (${scaleName(s.power)}) is longer than 60 characters.`;
+    if (seen.has(word.toLowerCase())) return `The word "${word}" is given for two scales.`;
+    seen.add(word.toLowerCase());
+  }
+  return null;
 }
 
 /** `ቀን፡ ህዳር 12 ቀን 2019 ዓ.ም` from the wording's date pattern: day without a leading zero (04 §8). */
@@ -44,27 +85,31 @@ function below1000(n: number, w: Wording): string[] {
   else { if (t) out.push(w.tens[t]); if (o) out.push(w.ones[o]); }
   return out;
 }
-function wholeWords(n: number, w: Wording): string[] {
-  if (n >= 1_000_000_000) {
-    if (!w.billion) throw new Error("The wording has no word for a billion (Finance to supply, 04 §8); amounts of a billion birr or more cannot be written.");
+/** A whole number of birr in words, in groups of three digits, each followed by its scale word. Refused, never shortened, when a group has no scale word. */
+function wholeWords(n: bigint, w: Wording): string[] {
+  const scales = wordingScales(w), top = scaleTop(scales), limit = scaleLimit(scales);
+  if (n > limit) {
+    const needed = 3 * Math.floor((n.toString().length - 1) / 3);
+    throw new Error(`The amount cannot be written in words: the standard wording has no word for a ${scaleName(top + 3)} (10^${top + 3})${needed > top + 3 ? ` or higher (this amount needs 10^${needed})` : ""}. `
+      + `Its scales reach ${groupDigits(limit.toString())}.99 birr${top ? ` (highest: ${scaleName(top)}, 10^${top})` : ""}. Add the next scale under Letter templates, Standard wording.`);
   }
-  const out: string[] = [];
-  const parts: [number, string | null][] = [[1_000_000_000, w.billion], [1_000_000, w.million], [1_000, w.thousand], [1, null]];
-  let rest = n;
-  for (const [unit, word] of parts) {
-    const q = div(rest, unit); rest -= q * unit;
-    if (!q) continue;
-    out.push(...below1000(q, w)); if (word) out.push(word);
+  const word = new Map(scales.map((x) => [x.power, x.word]));
+  const out: string[] = [], digits = n.toString();
+  for (let end = digits.length, power = 0; end > 0; end -= 3, power += 3) {
+    const group = Number(digits.slice(Math.max(0, end - 3), end));
+    if (!group) continue;
+    out.unshift(...below1000(group, w), ...(power ? [word.get(power)!] : []));
   }
   return out;
 }
+const groupDigits = (d: string) => d.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
 /** An amount ("1234.56", at most two decimals) in words: `… ብር ከሃያ ሁለት ሳንቲም ብቻ`, or `… ብር ብቻ` without santim (04 §8 †). */
 export function amountInWords(amount: string, w: Wording): string {
-  const m = /^(\d{1,15})(?:\.(\d{1,2}))?$/.exec(amount.trim());
+  const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(amount.trim());
   if (!m) throw new Error(`not an amount with at most two decimals: ${amount}`);
-  const birr = Number(m[1]), santim = Number((m[2] ?? "0").padEnd(2, "0"));
-  if (birr === 0 && santim === 0) throw new Error("the amount is zero");
+  const birr = BigInt(m[1]), santim = Number((m[2] ?? "0").padEnd(2, "0"));
+  if (birr === 0n && santim === 0) throw new Error("the amount is zero");
   const words = birr ? [...wholeWords(birr, w), w.birr] : [];
   if (santim) words.push(w.santimPrefix + below1000(santim, w).join(" "), w.santim);
   words.push(w.closing);

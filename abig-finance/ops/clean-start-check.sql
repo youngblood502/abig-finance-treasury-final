@@ -17,8 +17,8 @@ UNION ALL SELECT 'notifications waiting', count(*) FROM notification_outbox
 UNION ALL SELECT 'accounts with a balance or a reservation', count(*) FROM company_bank_accounts WHERE current_balance <> 0 OR reserved_balance <> 0
 UNION ALL SELECT 'demo users (@abig.test)', count(*) FROM users WHERE email LIKE '%@abig.test'
 UNION ALL SELECT 'seed companies (fixed test ids c0000000-…)', count(*) FROM companies WHERE id::text LIKE 'c0000000-0000-4000-8000-%'
-UNION ALL SELECT 'role holding a permission it may never hold, or the wording permissions outside the Finance Manager role', count(*) FROM role_permissions rp JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id
-   WHERE p.code IN ('user:manage','company:manage') OR (p.code LIKE 'letter_wording:%' AND r.code <> 'FINANCE_MANAGER')
+UNION ALL SELECT 'role holding a permission it may never hold', count(*) FROM role_permissions rp JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id
+   WHERE p.code IN ('user:manage','company:manage')   -- the letter wording permissions were removed by 20261127000100_standard_letter_wording
 UNION ALL SELECT 'active system administrators (must be at least 1; recorded)', count(*) FROM users WHERE is_system_admin AND is_active
 UNION ALL SELECT 'migrations applied (recorded)', count(*) FROM schema_migrations
 UNION ALL SELECT 'approved master data: companies (recorded)', count(*) FROM companies

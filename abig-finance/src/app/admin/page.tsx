@@ -6,6 +6,7 @@ import { CompanyPanel, RolePanel, SecretNotice } from "@/components/admin/admin-
 import { CompanyStatusBadge } from "@/components/admin/company-status";
 import { CompanyMark } from "@/components/company-mark";
 import { currentLogos } from "@/lib/company-logo";
+import { letterConfig } from "@/lib/letter-templates";
 import { TabLinks } from "@/components/layout/tab-links";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,10 +48,10 @@ async function People({ uid }: { uid: string }) {
 }
 
 async function Companies({ uid }: { uid: string }) {
-  const { companies, logos } = await withUser(uid, async (tx) => ({ companies: await companyList(tx), logos: await currentLogos(tx) }));
+  const { companies, logos, letters } = await withUser(uid, async (tx) => ({ companies: await companyList(tx), logos: await currentLogos(tx), letters: new Map((await letterConfig(tx)).map((l) => [l.company_id, l])) }));
   const columns: DataColumn[] = [{ key: "logo", header: "Logo" }, { key: "name", header: "Company", primary: true, sortable: true }, { key: "code", header: "Code", sortable: true }, { key: "tin", header: "TIN" }, { key: "phone", header: "Phone" }, { key: "status", header: "Status" }, { key: "open", header: "" }];
   const rows: DataRow[] = companies.map((c) => ({ id: c.id, search: `${c.legal_name} ${c.code} ${c.tin_number ?? ""}`, sort: { name: c.legal_name, code: c.code }, filters: { status: companyStatus(c) },
-    cells: { logo: <CompanyMark companyId={c.id} code={c.code} logo={logos.get(c.id) ?? null} size={32} />, name: <b>{c.legal_name}</b>, code: c.code, tin: c.tin_number ?? "", phone: c.phone ?? "", status: <CompanyStatusBadge c={c} />, open: <CompanyPanel c={c} logo={logos.get(c.id) ?? null} /> } }));
+    cells: { logo: <CompanyMark companyId={c.id} code={c.code} logo={logos.get(c.id) ?? null} size={32} />, name: <b>{c.legal_name}</b>, code: c.code, tin: c.tin_number ?? "", phone: c.phone ?? "", status: <CompanyStatusBadge c={c} />, open: <CompanyPanel c={c} logo={logos.get(c.id) ?? null} letters={letters.get(c.id) ?? null} /> } }));
   return <Panel><DataTable caption="Companies" columns={columns} rows={rows} searchable filters={[{ key: "status", label: "Status", options: [{ value: "ACTIVE", label: "Active" }, { value: "SETUP_REQUIRED", label: "Setup required" }, { value: "INACTIVE", label: "Inactive" }] }]} emptyMessage="No companies yet." /></Panel>;
 }
 

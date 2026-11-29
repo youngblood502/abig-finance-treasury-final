@@ -143,8 +143,10 @@ describe("routes (01 section 2)", () => {
   });
   it("recurring payments: each kind generates drafts to the current details of that kind; a prohibited one is not saved, nor kept past the check", async () => {
     await tx(async (c) => {
-      const save = (t: string | null, m = "TRANSFER", a = AWASH, payee: Payee = "SUPPLIER") => [null, ASKU, "Rent", payee, payee === "SUPPLIER" ? supplier : person, a, m, 100, false, "MONTHLY", (new Date(Date.now() + 864e5)).toISOString().slice(0, 10), null, 0, "NORMAL", null, t];
-      await actAs(c, user.meron); const sql = "SELECT recurring_template_save($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::date,$12::date,$13,$14,$15,$16)";
+      // Phase 4: a bank transfer names the payee's bank account, chosen explicitly.
+      const acct = { SUPPLIER: (await rows(c, "SELECT account_id a FROM supplier_bank_details WHERE id = $1", [sBank]))[0].a, PERSON: (await rows(c, "SELECT account_id a FROM person_payment_details WHERE id = $1", [pBank]))[0].a };
+      const save = (t: string | null, m = "TRANSFER", a = AWASH, payee: Payee = "SUPPLIER") => [null, ASKU, "Rent", payee, payee === "SUPPLIER" ? supplier : person, a, m, 100, false, "MONTHLY", (new Date(Date.now() + 864e5)).toISOString().slice(0, 10), null, 0, "NORMAL", null, t, t === "BANK_ACCOUNT" && (m === "TRANSFER" || m === "TELEBIRR") ? acct[payee] : null];
+      await actAs(c, user.meron); const sql = "SELECT recurring_template_save($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::date,$12::date,$13,$14,$15,$16,$17)";
       expect(await fails(c, sql, save("TELEBIRR_MOBILE"))).toMatch(/cannot go to a Telebirr mobile number/); expect(await fails(c, sql, save(null))).toMatch(/choose where the payment goes/); expect(await fails(c, sql, save("BANK_ACCOUNT", "CASH", cash))).toMatch(/have no destination/);
       const ids: Record<string, string> = {};
       for (const [k, t, m, a, p] of [["sb", "BANK_ACCOUNT", "TRANSFER", AWASH, "SUPPLIER"], ["sc", "TELEBIRR_SHORT_CODE", "TRANSFER", AWASH, "SUPPLIER"], ["pm", "TELEBIRR_MOBILE", "TELEBIRR", wallet, "PERSON"], ["cash", null, "CASH", cash, "PERSON"]] as const) ids[k] = (await rows(c, sql + " AS id", save(t, m, a, p)))[0].id;
