@@ -32,11 +32,11 @@ export const SHARED_REQUESTS_NOTE = "These count only the requests you can see. 
 export const scopeName = (company: string | null, companies: { id: string; name: string }[]) => companies.find((c) => c.id === company)?.name ?? null;
 
 export interface AccountRow {
-  id: string; account_label: string; account_kind: string; wallet_phone: string | null; bank_name: string | null; account_last4: string | null; is_active: boolean;
+  id: string; account_label: string; account_kind: string; wallet_phone: string | null; wallet_short_code: string | null; bank_name: string | null; account_last4: string | null; is_active: boolean;
   current_balance: string; reserved_balance: string; available_balance: string; shortfall_amount: string; balance_updated_at: Date | null; companies: string[];
 }
 export const accountRows = (tx: Tx, company: string | null) => tx.q<AccountRow>(
-  `SELECT a.id, a.account_label, a.account_kind::text AS account_kind, a.wallet_phone, b.name AS bank_name, a.account_last4, a.is_active, a.current_balance, a.reserved_balance, a.available_balance, a.shortfall_amount, a.balance_updated_at,
+  `SELECT a.id, a.account_label, a.account_kind::text AS account_kind, app_wallet_phone(a.id) AS wallet_phone, app_wallet_short_code(a.id) AS wallet_short_code, b.name AS bank_name, a.account_last4, a.is_active, a.current_balance, a.reserved_balance, a.available_balance, a.shortfall_amount, a.balance_updated_at,
           COALESCE((SELECT array_agg(c.legal_name ORDER BY g.is_owner DESC, c.legal_name) FROM company_bank_account_access g JOIN companies c ON c.id = g.company_id WHERE g.account_id = a.id AND g.revoked_at IS NULL), '{}') AS companies
      FROM company_bank_accounts a LEFT JOIN banks b ON b.id = a.bank_id WHERE ${accountInCompany("a.id", "$1")} ORDER BY a.account_label`, [company]);
 
@@ -75,3 +75,88 @@ export const weekOutflow = async (tx: Tx, company: string | null) => (await tx.q
   `SELECT COALESCE(sum(total_amount), 0) AS total, count(*)::int AS n FROM payment_requests
     WHERE workflow_state IN ('AUTHENTICATED','PAID') AND authenticated_at >= (week_monday(addis_day(now()))::timestamp AT TIME ZONE 'Africa/Addis_Ababa')
       AND ($1::uuid IS NULL OR debtor_company_id = $1)`, [company]))[0];
+
+// ---------- The financial overview (charts and activity lists) ----------
+// Every query below reads through row-level security exactly as the ones above, follows the company switcher's choice ($1), and shows a payee
+// or a person's name only for the person's own companies (as the requests list does), so a group reporter sees amounts and states, never who was paid.
+
+const MEMBER = "r.debtor_company_id IN (SELECT app_member_companies())";
+/** How many months the activity chart covers, the current one included. */
+export const ACTIVITY_MONTHS = 6;
+
+export interface MonthActivity { month: string; submitted_n: number; submitted_amount: string; authenticated_n: number; authenticated_amount: string; paid_n: number; paid_amount: string }
+/**
+ * Per calendar month (Addis Ababa: withUser sets the session time zone), for the last ACTIVITY_MONTHS months:
+ *   submitted     requests first submitted that month (their first SUBMIT event; a later resubmission does not count again), at their current total;
+ *   authenticated requests authenticated that month that are still Authenticated or Paid (debited in the system; the bank has not necessarily paid);
+ *   paid          requests confirmed Paid that month by reconciliation against the bank statement.
+ * Counted on the server: one row per month, never the requests themselves.
+ */
+export const monthlyActivity = (tx: Tx, company: string | null) => tx.q<MonthActivity>(
+  `WITH months AS (SELECT generate_series(date_trunc('month', now()) - make_interval(months => ${ACTIVITY_MONTHS - 1}), date_trunc('month', now()), interval '1 month') AS m),
+        firsts AS (SELECT r.id, r.total_amount, min(e.occurred_at) AS at FROM payment_requests r JOIN approval_events e ON e.request_id = r.id AND e.action = 'SUBMIT'
+                    WHERE $1::uuid IS NULL OR r.debtor_company_id = $1 GROUP BY r.id, r.total_amount),
+        debited AS (SELECT r.total_amount, r.workflow_state, r.authenticated_at, r.paid_at FROM payment_requests r
+                    WHERE r.workflow_state IN ('AUTHENTICATED','PAID') AND ($1::uuid IS NULL OR r.debtor_company_id = $1))
+   SELECT to_char(m.m, 'YYYY-MM') AS month,
+          (SELECT count(*) FROM firsts f WHERE date_trunc('month', f.at) = m.m)::int AS submitted_n,
+          (SELECT COALESCE(sum(f.total_amount), 0) FROM firsts f WHERE date_trunc('month', f.at) = m.m) AS submitted_amount,
+          (SELECT count(*) FROM debited d WHERE date_trunc('month', d.authenticated_at) = m.m)::int AS authenticated_n,
+          (SELECT COALESCE(sum(d.total_amount), 0) FROM debited d WHERE date_trunc('month', d.authenticated_at) = m.m) AS authenticated_amount,
+          (SELECT count(*) FROM debited d WHERE d.workflow_state = 'PAID' AND date_trunc('month', d.paid_at) = m.m)::int AS paid_n,
+          (SELECT COALESCE(sum(d.total_amount), 0) FROM debited d WHERE d.workflow_state = 'PAID' AND date_trunc('month', d.paid_at) = m.m) AS paid_amount
+     FROM months m ORDER BY m.m`, [company]);
+
+export interface Obligation { kind: "DUE" | "SCHEDULED"; request_id: string; request_no: string; company: string; payee: string | null; date: string; amount: string; seq: number | null; workflow_state: string }
+/** How many upcoming obligations the dashboard lists; the totals above the list cover them all. */
+export const OBLIGATION_LIMIT = 8;
+/**
+ * What is coming up in the next 30 days (and anything already overdue):
+ *   DUE        installments of requests that hold reserved funds (Reserved or Verified), by due date: money committed, not yet paid;
+ *   SCHEDULED  scheduled requests by the date they are submitted automatically: nothing is reserved for them yet.
+ */
+export const upcomingObligations = (tx: Tx, company: string | null) => tx.q<Obligation>(
+  `SELECT * FROM (
+     SELECT 'DUE' AS kind, r.id AS request_id, r.request_no, c.legal_name AS company, CASE WHEN ${MEMBER} THEN COALESCE(s.legal_name, p.full_name, ot.full_name) END AS payee,
+            i.due_date::text AS date, i.amount, i.seq, r.workflow_state::text AS workflow_state
+       FROM payment_installments i JOIN payment_requests r ON r.id = i.request_id JOIN companies c ON c.id = r.debtor_company_id
+       LEFT JOIN suppliers s ON s.id = r.supplier_id LEFT JOIN person_payees p ON p.id = r.person_payee_id LEFT JOIN one_time_payees ot ON ot.id = r.one_time_payee_id
+      WHERE r.workflow_state IN ('RESERVED','VERIFIED') AND i.due_date <= current_date + 30 AND ($1::uuid IS NULL OR r.debtor_company_id = $1)
+     UNION ALL
+     SELECT 'SCHEDULED', r.id, r.request_no, c.legal_name, CASE WHEN ${MEMBER} THEN COALESCE(s.legal_name, p.full_name, ot.full_name) END,
+            r.scheduled_for::text, r.total_amount, NULL, r.workflow_state::text
+       FROM payment_requests r JOIN companies c ON c.id = r.debtor_company_id
+       LEFT JOIN suppliers s ON s.id = r.supplier_id LEFT JOIN person_payees p ON p.id = r.person_payee_id LEFT JOIN one_time_payees ot ON ot.id = r.one_time_payee_id
+      WHERE r.workflow_state = 'SCHEDULED' AND r.scheduled_for <= current_date + 30 AND ($1::uuid IS NULL OR r.debtor_company_id = $1)
+   ) x ORDER BY date, request_no, seq NULLS FIRST`, [company]);
+
+export interface RecentRequest { id: string; request_no: string; company: string; payee: string | null; total_amount: string; workflow_state: string; created_at: Date }
+export const RECENT_LIMIT = 6;
+/** The newest requests the person can see. */
+export const recentRequests = (tx: Tx, company: string | null) => tx.q<RecentRequest>(
+  `SELECT r.id, r.request_no, c.legal_name AS company, CASE WHEN ${MEMBER} THEN COALESCE(s.legal_name, p.full_name, ot.full_name) END AS payee, r.total_amount, r.workflow_state::text AS workflow_state, r.created_at
+     FROM payment_requests r JOIN companies c ON c.id = r.debtor_company_id
+     LEFT JOIN suppliers s ON s.id = r.supplier_id LEFT JOIN person_payees p ON p.id = r.person_payee_id LEFT JOIN one_time_payees ot ON ot.id = r.one_time_payee_id
+    WHERE $1::uuid IS NULL OR r.debtor_company_id = $1 ORDER BY r.created_at DESC LIMIT ${RECENT_LIMIT}`, [company]);
+
+export interface Decision { request_id: string; request_no: string; company: string; action: string; actor: string | null; amount: string; occurred_at: Date }
+/**
+ * The latest workflow decisions on requests the person can see (approval_events, which row-level security limits to visible requests). Who decided shows
+ * only for the person's own companies; reasons are left to the request's page.
+ */
+export const recentDecisions = (tx: Tx, company: string | null) => tx.q<Decision>(
+  `SELECT r.id AS request_id, r.request_no, c.legal_name AS company, e.action, CASE WHEN ${MEMBER} THEN u.full_name END AS actor, r.total_amount AS amount, e.occurred_at
+     FROM approval_events e JOIN payment_requests r ON r.id = e.request_id JOIN companies c ON c.id = r.debtor_company_id LEFT JOIN users u ON u.id = e.actor_id
+    WHERE e.action IN ('SUBMIT','VERIFY','AUTHORIZE','RETURN','REJECT','CANCEL') AND ($1::uuid IS NULL OR r.debtor_company_id = $1)
+    ORDER BY e.occurred_at DESC, e.id DESC LIMIT ${RECENT_LIMIT}`, [company]);
+export const DECISION_LABEL: Record<string, string> = { SUBMIT: "Submitted", VERIFY: "Verified", AUTHORIZE: "Authenticated", RETURN: "Returned", REJECT: "Rejected", CANCEL: "Cancelled" };
+
+/** The workflow states in the order a request moves through them, then the two ends. The chart never merges states. */
+export const STATE_ORDER = ["DRAFT", "SCHEDULED", "RESERVED", "VERIFIED", "AUTHENTICATED", "PAID", "REJECTED", "CANCELLED"];
+
+/** One account's last recorded balance split into what is reserved, what the minimum buffer keeps, and what is still available. */
+export function cashParts(a: { current_balance: string | number; reserved_balance: string | number; available_balance: string | number }) {
+  const current = Number(a.current_balance), reserved = Math.max(0, Number(a.reserved_balance)), available = Math.max(0, Number(a.available_balance));
+  const buffer = Math.max(0, current - reserved - available);
+  return { current, reserved, buffer, available };
+}

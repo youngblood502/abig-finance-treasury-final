@@ -87,10 +87,10 @@ export const weekRows = (tx: Tx, f: Pick<ReportFilters, "from" | "to">, company:
      FROM treasury_weeks t CROSS JOIN LATERAL reconciliation_summary(t.id) s
     WHERE t.opening_entry_id IS NOT NULL AND t.week_start + 6 >= $2::date AND t.week_start <= $3::date AND ${accountInCompany("t.account_id", "$1")} ORDER BY t.week_start DESC, s.account_label`, [company, f.from, f.to]);
 
-export interface CashRow { account_label: string; account_kind: string; wallet_phone: string | null; bank_name: string | null; account_last4: string | null; current_balance: string; reserved_balance: string; available_balance: string; shortfall_amount: string; min_buffer: string; balance_updated_at: Date | null; due_30_days: string; shared: boolean }
+export interface CashRow { account_label: string; account_kind: string; wallet_phone: string | null; wallet_short_code: string | null; bank_name: string | null; account_last4: string | null; current_balance: string; reserved_balance: string; available_balance: string; shortfall_amount: string; min_buffer: string; balance_updated_at: Date | null; due_30_days: string; shared: boolean }
 /** Per account: the three balances, and what falls due in the next 30 days on requests this person can see. The balances are the account's; the 30 days are not a whole-account figure on a shared one. */
 export const cashRows = (tx: Tx, company: string | null = null) => tx.q<CashRow>(
-  `SELECT a.account_label, a.account_kind::text AS account_kind, a.wallet_phone, b.name AS bank_name, a.account_last4, a.current_balance, a.reserved_balance, a.available_balance, a.shortfall_amount, a.min_buffer, a.balance_updated_at,
+  `SELECT a.account_label, a.account_kind::text AS account_kind, app_wallet_phone(a.id) AS wallet_phone, app_wallet_short_code(a.id) AS wallet_short_code, b.name AS bank_name, a.account_last4, a.current_balance, a.reserved_balance, a.available_balance, a.shortfall_amount, a.min_buffer, a.balance_updated_at,
           COALESCE((SELECT sum(i.amount) FROM payment_requests r JOIN payment_installments i ON i.request_id = r.id
                      WHERE r.debit_account_id = a.id AND r.workflow_state IN ('RESERVED', 'VERIFIED') AND i.due_date <= current_date + 30), 0) AS due_30_days,
           (SELECT count(*) FROM company_bank_account_access g WHERE g.account_id = a.id AND g.revoked_at IS NULL) > 1 AS shared

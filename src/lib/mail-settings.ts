@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { branding } from "./branding";
 import { decryptMailSecret } from "./crypto";
 
 // One place that turns email settings into a mail connection, used by the website (the test email) and by the background worker (notifications),
@@ -59,7 +60,7 @@ export function resolveMail(row: EmailSettingsRow | null | undefined, env: Recor
       options: { host: row.smtp_host, port: row.smtp_port, secure: row.security === "TLS", requireTLS: row.security === "STARTTLS", auth, tls: { rejectUnauthorized: row.tls_verify }, ...TIMEOUTS, ...timeouts } as Options,
     };
   }
-  const from = env.MAIL_FROM ?? "ABIG Finance <no-reply@localhost>";
+  const from = env.MAIL_FROM ?? `${branding(env).shortLabel} <no-reply@localhost>`;
   if (env.SMTP_URL) return { source: "ENVIRONMENT", from, options: { url: env.SMTP_URL, ...TIMEOUTS, ...timeouts } as Options };
   return { source: "NONE", from, options: null };
 }
@@ -83,7 +84,7 @@ export async function sendTestEmail(row: EmailSettingsRow | null | undefined, to
   if (!r.options) return { ok: false, source: "NONE", error: "No mail server is set. Save the email settings first." };
   const { send, close } = senderFor(r);
   try {
-    await send({ to, subject: "ABIG Finance test email", text: "This is a test email from ABIG Finance.\n\nIf you are reading it, the email settings work and notifications can be delivered.\n" });
+    await send({ to, subject: `${branding(env).shortLabel} test email`, text: `This is a test email from ${branding(env).fullName}.\n\nIf you are reading it, the email settings work and notifications can be delivered.\n` });
     return { ok: true, source: r.source, error: null };
   } catch (e) { return { ok: false, source: r.source, error: mailError(e) }; }
   finally { close(); }

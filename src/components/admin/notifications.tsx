@@ -31,7 +31,7 @@ function Detail({ n, back, now }: { n: NotificationRow; back: string; now: Date 
         {n.request_id && <Line k="Request" v={<Link href={`/requests/${n.request_id}`}>{n.request_no ?? "Open"}</Link>} />}
       </dl>
       {n.last_error && <p className="m-0 mt-2 text-sm break-words"><span className="text-muted-foreground">Last error: </span>{n.last_error}</p>}
-      <section className="mt-4"><h3 className="m-0 mb-2 text-base">Recipients</h3>
+      <section className="mt-4"><h3 className="m-0 mb-2 text-base font-semibold">Recipients</h3>
         {n.deliveries.length === 0 ? <p className="m-0 text-sm text-muted-foreground">Nobody has been tried yet.</p> : (
           <ul className="m-0 flex list-none flex-col gap-2 p-0">{n.deliveries.map((d) => (
             <li key={d.email} className="rounded-md border bg-background p-3 text-sm">
@@ -68,7 +68,7 @@ export function NotificationMonitor({ summary, rows, filters, now = new Date() }
   }));
   return (
     <section className="mt-6">
-      <h2>Notifications</h2>
+      <h2 className="m-0 mt-6 mb-3 text-lg font-semibold">Notifications</h2>
       <StatGrid>
         <StatTile label="Waiting to send" value={summary.waiting} hint={summary.oldest_waiting ? `Oldest created ${ageSince(new Date(summary.oldest_waiting), now).toLowerCase()}` : undefined} />
         <StatTile label="Retrying" value={summary.retrying} tone={summary.retrying > 0 ? "warning" : "default"} />

@@ -23,8 +23,8 @@ export function BalanceLog({ entries, access, pageSize = 20, limit }: { entries:
   return (
     <>
       <DataTable caption="Balance log" columns={logColumnKeys(access, entries).map((k) => COLUMNS[k])} rows={rows} pageSize={pageSize} emptyMessage="No balance entries yet." />
-      {limit !== undefined && entries.length >= limit && <p className="mute mt-2 mb-0">Showing the latest {limit} entries. Older entries are not shown.</p>}
-      {access === "NONE" && <p className="mute mt-2 mb-0">{PRIVATE_LOG_NOTE}</p>}
+      {limit !== undefined && entries.length >= limit && <p className="m-0 mt-2 text-sm text-muted-foreground">Showing the latest {limit} entries. Older entries are not shown.</p>}
+      {access === "NONE" && <p className="m-0 mt-2 text-sm text-muted-foreground">{PRIVATE_LOG_NOTE}</p>}
     </>
   );
 }

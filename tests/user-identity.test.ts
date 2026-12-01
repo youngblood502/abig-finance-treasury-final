@@ -147,6 +147,7 @@ describe("who may change a name or an email address", () => {
   });
   it("a deactivated administrator is refused", async () => {
     await privileged(user.admin, async (c) => {
+      await c.query("UPDATE users SET is_system_admin = true WHERE id = $1", [user.yared]);   // another active administrator: the last one cannot be deactivated (R5)
       await c.query("UPDATE users SET is_active = false WHERE id = $1", [user.admin]);
       expect(await fails(c, "SELECT admin_update_user_identity($1,$2,$3)", [user.lidya, "Changed", "changed@abig.test"])).toMatch(/only a system administrator/);
     });

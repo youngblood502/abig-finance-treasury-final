@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
-import { actAs, ASKU, AWASH, BD_HAWASSA, BERBERO, CBE, enterFigure, fails, fn, mk, rows, S_HAWASSA, setupDb, urlFor, user } from "./helpers";
+import { actAs, ASKU, AWASH, BD_HAWASSA, BERBERO, CBE, enterFigure, fails, fn, integritySql, mk, rows, S_HAWASSA, setupDb, urlFor, user } from "./helpers";
 import { compose, type OutboxEvent } from "../src/lib/notification-text";
 import { protectAccountNumber } from "../src/lib/account-numbers";
 
@@ -33,14 +31,12 @@ async function everyState(c: Client) {
   const a = await draft(c); await authorize(c, a, await verify(c, a, await submit(c, a)));
   return { draft: d, reserved: r, verified: v, authenticated: a, rv, vv };
 }
-/** New bank details for a supplier, entered by Meron and verified by Dawit; they supersede the current verified version. */
-async function newVerifiedVersion(c: Client, supplier = S_HAWASSA) {
+/** New bank details for a supplier, entered by Meron. They are current at once; the ones before are not any more (DM2: nobody verifies details). */
+async function newVersion(c: Client, supplier = S_HAWASSA) {
   await actAs(c, user.meron); const n = protectAccountNumber("9988 7766 5544");
-  const id = await fn(c, "supplier_bank_detail_add", supplier, "Awash", n.last4, n.enc) as string;
-  await actAs(c, user.dawit); await c.query("UPDATE supplier_bank_details SET status = 'VERIFIED' WHERE id = $1", [id]);
-  return id;
+  return await fn(c, "supplier_bank_detail_add", supplier, "Awash", n.last4, n.enc) as string;
 }
-const integrity = async (c: Client) => (await c.query(readFileSync(join(__dirname, "../ops/verify-integrity.sql"), "utf8").replace(/^\\set.*$/m, ""))).rows.filter((r) => Number(r.violations) > 0).map((r) => r.name);
+const integrity = async (c: Client) => (await c.query(integritySql())).rows.filter((r) => Number(r.violations) > 0).map((r) => r.name);
 
 beforeAll(async () => { const d = await setupDb(DB); owner = d.owner; as = d.as; });
 afterAll(async () => { await owner?.end(); });
@@ -66,13 +62,12 @@ describe("who may deactivate or reactivate", () => {
       });
     }
     await tx(async (c) => {
-      // Yared is an Accountant and a Finance Manager: having entered the details, he cannot reactivate them; another Finance Manager can, and pending
-      // details come back pending.
+      // Yared is an Accountant and a Finance Manager: having entered the details, he cannot reactivate them; another Finance Manager can.
       await actAs(c, user.yared); const n = protectAccountNumber("5555 4444 3333");
       const mine = await fn(c, "supplier_bank_detail_add", S_HAWASSA, "Dashen", n.last4, n.enc) as string;
       await deactivate(c, user.meron, mine);
       await actAs(c, user.yared); expect(await fails(c, "SELECT supplier_bank_detail_reactivate($1,$2)", [mine, "Open again"])).toMatch(/someone other than the person who entered them/);
-      await reactivate(c, user.dawit, mine); expect((await detail(c, mine))).toMatchObject({ status: "PENDING", is_active: true });
+      await reactivate(c, user.dawit, mine); expect((await detail(c, mine))).toMatchObject({ status: null, is_active: true });
     });
   });
   it("the application role cannot change the active status directly, whatever settings it tries", async () => {
@@ -84,7 +79,7 @@ describe("who may deactivate or reactivate", () => {
         expect(await fails(c, "INSERT INTO supplier_bank_detail_status_events (detail_id, supplier_id, action, reason, detail_status, actor_id) VALUES ($1,$2,'REACTIVATED','xyz','VERIFIED',$3)", [BD_HAWASSA, S_HAWASSA, who])).toMatch(/permission denied/);
       });
     }
-    const f = ["supplier_bank_detail_deactivate(uuid,text)", "supplier_bank_detail_reactivate(uuid,text)", "wf_replace_destination(uuid,integer,uuid,text)", "wf_reverify_destination(uuid,integer)", "wf_reauthorize_destination(uuid,integer)"];
+    const f = ["supplier_bank_detail_deactivate(uuid,text)", "supplier_bank_detail_reactivate(uuid,text)", "wf_change_destination(uuid,integer,uuid,text,destination_type)", "wf_confirm_destination(uuid,integer)", "wf_reverify_destination(uuid,integer)", "wf_reauthorize_destination(uuid,integer)"];
     for (const name of f) {
       expect((await rows(owner, `SELECT has_function_privilege('abig_app', $1, 'EXECUTE') app, has_function_privilege('abig_worker', $1, 'EXECUTE') worker, has_function_privilege('abig_auth', $1, 'EXECUTE') auth,
         EXISTS (SELECT 1 FROM aclexplode((SELECT proacl FROM pg_proc WHERE oid = to_regprocedure($1))) a WHERE a.grantee = 0) pub`, [name]))[0]).toEqual({ app: true, worker: false, auth: false, pub: false });
@@ -105,8 +100,8 @@ describe("deactivating", () => {
       for (const reason of ["", "  ", "ab", null]) expect(await fails(c, "SELECT supplier_bank_detail_deactivate($1,$2)", [BD_HAWASSA, reason])).toMatch(/explain why/);
       await deactivate(c, user.dawit, BD_HAWASSA, "  The bank   closed it ");
       expect((await rows(c, "SELECT id, supplier_id, version, bank_name, account_last4, account_number_enc, status, verified_by, verified_at, created_by FROM supplier_bank_details WHERE id=$1", [BD_HAWASSA]))[0]).toEqual(before);
-      expect(await detail(c, BD_HAWASSA)).toEqual({ status: "VERIFIED", is_active: false, deactivated_by: user.dawit, deactivation_reason: "The bank closed it" });
-      expect(await rows(c, "SELECT action, reason, detail_status, actor_id FROM supplier_bank_detail_status_events WHERE detail_id=$1", [BD_HAWASSA])).toEqual([{ action: "DEACTIVATED", reason: "The bank closed it", detail_status: "VERIFIED", actor_id: user.dawit }]);
+      expect(await detail(c, BD_HAWASSA)).toEqual({ status: null, is_active: false, deactivated_by: user.dawit, deactivation_reason: "The bank closed it" });
+      expect(await rows(c, "SELECT action, reason, detail_status, actor_id FROM supplier_bank_detail_status_events WHERE detail_id=$1", [BD_HAWASSA])).toEqual([{ action: "DEACTIVATED", reason: "The bank closed it", detail_status: null, actor_id: user.dawit }]);
       expect((await rows(c, "SELECT actor_id, entity_type, entity_id, metadata FROM audit_events WHERE action = 'SUPPLIER_BANK_DETAILS_DEACTIVATED'"))[0])
         .toMatchObject({ actor_id: user.dawit, entity_type: "SUPPLIER", entity_id: S_HAWASSA, metadata: { detail: BD_HAWASSA, reason: "The bank closed it", previous_active: true, new_active: false } });
       expect(await fails(c, "SELECT supplier_bank_detail_deactivate($1,$2)", [BD_HAWASSA, "Again please"])).toMatch(/already inactive/);
@@ -153,7 +148,7 @@ describe("deactivated details cannot be used", () => {
       const ids = await everyState(c); await deactivate(c, user.dawit);
       await actAs(c, user.dawit); expect(await fails(c, "SELECT wf_verify($1,$2)", [ids.reserved, ids.rv])).toMatch(/were deactivated/);
       await actAs(c, user.kebede); expect(await fails(c, "SELECT wf_authorize($1,$2)", [ids.verified, ids.vv])).toMatch(/were deactivated/);
-      await actAs(c, user.meron); expect(await fails(c, "SELECT record_execution($1,NULL,'FT-1')", [ids.authenticated])).toMatch(/were deactivated; a Finance Manager must choose active details/);
+      await actAs(c, user.meron); expect(await fails(c, "SELECT record_execution($1,NULL,'FT-1')", [ids.authenticated])).toMatch(/were deactivated; an Accountant must choose the current details/);
       // Releasing money is never blocked.
       const before = await balance(c);
       await fn(c, "wf_cancel", ids.reserved, ids.rv, "Supplier account closed");
@@ -168,13 +163,15 @@ describe("deactivated details cannot be used", () => {
       expect((await state(c, d)).s).toBe("AUTHENTICATED");
     });
   });
-  it("pending details that were deactivated cannot be verified", async () => {
+  it("nobody verifies details any more, deactivated or not: there is no way to set a status (DM2)", async () => {
     await tx(async (c) => {
       await actAs(c, user.meron); const n = protectAccountNumber("1212 3434 5656");
       const p = await fn(c, "supplier_bank_detail_add", S_HAWASSA, "Abyssinia", n.last4, n.enc) as string;
       await deactivate(c, user.meron, p);
-      await actAs(c, user.dawit); expect(await fails(c, "UPDATE supplier_bank_details SET status = 'VERIFIED' WHERE id = $1", [p])).toMatch(/deactivated; reactivate them before verifying/);
-      expect((await detail(c, BD_HAWASSA)).status).toBe("VERIFIED");   // the verified version was not superseded
+      await actAs(c, user.dawit); expect(await fails(c, "UPDATE supplier_bank_details SET status = 'VERIFIED' WHERE id = $1", [p])).toMatch(/cannot be edited/);
+      await actAs(c, user.meron); await reactivate(c, user.dawit, p);
+      await actAs(c, user.dawit); expect(await fails(c, "UPDATE supplier_bank_details SET status = 'VERIFIED' WHERE id = $1", [p])).toMatch(/cannot be edited/);
+      expect(await detail(c, p)).toMatchObject({ status: null, is_active: true });
     });
   });
 });
@@ -182,7 +179,7 @@ describe("deactivated details cannot be used", () => {
 describe("moving a request on to the supplier's active details", () => {
   it("reserved: a Finance Manager adjusts it; it stays reserved with its verification cleared and the change recorded", async () => {
     await tx(async (c) => {
-      const ids = await everyState(c); await deactivate(c, user.dawit); const alt = await newVerifiedVersion(c);
+      const ids = await everyState(c); await deactivate(c, user.dawit); const alt = await newVersion(c);
       await actAs(c, user.dawit); const v = await fn(c, "wf_adjust", ids.reserved, ids.rv, JSON.stringify({ supplier_bank_detail_id: alt }), "Supplier's new account") as number;
       expect(await state(c, ids.reserved)).toMatchObject({ s: "RESERVED", d: alt });
       expect(await rows(c, "SELECT old_value, new_value, actor_id FROM adjustment_history WHERE request_id=$1 AND field='supplier_bank_detail_id'", [ids.reserved])).toEqual([{ old_value: BD_HAWASSA, new_value: alt, actor_id: user.dawit }]);
@@ -192,20 +189,22 @@ describe("moving a request on to the supplier's active details", () => {
   });
   it("verified: an Owner adjusts it and it goes back to verification, so it is verified and authorized again", async () => {
     await tx(async (c) => {
-      const ids = await everyState(c); await deactivate(c, user.dawit); const alt = await newVerifiedVersion(c);
+      const ids = await everyState(c); await deactivate(c, user.dawit); const alt = await newVersion(c);
       await actAs(c, user.kebede); const v = await fn(c, "wf_adjust", ids.verified, ids.vv, JSON.stringify({ supplier_bank_detail_id: alt }), "Supplier's new account") as number;
       expect(await state(c, ids.verified)).toMatchObject({ s: "RESERVED", d: alt, verified_by: null });
       await actAs(c, user.kebede); expect(await fails(c, "SELECT wf_authorize($1,$2)", [ids.verified, v])).toMatch(/not waiting for authentication/);
-      await authorize(c, ids.verified, await verify(c, ids.verified, v, user.yared));
+      const v2 = await verify(c, ids.verified, v, user.dawit);
+      await actAs(c, user.kebede); expect(await fails(c, "SELECT wf_authorize($1,$2)", [ids.verified, v2])).toMatch(/you chose where this payment goes/);   // DM12
+      await authorize(c, ids.verified, v2, user.yared);
     });
   });
-  it("only to that supplier's active verified details: inactive, pending or another supplier's are refused", async () => {
+  it("only to that supplier's active current details: deactivated, no longer current or another supplier's are refused", async () => {
     await tx(async (c) => {
       const ids = await everyState(c); await deactivate(c, user.dawit);
       await actAs(c, user.meron); const n = protectAccountNumber("7878 6565 4343");
-      const pending = await fn(c, "supplier_bank_detail_add", S_HAWASSA, "Wegagen", n.last4, n.enc) as string;
+      const replaced = await fn(c, "supplier_bank_detail_add", S_HAWASSA, "Wegagen", n.last4, n.enc) as string; await newVersion(c);
       await actAs(c, user.dawit);
-      for (const bad of [BD_HAWASSA, pending, "e0000000-0000-4000-8000-000000000002"]) {
+      for (const bad of [BD_HAWASSA, replaced, "e0000000-0000-4000-8000-000000000002"]) {
         await c.query("SAVEPOINT s");
         expect(await fails(c, "SELECT wf_adjust($1,$2,$3::jsonb,$4)", [ids.reserved, ids.rv, JSON.stringify({ supplier_bank_detail_id: bad }), "Try other details"])).toBeTruthy();
         await c.query("ROLLBACK TO SAVEPOINT s");
@@ -215,7 +214,7 @@ describe("moving a request on to the supplier's active details", () => {
   });
   it("draft: saving it with the supplier's active details lets the creator submit it", async () => {
     await tx(async (c) => {
-      const d = await draft(c); await deactivate(c, user.dawit); const alt = await newVerifiedVersion(c);
+      const d = await draft(c); await deactivate(c, user.dawit); const alt = await newVersion(c);
       await actAs(c, user.meron); await c.query("UPDATE payment_requests SET supplier_bank_detail_id = $2 WHERE id = $1", [d, alt]);
       await submit(c, d); expect((await state(c, d)).s).toBe("RESERVED");
     });
@@ -225,27 +224,26 @@ describe("moving a request on to the supplier's active details", () => {
 describe("an authenticated payment whose details were deactivated", () => {
   it("is held, moved on, re-verified and re-authorized, with the debit untouched and every step recorded", async () => {
     await tx(async (c) => {
-      const ids = await everyState(c); await deactivate(c, user.dawit); const alt = await newVerifiedVersion(c);
+      const ids = await everyState(c); await deactivate(c, user.dawit); const alt = await newVersion(c);
       const debit = await balance(c); let v = (await state(c, ids.authenticated)).v;
-      // The Accountant cannot choose new details; the creator and the Owner cannot either.
-      for (const who of [user.meron, user.kebede, user.lidya]) {
-        await actAs(c, who); expect(await fails(c, "SELECT wf_replace_destination($1,$2,$3,$4)", [ids.authenticated, v, alt, "New account"])).toMatch(/permission|creator/);
+      // DM10: an Accountant chooses. A Finance Manager and an Owner who are not Accountants, and another company's Accountant, do not.
+      for (const who of [user.dawit, user.kebede, user.nardos]) {
+        await actAs(c, who); expect(await fails(c, "SELECT wf_change_destination($1,$2,$3,$4)", [ids.authenticated, v, alt, "New account"])).toMatch(/only an Accountant|not found/);
       }
-      await actAs(c, user.dawit);
-      expect(await fails(c, "SELECT wf_replace_destination($1,$2,$3,$4)", [ids.authenticated, v, alt, "ab"])).toMatch(/reason is required/);
-      v = await fn(c, "wf_replace_destination", ids.authenticated, v, alt, "Supplier's new account") as number;
+      await actAs(c, user.meron);
+      expect(await fails(c, "SELECT wf_change_destination($1,$2,$3,$4)", [ids.authenticated, v, alt, "ab"])).toMatch(/reason is required/);
+      v = await fn(c, "wf_change_destination", ids.authenticated, v, alt, "Supplier's new account") as number;
       expect(await state(c, ids.authenticated)).toMatchObject({ s: "AUTHENTICATED", d: alt, dr: "REVERIFY" });
       expect(await balance(c)).toEqual(debit);
       await actAs(c, user.meron); expect(await fails(c, "SELECT record_execution($1,NULL,'FT-2')", [ids.authenticated])).toMatch(/waiting to be verified/);
-      // Re-verification: not the Finance Manager who chose them, not the creator, not an Owner.
-      await actAs(c, user.dawit); expect(await fails(c, "SELECT wf_reverify_destination($1,$2)", [ids.authenticated, v])).toMatch(/another Finance Manager must verify/);
+      // Re-verification: not the creator (who chose them), not an Owner.
       await actAs(c, user.meron); expect(await fails(c, "SELECT wf_reverify_destination($1,$2)", [ids.authenticated, v])).toMatch(/permission|creator/);
       await actAs(c, user.kebede); expect(await fails(c, "SELECT wf_reverify_destination($1,$2)", [ids.authenticated, v])).toMatch(/permission|authentication stage/);
-      await actAs(c, user.kebede); expect(await fails(c, "SELECT wf_reauthorize_destination($1,$2)", [ids.authenticated, v])).toMatch(/no verified new bank details/);
+      await actAs(c, user.kebede); expect(await fails(c, "SELECT wf_reauthorize_destination($1,$2)", [ids.authenticated, v])).toMatch(/no verified payment details/);
       await actAs(c, user.yared); v = await fn(c, "wf_reverify_destination", ids.authenticated, v) as number;
       expect((await state(c, ids.authenticated)).dr).toBe("REAUTHORIZE");
       await actAs(c, user.meron); expect(await fails(c, "SELECT record_execution($1,NULL,'FT-3')", [ids.authenticated])).toMatch(/waiting to be authorized/);
-      // Re-authorization: an Owner who took no part in verifying (Yared verified; Dawit chose them and holds no authentication permission).
+      // Re-authorization: an Owner who took no part in verifying (Yared verified; Dawit holds no authentication permission).
       await actAs(c, user.yared); expect(await fails(c, "SELECT wf_reauthorize_destination($1,$2)", [ids.authenticated, v])).toMatch(/verification stage/);
       await actAs(c, user.dawit); expect(await fails(c, "SELECT wf_reauthorize_destination($1,$2)", [ids.authenticated, v])).toMatch(/permission/);
       await actAs(c, user.kebede); v = await fn(c, "wf_reauthorize_destination", ids.authenticated, v) as number;
@@ -253,9 +251,9 @@ describe("an authenticated payment whose details were deactivated", () => {
       await actAs(c, user.meron); await fn(c, "record_execution", ids.authenticated, null, "FT-4");
       expect(await balance(c)).toEqual(debit);
       // The original details stay in the history, with who did what.
-      expect(await rows(c, "SELECT old_value, new_value, actor_id, workflow_stage FROM adjustment_history WHERE request_id=$1", [ids.authenticated])).toEqual([{ old_value: BD_HAWASSA, new_value: alt, actor_id: user.dawit, workflow_stage: "VERIFICATION" }]);
+      expect(await rows(c, "SELECT old_value, new_value, actor_id, workflow_stage FROM adjustment_history WHERE request_id=$1", [ids.authenticated])).toEqual([{ old_value: BD_HAWASSA, new_value: alt, actor_id: user.meron, workflow_stage: "SUBMISSION" }]);
       expect((await rows(c, "SELECT action, stage, actor_id FROM approval_events WHERE request_id=$1 ORDER BY occurred_at", [ids.authenticated])).slice(-3))
-        .toEqual([{ action: "ADJUST", stage: "VERIFICATION", actor_id: user.dawit }, { action: "VERIFY", stage: "VERIFICATION", actor_id: user.yared }, { action: "AUTHORIZE", stage: "AUTHORIZATION", actor_id: user.kebede }]);
+        .toEqual([{ action: "ADJUST", stage: "SUBMISSION", actor_id: user.meron }, { action: "VERIFY", stage: "VERIFICATION", actor_id: user.yared }, { action: "AUTHORIZE", stage: "AUTHORIZATION", actor_id: user.kebede }]);
       expect((await rows(c, "SELECT action FROM audit_events WHERE entity_id=$1 AND action LIKE 'PAYMENT_DESTINATION_%' ORDER BY occurred_at", [ids.authenticated])).map((r) => r.action))
         .toEqual(["PAYMENT_DESTINATION_REPLACED", "PAYMENT_DESTINATION_REVERIFIED", "PAYMENT_DESTINATION_REAUTHORIZED"]);
       expect(await integrity(c)).toEqual([]);
@@ -264,19 +262,20 @@ describe("an authenticated payment whose details were deactivated", () => {
   it("is not moved when nothing needs replacing, to details that are not usable, or once the payment was recorded as sent", async () => {
     await tx(async (c) => {
       const ids = await everyState(c); let v = (await state(c, ids.authenticated)).v;
-      await actAs(c, user.dawit); expect(await fails(c, "SELECT wf_replace_destination($1,$2,$3,$4)", [ids.authenticated, v, BD_HAWASSA, "No reason"])).toMatch(/still active and verified/);
+      // DM11: while they are current and active there is nothing to change, whatever else the supplier has.
+      const code = (await (async () => { await actAs(c, user.meron); return fn(c, "supplier_destination_add", S_HAWASSA, "TELEBIRR_SHORT_CODE", null, null, null, null, null, "445566", null); })()) as string;
+      await actAs(c, user.meron); expect(await fails(c, "SELECT wf_change_destination($1,$2,$3,$4)", [ids.authenticated, v, code, "No reason"])).toMatch(/still in use/);
+      expect(await fails(c, "SELECT wf_change_destination($1,$2,$3,$4)", [ids.authenticated, v, BD_HAWASSA, "Same details"])).toMatch(/already pays to these/);
       await deactivate(c, user.dawit);
-      await actAs(c, user.dawit); expect(await fails(c, "SELECT wf_replace_destination($1,$2,$3,$4)", [ids.authenticated, v, BD_HAWASSA, "Same details"])).toMatch(/active verified bank details/);
-      await actAs(c, user.dawit); expect(await fails(c, "SELECT wf_replace_destination($1,$2,$3,$4)", [ids.authenticated, v, "e0000000-0000-4000-8000-000000000002", "Other supplier"])).toMatch(/active verified bank details/);
-      // A reserved request is adjusted, not replaced this way.
-      await actAs(c, user.dawit); expect(await fails(c, "SELECT wf_replace_destination($1,$2,$3,$4)", [ids.reserved, ids.rv, BD_HAWASSA, "Wrong path"])).toMatch(/only an authenticated payment/);
+      await actAs(c, user.meron); expect(await fails(c, "SELECT wf_change_destination($1,$2,$3,$4)", [ids.authenticated, v, BD_HAWASSA, "Same details"])).toMatch(/choose the current details/);
+      expect(await fails(c, "SELECT wf_change_destination($1,$2,$3,$4)", [ids.authenticated, v, "e0000000-0000-4000-8000-000000000002", "Other supplier"])).toMatch(/choose the current details/);
     });
     await tx(async (c) => {
       const ids = await everyState(c);
       await actAs(c, user.meron); await fn(c, "record_execution", ids.authenticated, null, "FT-9");
-      await deactivate(c, user.dawit); const alt = await newVerifiedVersion(c);
+      await deactivate(c, user.dawit); const alt = await newVersion(c);
       const v = (await state(c, ids.authenticated)).v;
-      await actAs(c, user.dawit); expect(await fails(c, "SELECT wf_replace_destination($1,$2,$3,$4)", [ids.authenticated, v, alt, "Too late"])).toMatch(/already sent/);
+      await actAs(c, user.meron); expect(await fails(c, "SELECT wf_change_destination($1,$2,$3,$4)", [ids.authenticated, v, alt, "Too late"])).toMatch(/already sent/);
     });
   });
   it("a completed payment keeps its original details: paying and deactivating afterwards change nothing on it", async () => {
@@ -287,7 +286,7 @@ describe("an authenticated payment whose details were deactivated", () => {
       await deactivate(c, user.dawit);
       expect(await state(c, ids.authenticated)).toEqual(before);
       expect(before).toMatchObject({ s: "PAID", d: BD_HAWASSA, dr: null });
-      await actAs(c, user.dawit); expect(await fails(c, "SELECT wf_replace_destination($1,$2,$3,$4)", [ids.authenticated, before.v, BD_HAWASSA, "Paid already"])).toMatch(/only an authenticated payment/);
+      await actAs(c, user.meron); expect(await fails(c, "SELECT wf_change_destination($1,$2,$3,$4)", [ids.authenticated, before.v, BD_HAWASSA, "Paid already"])).toMatch(/this request is closed/);
     });
   });
 });
@@ -299,7 +298,7 @@ describe("reactivating", () => {
       await actAs(c, user.dawit);
       for (const note of ["", "ab", null]) expect(await fails(c, "SELECT supplier_bank_detail_reactivate($1,$2)", [BD_HAWASSA, note])).toMatch(/explain why/);
       await reactivate(c, user.dawit);
-      expect(await detail(c, BD_HAWASSA)).toEqual({ status: "VERIFIED", is_active: true, deactivated_by: null, deactivation_reason: null });
+      expect(await detail(c, BD_HAWASSA)).toEqual({ status: null, is_active: true, deactivated_by: null, deactivation_reason: null });
       expect(await fails(c, "SELECT supplier_bank_detail_reactivate($1,$2)", [BD_HAWASSA, "Again please"])).toMatch(/already active/);
       expect((await rows(c, "SELECT action, actor_id FROM supplier_bank_detail_status_events WHERE detail_id=$1 ORDER BY occurred_at", [BD_HAWASSA]))).toEqual([{ action: "DEACTIVATED", actor_id: user.meron }, { action: "REACTIVATED", actor_id: user.dawit }]);
       expect((await rows(c, "SELECT metadata FROM audit_events WHERE action = 'SUPPLIER_BANK_DETAILS_REACTIVATED'"))[0].metadata).toMatchObject({ previous_reason: "The bank closed this account", previous_active: false, new_active: true });
@@ -308,11 +307,11 @@ describe("reactivating", () => {
       expect(await integrity(c)).toEqual([]);
     });
   });
-  it("is refused once newer details were verified: they superseded these", async () => {
+  it("is refused once newer details were entered: those are current now", async () => {
     await tx(async (c) => {
-      await deactivate(c, user.dawit); await newVerifiedVersion(c);
-      expect(await detail(c, BD_HAWASSA)).toMatchObject({ status: "SUPERSEDED", is_active: false });
-      await actAs(c, user.yared); expect(await fails(c, "SELECT supplier_bank_detail_reactivate($1,$2)", [BD_HAWASSA, "Open again"])).toMatch(/newer bank details have been verified/);
+      await deactivate(c, user.dawit); await newVersion(c);
+      expect(await detail(c, BD_HAWASSA)).toMatchObject({ is_active: false });
+      await actAs(c, user.yared); expect(await fails(c, "SELECT supplier_bank_detail_reactivate($1,$2)", [BD_HAWASSA, "Open again"])).toMatch(/newer details have been entered/);
     });
   });
 });
@@ -324,7 +323,7 @@ describe("deactivation at the same moment as a payment step", () => {
     await actAs(owner, user.meron);
     const supplier = (await rows(owner, "INSERT INTO suppliers (legal_name, created_by) VALUES ($1,$2) RETURNING id", [`Race ${Date.now()} ${Math.random()}`, user.meron]))[0].id as string;
     await owner.query("INSERT INTO company_suppliers (company_id, supplier_id, created_by) VALUES ($1,$2,$3)", [ASKU, supplier, user.meron]);
-    const bd = await newVerifiedVersion(owner, supplier);
+    const bd = await newVersion(owner, supplier);
     await actAs(owner, user.meron);
     const a = await mk(owner, user.meron, { amounts: [100], supplier, bank: bd }); await authorize(owner, a, await verify(owner, a, await submit(owner, a)));
     const r = await mk(owner, user.meron, { amounts: [100], supplier, bank: bd }); const rv = await submit(owner, r);
@@ -353,7 +352,7 @@ describe("deactivation at the same moment as a payment step", () => {
       const recording = owner.query("SELECT record_execution($1,NULL,'FT-RACE')", [a]).then(() => "recorded", (e) => String(e.message));
       await new Promise((res) => setTimeout(res, 300));
       await other.query("COMMIT");
-      expect(await recording).toMatch(/were deactivated; a Finance Manager must choose active details/);
+      expect(await recording).toMatch(/were deactivated; an Accountant must choose the current details/);
       await owner.query("ROLLBACK");
       expect((await rows(owner, "SELECT bank_reference FROM payment_requests WHERE id=$1", [a]))[0].bank_reference).toBeNull();
     } finally { await owner.query("ROLLBACK").catch(() => {}); await other.query("ROLLBACK").catch(() => {}); await other.end(); }
@@ -389,26 +388,31 @@ describe("review fixes", () => {
       const { id } = await authenticatedRequest(c);
       await actAs(c, user.meron); const sys = Number((await balance(c)).c); await enterFigure(c, AWASH, sys, [id]);
       expect((await rows(c, "SELECT bank_processed_at IS NOT NULL AS done FROM payment_requests WHERE id=$1", [id]))[0].done).toBe(true);
-      await deactivate(c, user.dawit); const alt = await newVerifiedVersion(c);
+      await deactivate(c, user.dawit); const alt = await newVersion(c);
       const v = (await state(c, id)).v;
-      await actAs(c, user.dawit); expect(await fails(c, "SELECT wf_replace_destination($1,$2,$3,$4)", [id, v, alt, "Bank processed it"])).toMatch(/already sent \(its execution is recorded or the bank processed it\)/);
+      await actAs(c, user.meron); expect(await fails(c, "SELECT wf_change_destination($1,$2,$3,$4)", [id, v, alt, "Bank processed it"])).toMatch(/already sent \(its execution is recorded or the bank processed it\)/);
       expect((await state(c, id)).d).toBe(BD_HAWASSA);
       // It went out before or regardless of the deactivation: its reference can still be written down.
       await actAs(c, user.meron); await fn(c, "record_execution", id, null, "FT-PROCESSED");
     });
   });
-  it("M-1: superseded but still active details do not block recording; deactivated ones block a first record", async () => {
+  it("M-1, as DM2 changed it: details that are no longer current block a first record until they are confirmed; deactivated ones block it for good", async () => {
     await tx(async (c) => {
       const { id } = await authenticatedRequest(c);
-      await newVerifiedVersion(c);
-      expect(await detail(c, BD_HAWASSA)).toMatchObject({ status: "SUPERSEDED", is_active: true });
-      await actAs(c, user.meron); await fn(c, "record_execution", id, null, "FT-SUPERSEDED");
-      expect((await rows(c, "SELECT bank_reference FROM payment_requests WHERE id=$1", [id]))[0].bank_reference).toBe("FT-SUPERSEDED");
+      await newVersion(c);
+      expect(await detail(c, BD_HAWASSA)).toMatchObject({ is_active: true });
+      await actAs(c, user.meron); expect(await fails(c, "SELECT record_execution($1,NULL,'FT-OUTDATED')", [id])).toMatch(/no longer the payee's current ones/);
+      await actAs(c, user.dawit); const cv = await fn(c, "wf_confirm_destination", id, (await state(c, id)).v);
+      await actAs(c, user.meron); expect(await fails(c, "SELECT record_execution($1,NULL,'FT-OUTDATED')", [id])).toMatch(/waiting to be authorized/);
+      await actAs(c, user.kebede); await fn(c, "wf_reauthorize_destination", id, cv);
+      await actAs(c, user.meron); await fn(c, "record_execution", id, null, "FT-CONFIRMED");
+      expect((await rows(c, "SELECT bank_reference, supplier_bank_detail_id d FROM payment_requests WHERE id=$1", [id]))[0]).toEqual({ bank_reference: "FT-CONFIRMED", d: BD_HAWASSA });
     });
     await tx(async (c) => {
       const { id } = await authenticatedRequest(c);
-      await newVerifiedVersion(c); await deactivate(c, user.dawit);
-      expect(await detail(c, BD_HAWASSA)).toMatchObject({ status: "SUPERSEDED", is_active: false });
+      await newVersion(c); await deactivate(c, user.dawit);
+      expect(await detail(c, BD_HAWASSA)).toMatchObject({ is_active: false });
+      await actAs(c, user.dawit); expect(await fails(c, "SELECT wf_confirm_destination($1,$2)", [id, (await state(c, id)).v])).toMatch(/deactivated details cannot be confirmed/);
       await actAs(c, user.meron); expect(await fails(c, "SELECT record_execution($1,NULL,'FT-X')", [id])).toMatch(/were deactivated/);
     });
   });
@@ -464,22 +468,22 @@ describe("review fixes", () => {
   });
   it("a stale version is refused when replacing the destination or re-verifying it", async () => {
     await tx(async (c) => {
-      const { id, v } = await authenticatedRequest(c); await deactivate(c, user.dawit); const alt = await newVerifiedVersion(c);
-      await actAs(c, user.dawit); expect(await fails(c, "SELECT wf_replace_destination($1,$2,$3,$4)", [id, v - 1, alt, "Old screen"])).toMatch(/request changed/);
-      const nv = await fn(c, "wf_replace_destination", id, v, alt, "Current screen") as number;
+      const { id, v } = await authenticatedRequest(c); await deactivate(c, user.dawit); const alt = await newVersion(c);
+      await actAs(c, user.meron); expect(await fails(c, "SELECT wf_change_destination($1,$2,$3,$4)", [id, v - 1, alt, "Old screen"])).toMatch(/request changed/);
+      const nv = await fn(c, "wf_change_destination", id, v, alt, "Current screen") as number;
       await actAs(c, user.yared); expect(await fails(c, "SELECT wf_reverify_destination($1,$2)", [id, nv - 1])).toMatch(/request changed/);
     });
   });
   it("System Administrator and separation of duties: the admin may replace; the request's own verifier may re-verify; an Accountant may not", async () => {
     await tx(async (c) => {
-      const { id, v } = await authenticatedRequest(c); await deactivate(c, user.dawit); const alt = await newVerifiedVersion(c);
-      await actAs(c, user.admin); let nv = await fn(c, "wf_replace_destination", id, v, alt, "Admin chose the new account") as number;
+      const { id, v } = await authenticatedRequest(c); await deactivate(c, user.dawit); const alt = await newVersion(c);
+      await actAs(c, user.admin); let nv = await fn(c, "wf_change_destination", id, v, alt, "Admin chose the new account") as number;
       expect((await rows(c, "SELECT actor_role FROM approval_events WHERE request_id=$1 ORDER BY occurred_at DESC LIMIT 1", [id]))[0].actor_role).toBe("ADMIN");
-      await actAs(c, user.admin); expect(await fails(c, "SELECT wf_reverify_destination($1,$2)", [id, nv])).toMatch(/another Finance Manager must verify/);
+      await actAs(c, user.admin); expect(await fails(c, "SELECT wf_reverify_destination($1,$2)", [id, nv])).toMatch(/someone else must verify/);
       await actAs(c, user.lidya); expect(await fails(c, "SELECT wf_reverify_destination($1,$2)", [id, nv])).toMatch(/permission/);
       // Dawit verified the request originally; he did not choose the new details, so he may re-verify them. Then neither he nor the admin may authorize.
       await actAs(c, user.dawit); nv = await fn(c, "wf_reverify_destination", id, nv) as number;
-      await actAs(c, user.admin); expect(await fails(c, "SELECT wf_reauthorize_destination($1,$2)", [id, nv])).toMatch(/verification stage/);
+      await actAs(c, user.admin); expect(await fails(c, "SELECT wf_reauthorize_destination($1,$2)", [id, nv])).toMatch(/someone else must authorize/);
       await actAs(c, user.lidya); expect(await fails(c, "SELECT wf_reauthorize_destination($1,$2)", [id, nv])).toMatch(/permission/);
       await actAs(c, user.kebede); await fn(c, "wf_reauthorize_destination", id, nv);
       expect((await state(c, id)).dr).toBeNull();
@@ -491,8 +495,8 @@ describe("review fixes", () => {
   });
   it("L-4: re-authorization tells Treasury and the creator, without saying the amount was just deducted", async () => {
     await tx(async (c) => {
-      const { id, v } = await authenticatedRequest(c); await deactivate(c, user.dawit); const alt = await newVerifiedVersion(c);
-      await actAs(c, user.dawit); let nv = await fn(c, "wf_replace_destination", id, v, alt, "Supplier's new account") as number;
+      const { id, v } = await authenticatedRequest(c); await deactivate(c, user.dawit); const alt = await newVersion(c);
+      await actAs(c, user.meron); let nv = await fn(c, "wf_change_destination", id, v, alt, "Supplier's new account") as number;
       await actAs(c, user.yared); nv = await fn(c, "wf_reverify_destination", id, nv) as number;
       await c.query("DELETE FROM notification_outbox");
       await actAs(c, user.kebede); await fn(c, "wf_reauthorize_destination", id, nv);
@@ -503,13 +507,13 @@ describe("review fixes", () => {
       expect(treasury.length).toBeGreaterThan(0);
       expect(to).toEqual(expect.arrayContaining([user.meron, ...treasury]));
       const mail = compose(ev as OutboxEvent, "https://x.test");
-      expect(mail.subject).toMatch(/new supplier bank details are authorized/); expect(mail.text).not.toMatch(/now deducted/);
+      expect(mail.subject).toMatch(/payment details are authorized again/); expect(mail.text).not.toMatch(/now deducted/);
     });
   });
   it("L-3: a held payment marked paid by reconciliation keeps no hold, and the audit says why", async () => {
     await tx(async (c) => {
-      const { id, v } = await authenticatedRequest(c); await deactivate(c, user.dawit); const alt = await newVerifiedVersion(c);
-      await actAs(c, user.dawit); await fn(c, "wf_replace_destination", id, v, alt, "Supplier's new account");
+      const { id, v } = await authenticatedRequest(c); await deactivate(c, user.dawit); const alt = await newVersion(c);
+      await actAs(c, user.meron); await fn(c, "wf_change_destination", id, v, alt, "Supplier's new account");
       expect((await state(c, id)).dr).toBe("REVERIFY");
       await c.query("SELECT wf_mark_paid($1, $2)", [id, user.admin]);
       expect(await state(c, id)).toMatchObject({ s: "PAID", dr: null, d: alt });

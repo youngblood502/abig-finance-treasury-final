@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Client } from "pg";
-import { actAs, ASKU, AWASH, BD_HAWASSA, CBE, enterFigure, fails, fn, rows, S_ADDIS, S_HAWASSA, setupDb, user } from "./helpers";
+import { actAs, ASKU, AWASH, BD_HAWASSA, CBE, enterFigure, fails, fn, integritySql, rows, S_ADDIS, S_HAWASSA, setupDb, user } from "./helpers";
 import { protectAccountNumber } from "../src/lib/account-numbers";
 import { decryptSecret } from "../src/lib/crypto";
 import { protectIdNumber } from "../src/lib/payees";
@@ -29,9 +27,10 @@ async function oneTimeDraft(c: Client, o: OneTime = {}) {
   await actAs(c, creator);
   const n = o.number === null ? null : protectAccountNumber(o.number ?? NUMBER);
   const bank = o.bank === undefined ? "CBE" : o.bank;
-  const payee = await fn(c, "one_time_payee_create", company, o.name ?? "Tesfaye Girma", o.phone === undefined ? "0912 345 678" : o.phone, bank, bank ? n?.last4 ?? null : null, bank ? n?.enc ?? null : null) as string;
-  const id = (await rows(c, `INSERT INTO payment_requests (debtor_company_id, payee_type, one_time_payee_id, debit_account_id, created_by, total_amount, payment_method)
-    VALUES ($1,'ONE_TIME',$2,$3,$4,$5,$6::payment_method) RETURNING id`, [company, payee, o.account ?? AWASH, creator, amount, o.method ?? "TRANSFER"]))[0].id as string;
+  const payee = await fn(c, "one_time_payee_create", company, o.name ?? "Tesfaye Girma", o.phone === undefined ? "0912 345 678" : o.phone, bank, bank ? n?.last4 ?? null : null, bank ? n?.enc ?? null : null, "INDIVIDUAL", null, null,
+    (o.method === "TELEBIRR" && /^09/.test((o.phone === undefined ? "0912 345 678" : o.phone) ?? "")) ? (o.phone === undefined ? "0912 345 678" : o.phone) : null, null) as string;
+  const id = (await rows(c, `INSERT INTO payment_requests (debtor_company_id, payee_type, one_time_payee_id, debit_account_id, created_by, total_amount, payment_method, destination_type)
+    VALUES ($1,'ONE_TIME',$2,$3,$4,$5,$6::payment_method,$7::destination_type) RETURNING id`, [company, payee, o.account ?? AWASH, creator, amount, o.method ?? "TRANSFER", (o.method ?? "TRANSFER") === "TRANSFER" ? "BANK_ACCOUNT" : o.method === "TELEBIRR" ? "TELEBIRR_MOBILE" : null]))[0].id as string;
   await c.query("INSERT INTO payment_installments (request_id, seq, due_date, amount) VALUES ($1,1,'2026-12-01',$2)", [id, amount]);
   return { id, payee };
 }
@@ -107,13 +106,13 @@ describe("one-time payees", () => {
   });
   it("a missing or blank payee name is refused", async () => {
     await as(user.meron, async (c) => {
-      for (const name of ["", "   ", null]) expect(await fails(c, "SELECT one_time_payee_create($1,$2,NULL,NULL,NULL,NULL)", [ASKU, name])).toMatch(/payee name is required/);
+      for (const name of ["", "   ", null]) expect(await fails(c, "SELECT one_time_payee_create($1,$2,NULL,NULL,NULL,NULL,'BUSINESS')", [ASKU, name])).toMatch(/payee name is required/);
       // Nor can the details be written directly, or a one-time request be saved without them.
       expect(await fails(c, "INSERT INTO one_time_payees (company_id, full_name, created_by) VALUES ($1,'X',$2)", [ASKU, user.meron])).toMatch(/permission denied/);
       expect(await fails(c, "INSERT INTO payment_requests (debtor_company_id, payee_type, debit_account_id, created_by, total_amount) VALUES ($1,'ONE_TIME',$2,$3,10)", [ASKU, AWASH, user.meron])).toMatch(/row-level security|payee_chk/);
     });
   });
-  it("bank details entered on the request are stored encrypted, masked in lists, and revealed only to those who handle it, with an audit entry", async () => {
+  it("bank details entered on the request are stored encrypted, masked in lists, and shown to whoever may see the entry, without an audit entry (Q1)", async () => {
     await tx(async (c) => {
       const { id, payee } = await oneTimeDraft(c, { bank: "Dashen", number: NUMBER });
       const row = (await rows(c, "SELECT bank_name, account_last4, account_number_enc FROM one_time_payees WHERE id=$1", [payee]))[0];
@@ -121,7 +120,7 @@ describe("one-time payees", () => {
       expect(row.account_number_enc).toMatch(/^v1:/); expect(row.account_number_enc).not.toContain("4455");
       await actAs(c, user.meron); await fn(c, "wf_submit", id);
     });
-    // The same through the application role: the encrypted column cannot be read, and reveal is limited to creator, Verifier and Authorizer.
+    // The same through the application role: the encrypted column cannot be read; a number is for whoever may see the request.
     await as(user.meron, async (c) => {
       const { id, payee } = await oneTimeDraft(c, { bank: "Dashen", number: NUMBER });
       expect(await fails(c, "SELECT account_number_enc FROM one_time_payees")).toMatch(/permission denied/);
@@ -131,32 +130,37 @@ describe("one-time payees", () => {
       await actAs(c, user.dawit);
       expect(await fn(c, "one_time_account_state", payee)).toBe("RECORDED");
       expect(decryptSecret(await fn(c, "reveal_one_time_account", payee))).toBe("100022334455");     // the Verifier
-      await actAs(c, user.lidya);                                                                    // another Accountant: sees the request, not the number
-      expect(await fn(c, "one_time_account_state", payee)).toBe("MASKED");
-      expect(await fn(c, "reveal_one_time_account", payee)).toBeNull();
+      await actAs(c, user.lidya);                                                                    // another Accountant: sees the request, and so the number
+      expect(await fn(c, "one_time_account_state", payee)).toBe("RECORDED");
+      expect(decryptSecret(await fn(c, "reveal_one_time_account", payee))).toBe("100022334455");
       await actAs(c, user.selam);                                                                    // group reporting: not even the payee
       expect(await rows(c, "SELECT 1 FROM one_time_payees WHERE id=$1", [payee])).toHaveLength(0);
       expect(await fn(c, "reveal_one_time_account", payee)).toBeNull();
       await actAs(c, user.bereket);                                                                  // another company
       expect(await rows(c, "SELECT 1 FROM one_time_payees WHERE id=$1", [payee])).toHaveLength(0);
+      expect(await fn(c, "reveal_one_time_account", payee)).toBeNull();
+    });
+    await as(user.meron, async (c) => {                                                              // a draft is its creator's alone, and so is its payee
+      const { payee } = await oneTimeDraft(c, { bank: "Dashen", number: NUMBER });
+      await actAs(c, user.lidya); expect(await fn(c, "reveal_one_time_account", payee)).toBeNull();
     });
     await tx(async (c) => {
       const { id, payee } = await oneTimeDraft(c);
       await actAs(c, user.meron); await fn(c, "wf_submit", id);
       await actAs(c, user.dawit); await fn(c, "reveal_one_time_account", payee);
-      expect(await rows(c, "SELECT actor_id FROM audit_events WHERE action = 'ONE_TIME_ACCOUNT_NUMBER_VIEWED' AND entity_id = $1", [payee])).toEqual([{ actor_id: user.dawit }]);
+      expect(await rows(c, "SELECT actor_id FROM audit_events WHERE action = 'ONE_TIME_ACCOUNT_NUMBER_VIEWED' AND entity_id = $1", [payee])).toEqual([]);
     });
   });
   it("bank details are all or nothing", async () => {
     await as(user.meron, async (c) => {
       const n = protectAccountNumber(NUMBER);
-      expect(await fails(c, "SELECT one_time_payee_create($1,'A',NULL,'CBE',NULL,NULL)", [ASKU])).toMatch(/both the bank and the full account number/);
-      expect(await fails(c, "SELECT one_time_payee_create($1,'A',NULL,NULL,$2,$3)", [ASKU, n.last4, n.enc])).toMatch(/both the bank and the full account number/);
+      expect(await fails(c, "SELECT one_time_payee_create($1,'A',NULL,'CBE',NULL,NULL,'BUSINESS')", [ASKU])).toMatch(/both the bank and the full account number/);
+      expect(await fails(c, "SELECT one_time_payee_create($1,'A',NULL,NULL,$2,$3,'BUSINESS')", [ASKU, n.last4, n.enc])).toMatch(/both the bank and the full account number/);
     });
   });
   it("a one-time payee can only be used by its creator, in its own company, on one request", async () => {
     await tx(async (c) => {
-      await actAs(c, user.lidya); const theirs = await fn(c, "one_time_payee_create", ASKU, "Someone", null, null, null, null);
+      await actAs(c, user.lidya); const theirs = await fn(c, "one_time_payee_create", ASKU, "Someone", null, null, null, null, "BUSINESS");
       await actAs(c, user.meron);
       expect(await fails(c, "INSERT INTO payment_requests (debtor_company_id, payee_type, one_time_payee_id, debit_account_id, created_by, total_amount, payment_method) VALUES ($1,'ONE_TIME',$2,$3,$4,10,'CASH')", [ASKU, theirs, cash, user.meron])).toMatch(/entered by the person who creates the request/);
       const { payee } = await oneTimeDraft(c, { method: "CASH", account: cash });
@@ -164,8 +168,8 @@ describe("one-time payees", () => {
     });
   });
   it("only those who may create requests in the company can enter a one-time payee", async () => {
-    await as(user.bereket, async (c) => { expect(await fails(c, "SELECT one_time_payee_create($1,'A',NULL,NULL,NULL,NULL)", [ASKU])).toMatch(/may not create payment requests/); });
-    await as(user.selam, async (c) => { expect(await fails(c, "SELECT one_time_payee_create($1,'A',NULL,NULL,NULL,NULL)", [ASKU])).toMatch(/may not create payment requests/); });
+    await as(user.bereket, async (c) => { expect(await fails(c, "SELECT one_time_payee_create($1,'A',NULL,NULL,NULL,NULL,'BUSINESS')", [ASKU])).toMatch(/may not create payment requests/); });
+    await as(user.selam, async (c) => { expect(await fails(c, "SELECT one_time_payee_create($1,'A',NULL,NULL,NULL,NULL,'BUSINESS')", [ASKU])).toMatch(/may not create payment requests/); });
   });
   it("Verifiers and Authorizers see the payee's name and destination; a draft stays private to its creator", async () => {
     await as(user.meron, async (c) => {
@@ -198,15 +202,15 @@ describe("one-time payees", () => {
       const { id, payee: first } = await oneTimeDraft(c, { name: "Tesfaye Girma", bank: "CBE", number: NUMBER });
       await actAs(c, user.meron);
       // Same details: nothing changes. A new name with the account number left empty keeps the same bank details.
-      expect(await fn(c, "one_time_payee_revise", id, "Tesfaye Girma", "0912 345 678", "CBE", null, null)).toBe(first);
-      const second = await fn(c, "one_time_payee_revise", id, "Tesfaye Girma Bekele", "0912 345 678", "CBE", null, null);
+      expect(await fn(c, "one_time_payee_revise", id, "Tesfaye Girma", "0912 345 678", "CBE", null, null, "INDIVIDUAL")).toBe(first);
+      const second = await fn(c, "one_time_payee_revise", id, "Tesfaye Girma Bekele", "0912 345 678", "CBE", null, null, "INDIVIDUAL");
       expect(second).not.toBe(first);
       const both = await rows(c, "SELECT id, full_name, account_last4, account_number_enc FROM one_time_payees WHERE id = ANY($1::uuid[]) ORDER BY created_at, full_name", [[first, second]]);
       expect(both.map((r) => r.full_name).sort()).toEqual(["Tesfaye Girma", "Tesfaye Girma Bekele"]);
       expect(both[0].account_number_enc).toBe(both[1].account_number_enc);
       expect((await rows(c, "SELECT one_time_payee_id FROM payment_requests WHERE id=$1", [id]))[0].one_time_payee_id).toBe(second);
       // A different bank needs the number again.
-      expect(await fails(c, "SELECT one_time_payee_revise($1,'X',NULL,'Dashen',NULL,NULL)", [id])).toMatch(/full account number for the new bank/);
+      expect(await fails(c, "SELECT one_time_payee_revise($1,'X',NULL,'Dashen',NULL,NULL,'INDIVIDUAL')", [id])).toMatch(/full account number for the new bank/);
       const audit = await rows(c, "SELECT metadata FROM audit_events WHERE action = 'REQUEST_ONE_TIME_PAYEE_SET' AND entity_id = $1 ORDER BY occurred_at, (metadata->>'previous') NULLS FIRST", [id]);
       expect(audit.map((a) => a.metadata.name)).toEqual(["Tesfaye Girma", "Tesfaye Girma Bekele"]);
       expect(audit[1].metadata).toMatchObject({ previous: first, bank: "CBE", account_last4: "4455" });
@@ -219,13 +223,13 @@ describe("one-time payees", () => {
       await expect(c.query("DELETE FROM one_time_payees WHERE id = $1", [first])).rejects.toThrow(/append-only/);
       await owner.query("ROLLBACK TO b");
       await fn(c, "wf_submit", id);
-      expect(await fails(c, "SELECT one_time_payee_revise($1,'Late change',NULL,NULL,NULL,NULL)", [id])).toMatch(/can no longer be edited/);
+      expect(await fails(c, "SELECT one_time_payee_revise($1,'Late change',NULL,NULL,NULL,NULL,'INDIVIDUAL')", [id])).toMatch(/can no longer be edited/);
     });
     await as(user.meron, async (c) => {
       const { id } = await oneTimeDraft(c, { method: "CASH", account: cash });
       await fn(c, "wf_submit", id);
       await actAs(c, user.lidya);
-      expect(await fails(c, "SELECT one_time_payee_revise($1,'Someone else',NULL,NULL,NULL,NULL)", [id])).toMatch(/can no longer be edited/);
+      expect(await fails(c, "SELECT one_time_payee_revise($1,'Someone else',NULL,NULL,NULL,NULL,'INDIVIDUAL')", [id])).toMatch(/can no longer be edited/);
     });
   });
   it("review adjustments cannot change a one-time request's payee", async () => {
@@ -244,7 +248,7 @@ describe("destination details are mandatory at submission, and re-checked at ver
       const before = await balance(c, AWASH);
       const { id } = await oneTimeDraft(c, { bank: null, number: null });
       await actAs(c, user.meron);
-      expect(await fails(c, "SELECT wf_submit($1)", [id])).toMatch(/bank and full account number are required for a bank transfer/);
+      expect(await fails(c, "SELECT wf_submit($1)", [id])).toMatch(/bank and full account number are required for a payment to a bank account/);
       expect((await state(c, id)).s).toBe("DRAFT");
       expect(await balance(c, AWASH)).toEqual(before);
       // The same payee with cash or cheque needs no bank details.
@@ -287,21 +291,18 @@ describe("destination details are mandatory at submission, and re-checked at ver
       expect((await state(c, byCheque)).s).toBe("AUTHENTICATED");
     });
   });
-  it("the same supplier's bank transfer is saved as a draft but refused at submission until verified bank details exist", async () => {
+  it("the same supplier's bank transfer is saved as a draft but refused at submission until bank details exist", async () => {
     await tx(async (c) => {
       const supplier = await bareSupplier(c);
       const before = await balance(c, AWASH);
       const id = await supplierDraft(c, supplier, { method: "TRANSFER", account: AWASH });
       expect((await state(c, id)).s).toBe("DRAFT");
-      expect(await fails(c, "SELECT wf_submit($1)", [id])).toMatch(/verified supplier bank details are required for a bank transfer/);
+      expect(await fails(c, "SELECT wf_submit($1)", [id])).toMatch(/supplier payment details are required for a bank transfer/);
       expect(await balance(c, AWASH)).toEqual(before);
-      // Entered by Meron, still pending: not enough, and it cannot be attached.
+      // Entered by Meron: current at once, nobody verifies them (DM2). They are not chosen for the draft; she chooses them, and then the transfer is submitted.
       const d = (await rows(c, "INSERT INTO supplier_bank_details (supplier_id, bank_name, account_last4, created_by) VALUES ($1,'CBE','9090',$2) RETURNING id", [supplier, user.meron]))[0].id;
+      expect(await fails(c, "SELECT wf_submit($1)", [id])).toMatch(/supplier payment details are required/);
       await c.query("UPDATE payment_requests SET supplier_bank_detail_id = $2 WHERE id = $1", [id, d]);
-      expect(await fails(c, "SELECT wf_submit($1)", [id])).toMatch(/verified supplier bank details are required/);
-      // Meron cannot verify her own entry; Dawit can. Then the transfer is submitted.
-      expect(await fails(c, "UPDATE supplier_bank_details SET status='VERIFIED' WHERE id=$1", [d])).toMatch(/someone other than/);
-      await actAs(c, user.dawit); await c.query("UPDATE supplier_bank_details SET status='VERIFIED' WHERE id=$1", [d]);
       await actAs(c, user.meron); await fn(c, "wf_submit", id);
       expect((await state(c, id)).s).toBe("RESERVED");
     });
@@ -312,26 +313,26 @@ describe("destination details are mandatory at submission, and re-checked at ver
       await actAs(c, user.meron); const v1 = await fn(c, "wf_submit", id);
       await actAs(c, user.dawit); const v2 = await fn(c, "wf_verify", id, v1);
       await actAs(c, user.meron);
-      const nd = (await rows(c, "INSERT INTO supplier_bank_details (supplier_id, bank_name, account_last4, created_by) VALUES ($1,'Dashen','1212',$2) RETURNING id", [S_HAWASSA, user.meron]))[0].id;
-      await actAs(c, user.dawit); await c.query("UPDATE supplier_bank_details SET status='VERIFIED' WHERE id=$1", [nd]);   // the old version is superseded
+      await c.query("INSERT INTO supplier_bank_details (supplier_id, bank_name, account_last4, created_by) VALUES ($1,'Dashen','1212',$2)", [S_HAWASSA, user.meron]);   // the old version is no longer current
       await actAs(c, user.kebede);
-      expect(await fails(c, "SELECT wf_authorize($1,$2)", [id, v2])).toMatch(/verified supplier bank details are required/);
+      expect(await fails(c, "SELECT wf_authorize($1,$2)", [id, v2])).toMatch(/no longer the payee's current ones/);
     });
   });
-  it("an unrelated or unverified bank detail is never accepted, whatever the method", async () => {
+  it("an unrelated bank detail is never accepted, whatever the method; one that was never verified may be used, and says so (03 section 4)", async () => {
     await tx(async (c) => {
       const supplier = await bareSupplier(c);
-      expect(await fails(c, "SELECT wf_submit($1)", [await supplierDraft(c, supplier, { method: "CASH", account: cash, bank: BD_HAWASSA })])).toMatch(/verified supplier bank details are required/);   // another supplier's
-      const pending = "e0000000-0000-4000-8000-000000000003";   // Addis Hardware Traders, never verified
-      expect(await fails(c, "SELECT wf_submit($1)", [await supplierDraft(c, S_ADDIS, { method: "CHEQUE", account: AWASH, bank: pending })])).toMatch(/verified supplier bank details are required/);
+      expect(await fails(c, "SELECT wf_submit($1)", [await supplierDraft(c, supplier, { method: "CASH", account: cash, bank: BD_HAWASSA })])).toMatch(/not this supplier's/);   // another supplier's
+      const never = "e0000000-0000-4000-8000-000000000003";   // Addis Hardware Traders, never verified
+      const id = await supplierDraft(c, S_ADDIS, { method: "TRANSFER", account: AWASH, bank: never }); await actAs(c, user.meron); await fn(c, "wf_submit", id);
+      expect((await state(c, id)).s).toBe("RESERVED");
     });
   });
-  it("supplier Telebirr payments keep needing verified supplier bank details", async () => {
+  it("supplier Telebirr payments keep needing supplier payment details", async () => {
     await tx(async (c) => {
       await actAs(c, user.kebede); const wallet = await fn(c, "register_wallet_account", ASKU, "ASKU Telebirr 2", "0911 000 222", 0);
       await actAs(c, user.meron); await enterFigure(c, wallet, 100000);
       const id = await supplierDraft(c, await bareSupplier(c), { method: "TELEBIRR", account: wallet });
-      expect(await fails(c, "SELECT wf_submit($1)", [id])).toMatch(/verified supplier bank details are required for a Telebirr payment/);
+      expect(await fails(c, "SELECT wf_submit($1)", [id])).toMatch(/supplier payment details are required for a Telebirr payment/);
     });
   });
 });
@@ -341,7 +342,7 @@ describe("integrity check", () => {
     await tx(async (c) => {
       await approve(c, (await oneTimeDraft(c)).id);
       await approve(c, await supplierDraft(c, await bareSupplier(c), { method: "CASH", account: cash }));
-      const sql = readFileSync(join(__dirname, "../ops/verify-integrity.sql"), "utf8").replace(/^\\set.*$/m, "");
+      const sql = integritySql();
       expect((await c.query(sql)).rows.filter((r) => Number(r.violations) > 0)).toEqual([]);
     });
   });

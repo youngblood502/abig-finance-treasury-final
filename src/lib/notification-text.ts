@@ -1,13 +1,14 @@
+import { branding } from "./branding";
 import { dstr, etb } from "./format";
 
 // What each notification says: the email subject and body, and the same title and link for the in-app bell. No sending happens here.
-export interface OutboxEvent { id: string; event_type: string; request_id: string | null; lease_token?: string | null; payload: { path?: string; week_start?: string; supplier_name?: string; person_name?: string; company_name?: string; request_no?: string; reason?: string; overdue_amount?: number | string; account_label?: string; balance?: number | string; reserved?: number | string; shortfall_amount?: number | string; destination_changed?: boolean } }
+export interface OutboxEvent { id: string; event_type: string; request_id: string | null; lease_token?: string | null; payload: { path?: string; week_start?: string; supplier_name?: string; person_name?: string; company_name?: string; request_no?: string; reason?: string; overdue_amount?: number | string; account_label?: string; balance?: number | string; reserved?: number | string; shortfall_amount?: number | string; destination_changed?: boolean; company_inactive?: boolean; scheduled_for?: string; first?: boolean } }
 
 const SUBJECTS: Record<string, (e: OutboxEvent) => string> = {
   REQUEST_SUBMITTED: (e) => `${e.payload.request_no} is waiting for verification`,
   REQUEST_RESTARTED: (e) => `${e.payload.request_no} changed and needs verification again`,
   REQUEST_VERIFIED: (e) => `${e.payload.request_no} is waiting for authorization`,
-  REQUEST_AUTHORIZED: (e) => e.payload.destination_changed ? `${e.payload.request_no}: new supplier bank details are authorized and the payment can be sent` : `${e.payload.request_no} is authenticated and ready to be paid`,
+  REQUEST_AUTHORIZED: (e) => e.payload.destination_changed ? `${e.payload.request_no}: its payment details are authorized again and the payment can be sent` : `${e.payload.request_no} is authenticated and ready to be paid`,
   REQUEST_RESCHEDULE_NEEDED: (e) => `${e.payload.request_no}: a due date was changed`,
   REQUEST_RETURNED: (e) => `${e.payload.request_no} was returned for correction`,
   REQUEST_REJECTED: (e) => `${e.payload.request_no} was rejected`,
@@ -16,7 +17,8 @@ const SUBJECTS: Record<string, (e: OutboxEvent) => string> = {
   REQUEST_OVERDUE: (e) => `${e.payload.request_no} has overdue payments`,
   ACCOUNT_SHORTFALL: (e) => `${e.payload.account_label} is in shortfall by ${etb(e.payload.shortfall_amount)}`,
   REQUEST_PAID: (e) => `${e.payload.request_no} is paid`,
-  REQUEST_SCHEDULE_BLOCKED: (e) => `${e.payload.request_no} was not submitted on its scheduled date`,
+  REQUEST_SCHEDULE_BLOCKED: (e) => `${e.payload.request_no}${e.payload.company_name ? ` (${e.payload.company_name})` : ""} was not submitted on its scheduled date`,
+  COMPANY_DEACTIVATED: (e) => `${e.payload.company_name} was deactivated`,
   RECONCILIATION_SUBMITTED: (e) => `${e.payload.account_label}: the reconciliation for the week of ${dstr(e.payload.week_start)} is waiting for your review`,
   RECONCILIATION_RETURNED: (e) => `${e.payload.account_label}: the reconciliation for the week of ${dstr(e.payload.week_start)} was returned for changes`,
   RECONCILIATION_LOCKED: (e) => `${e.payload.account_label}: the reconciliation for the week of ${dstr(e.payload.week_start)} is locked`,
@@ -28,9 +30,11 @@ const SUBJECTS: Record<string, (e: OutboxEvent) => string> = {
   ACCOUNT_DEACTIVATED: (e) => `${e.payload.account_label} was deactivated`,
   ACCOUNT_REACTIVATED: (e) => `${e.payload.account_label} was reactivated`,
   SUPPLIER_BANK_DETAILS_DEACTIVATED: (e) => `${e.payload.supplier_name}: bank details were deactivated`,
+  PERSON_BANK_DETAILS_DEACTIVATED: (e) => `${e.payload.person_name}: a bank account was deactivated`,
   SUPPLIER_BANK_DETAILS_REACTIVATED: (e) => `${e.payload.supplier_name}: bank details were reactivated`,
-  USER_LOCKED: () => "Your ABIG Finance account is locked after repeated failed sign-ins",
-  PASSWORD_RESET_COMPLETED: () => "Your ABIG Finance password was changed",
+  SUPPLIER_DESTINATION_CHANGED: (e) => `${e.payload.supplier_name}: payment details were ${e.payload.first ? "added" : "changed"}`,
+  USER_LOCKED: () => `Your ${branding().shortLabel} account is locked after repeated failed sign-ins`,
+  PASSWORD_RESET_COMPLETED: () => `Your ${branding().shortLabel} password was changed`,
 };
 /** Extra lines for some events. */
 const NOTES: Record<string, string[]> = {
@@ -41,19 +45,25 @@ const NOTES: Record<string, string[]> = {
   PASSWORD_RESET_COMPLETED: ["You replaced the temporary password an administrator gave you. If this was not you, tell a system administrator now."],
   ACCOUNT_OPENING_OVERDUE: ["Balance checks on this account are refused until the week's opening balance is entered."],
   ACCOUNT_DEACTIVATED: ["No new payment request, reservation, approval or scheduled submission can use it. Requests that already hold or used funds on it were left as they were: nothing was cancelled or released. Review them on the account and decide what happens to each."],
-  SUPPLIER_BANK_DETAILS_DEACTIVATED: ["No new payment can use them. Requests that already name them were left as they were: nothing was cancelled, rejected or changed. They cannot go on to payment until the supplier's active verified details are chosen."],
+  SUPPLIER_BANK_DETAILS_DEACTIVATED: ["No new payment can use them. Requests that already name them were left as they were: nothing was cancelled, rejected or changed. They cannot go on to payment until the supplier's current details are chosen."],
+  PERSON_BANK_DETAILS_DEACTIVATED: ["No new payment can use it. Requests that already name it (on any of its versions) were left as they were: nothing was cancelled, rejected or changed. They cannot go on to payment until an active bank account is chosen."],
   SUPPLIER_BANK_DETAILS_REACTIVATED: ["They can be used again, with the status they had. Requests already moved to other details keep those."],
+  SUPPLIER_DESTINATION_CHANGED: ["They are the supplier's current details now, for every company that pays it. Nobody verifies payment details separately: check them when you verify or authorize a payment. Requests that already name the earlier details are not changed; they wait until someone chooses the new details or the earlier ones are confirmed."],
+  COMPANY_DEACTIVATED: ["It was deactivated automatically, together with a person it depends on. Its requests, payments, accounts and history are kept: nothing was cancelled or changed. It cannot create or submit payment requests, and its scheduled payments are held.", "An administrator can put a replacement in place and then reactivate it. It is not reactivated by itself."],
   ACCOUNT_REACTIVATED: ["It can be used again. Nothing waiting on it was submitted, approved, released or rescheduled automatically; scheduled requests that were waiting on it must be scheduled again."],
 };
 export function compose(e: OutboxEvent, appUrl: string): { subject: string; text: string } {
   const subject = (SUBJECTS[e.event_type] ?? (() => `Update on ${e.payload.request_no}`))(e);
   const lines = ["Hello,", "", subject + "."];
+  if (e.event_type === "REQUEST_SCHEDULE_BLOCKED" && e.payload.company_inactive) lines.push("", `Request: ${e.payload.request_no}`, `Company: ${e.payload.company_name ?? ""}`, ...(e.payload.scheduled_for ? [`Scheduled date: ${dstr(e.payload.scheduled_for)}`] : []));
+  if (e.event_type === "COMPANY_DEACTIVATED") lines.push("", `Person deactivated: ${e.payload.person_name}`);
   if (e.payload.reason) lines.push("", `Reason: ${e.payload.reason}`);
   if (e.payload.overdue_amount) lines.push("", `Overdue amount: ${etb(e.payload.overdue_amount)}`);
   if (e.event_type === "ACCOUNT_SHORTFALL") lines.push("", `Balance: ${etb(e.payload.balance)}`, `Reserved: ${etb(e.payload.reserved)}`, "New submissions on this account are blocked until the shortfall is cleared.");
   // A re-authorization of new supplier details after the debit: the usual "the amount is now deducted" note would be wrong, the reason says what happened.
-  if (NOTES[e.event_type] && !(e.event_type === "REQUEST_AUTHORIZED" && e.payload.destination_changed)) lines.push("", ...NOTES[e.event_type]);
-  lines.push("", `Open it: ${appUrl.replace(/\/$/, "")}${e.request_id ? `/requests/${e.request_id}` : e.payload.path ?? "/accounts"}`, "", "ABIG Finance");
+  if (e.event_type === "REQUEST_SCHEDULE_BLOCKED" && e.payload.company_inactive) lines.push("", "The payment was not executed: nothing was submitted, reserved or taken from the bank account. The request stays Scheduled with its date and details, and nothing was cancelled. It goes on by the normal rules after the company is reactivated. You are not told again while the company stays inactive.");
+  else if (NOTES[e.event_type] && !(e.event_type === "REQUEST_AUTHORIZED" && e.payload.destination_changed)) lines.push("", ...NOTES[e.event_type]);
+  lines.push("", `Open it: ${appUrl.replace(/\/$/, "")}${e.request_id ? `/requests/${e.request_id}` : e.payload.path ?? "/accounts"}`, "", branding().fullName);
   return { subject, text: lines.join("\n") };
 }
 

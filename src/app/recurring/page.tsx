@@ -12,6 +12,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { companyScope } from "@/lib/company-scope";
 import { withUser } from "@/lib/db";
 import { dstr, dtime, etb, PAYMENT_METHODS } from "@/lib/format";
+import { DESTINATION_LABEL } from "@/lib/destinations";
 import { can, requireAccess } from "@/lib/rbac";
 import { FREQUENCIES, templateList, templateStatus, type RecurringTemplate } from "@/lib/recurring";
 import { requestFormOptions, type FormAccount, type FormPayee } from "@/lib/requests";
@@ -39,6 +40,13 @@ function TemplateForm({ t, payees, accounts }: { t?: Template; payees: FormPayee
       <label className="f">Pay from (debit account)<select name="account" required defaultValue={t?.debit_account_id ?? ""}><option value="" disabled>Choose an account</option>
         {accounts.filter((a) => !t || a.company_id === t.company_id).map((a) => <option key={`${a.company_id}|${a.id}`} value={a.id}>{t ? "" : `${payees.find((p) => p.company_id === a.company_id)?.company ?? ""} · `}{a.account_label}</option>)}</select></label>
       <label className="f">Payment method<select name="payment_method" defaultValue={t?.payment_method ?? "TRANSFER"}>{Object.entries(PAYMENT_METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+      <label className="f">Pays to (transfer and Telebirr)<select name="destination_type" defaultValue={t?.destination_type ?? ""}><option value="">Not needed (cash or cheque)</option>{Object.entries(DESTINATION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}{k === "TELEBIRR_MOBILE" ? " (Telebirr only)" : ""}</option>)}</select><span className="text-xs font-normal text-muted-foreground">Each Draft takes the payee&apos;s current details of this kind.</span></label>
+      {/* Phase 4: a payment to a bank account names the payee's bank account, chosen here explicitly; never preselected for a new one. Active accounts only. */}
+      <label className="f">Bank account (for a payment to a bank account)<select name="bank_account" defaultValue={t?.bank_account_id && t.bank_account_active ? t.bank_account_id : ""}>
+        <option value="">Choose the bank account (needed when it pays to a bank account)</option>
+        {payees.filter((p) => !t || (p.company_id === t.company_id && p.payee_id === (t.supplier_id ?? t.person_payee_id))).flatMap((p) => p.destinations.filter((o) => o.type === "BANK_ACCOUNT" && o.account).map((o) => (
+          <option key={`${p.company_id}|${p.payee_id}|${o.account}`} value={o.account!}>{t ? "" : `${p.company} · ${p.payee} · `}{o.label}</option>)))}
+      </select><span className="text-xs font-normal text-muted-foreground">Each Draft uses this account's current version. If the account becomes inactive, the Draft is created without a destination and one must be chosen on it before it is submitted; no other account is ever used.</span></label>
       <label className="f">Amount (ETB)<input name="amount" type="number" min="0.01" step="0.01" required defaultValue={t ? Number(t.amount) : undefined} /></label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="estimate" defaultChecked={t?.amount_is_estimate} />This is an estimate: confirm the amount on each Draft before it can be submitted</label>
       <label className="f">How often<select name="frequency" defaultValue={t?.frequency ?? "MONTHLY"}>{Object.entries(FREQUENCIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
@@ -61,7 +69,9 @@ function TemplatePanel({ t, canManage, payees, accounts }: { t: Template; canMan
         <Line k="Ends" v={t.end_date ? dstr(t.end_date) : "No end date"} /><Line k="Due" v={t.due_days === 0 ? "On the Draft's date" : `${t.due_days} days after the Draft's date`} />
         <Line k="Pay from" v={`${t.account_label} · ${PAYMENT_METHODS[t.payment_method] ?? t.payment_method}`} /><Line k="Drafts are created for" v={t.creator ?? ""} />
         {t.last_generated_on && <Line k="Last Draft" v={dstr(t.last_generated_on)} />}
+        {t.destination_type === "BANK_ACCOUNT" && <Line k="Bank account" v={t.bank_account_label ? <>{t.bank_account_label}{t.bank_account_active === false && <Badge variant="destructive" className="ml-2">Inactive</Badge>}</> : <span className="text-muted-foreground">Not chosen</span>} />}
       </dl>
+      {t.last_notice && <p role="status" className="note mt-2">The last Draft{t.last_notice_at ? ` (${dtime(t.last_notice_at)})` : ""} was created without a destination: {t.last_notice}.</p>}
       {t.last_error && <p role="alert" className="note bad mt-2">No Draft was created{t.last_error_at ? ` (last tried ${dtime(t.last_error_at)})` : ""}: {t.last_error}. It is tried again automatically once this is fixed.</p>}
       <section className="mt-4"><h3 className="m-0 mb-2 text-base">Requests created from it</h3>
         {t.generated.length === 0 ? <p className="m-0 text-sm text-muted-foreground">None you can see yet. A Draft is visible only to the person it was created for.</p> : (
@@ -111,7 +121,7 @@ export default async function Recurring({ searchParams }: { searchParams: Promis
         action={manages ? <SidePanel title="Add a recurring payment" description="A Draft is created on each date, in your name." trigger={<Button>Add a recurring payment</Button>}><TemplateForm payees={d.options.payees} accounts={d.options.accounts} /></SidePanel> : undefined} />
       <Flash sp={sp} />
       <div className="rounded-xl border bg-card p-4">
-        <DataTable caption="Recurring payments" columns={COLUMNS} rows={rows} searchable={rows.length > 8} pageSize={25} emptyMessage="No recurring payments yet."
+        <DataTable caption="Recurring payments" columns={COLUMNS} rows={rows} searchable={rows.length > 8} searchPlaceholder="Name, payee or company" pageSize={25} emptyMessage="No recurring payments yet."
           filters={[{ key: "status", label: "Status", options: [{ value: "active", label: "Active" }, { value: "attention", label: "Needs attention" }, { value: "off", label: "Inactive or ended" }] }]} />
       </div>
     </>

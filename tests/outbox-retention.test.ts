@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
-import { actAs, ASKU, CBE, fails, fn, mk, rows, setupDb, user } from "./helpers";
+import { actAs, ASKU, CBE, fails, fn, integritySql, mk, rows, setupDb, user } from "./helpers";
 
 // Phase 6 Task 4: outbox retention. (The legacy engine removal is tested in legacy-removal.test.ts.)
 let owner: Client; let as: Awaited<ReturnType<typeof setupDb>>["as"]; let workerUrl: string; let request: string;
@@ -22,7 +20,7 @@ const event = async (c: Client, s: { outcome?: string | null; delivered?: string
     VALUES ('REQUEST_SUBMITTED', $1, '{"request_no":"PR-T"}', $2, ${s.delivered ?? "NULL"}, ${s.dead ?? "NULL"}, ${s.lease ? "gen_random_uuid()" : "NULL"}, ${s.inApp === false ? "NULL" : "now()"}, 1, ${s.created ?? "now()"}) RETURNING id`,
     [request, s.outcome ?? null]))[0].id as string;
 const exists = async (c: Client, id: string) => (await rows(c, "SELECT 1 FROM notification_outbox WHERE id = $1", [id])).length === 1;
-const integrity = async (c: Client) => (await c.query(readFileSync(join(__dirname, "../ops/verify-integrity.sql"), "utf8").replace(/^\\set.*$/m, ""))).rows.filter((r) => Number(r.violations) > 0);
+const integrity = async (c: Client) => (await c.query(integritySql())).rows.filter((r) => Number(r.violations) > 0);
 
 describe("retention rules", () => {
   it("the cutoff is the treasury clock minus 6 months, and only old delivered events that the bell has taken are eligible", async () => {

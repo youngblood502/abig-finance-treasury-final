@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client, Pool } from "pg";
-import { actAs, ASKU, authorized, AWASH, BD_ETHIO, BERBERO, CBE, enterFigure, fails, fn, mk, rows, S_ETHIO_ID, setupDb, user } from "./helpers";
+import { actAs, ASKU, authorized, AWASH, BD_ETHIO, BERBERO, CBE, enterFigure, fails, fn, integritySql, mk, rows, S_ETHIO_ID, setupDb, user } from "./helpers";
 import { compose, tick } from "../src/worker/mail";
 
 let owner: Client; let as: Awaited<ReturnType<typeof setupDb>>["as"]; let workerUrl: string;
@@ -19,7 +18,7 @@ const bal = async (c: Client, id = AWASH) => { const r = (await rows(c, "SELECT 
 const setBalance = (c: Client, amount: number, id = AWASH) => enterFigure(c, id, amount);
 const submitted = async (c: Client, amount: number, extra = {}) => { await actAs(c, user.meron); const id = await mk(c, user.meron, { amounts: [amount], ...extra }); await fn(c, "wf_submit", id); return id; };
 const shortfallEvents = (c: Client) => rows(c, "SELECT id, payload FROM notification_outbox WHERE event_type = 'ACCOUNT_SHORTFALL' ORDER BY created_at, id");
-const integrity = async (c: Client) => { const sql = readFileSync(join(__dirname, "../ops/verify-integrity.sql"), "utf8").replace(/^\\set.*$/m, ""); return Object.fromEntries((await c.query(sql)).rows.map((r) => [r.name, Number(r.violations)])); };
+const integrity = async (c: Client) => { const sql = integritySql(); return Object.fromEntries((await c.query(sql)).rows.map((r) => [r.name, Number(r.violations)])); };
 
 describe("Authenticated is not Paid", () => {
   it("authenticating debits the account and the payment stays Authenticated", async () => {

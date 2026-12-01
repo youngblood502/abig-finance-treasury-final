@@ -1,27 +1,26 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
 import type { Tx } from "../src/lib/db";
-import { listFilters, needsVerifying, personList, readyMethods, supplierList, verifiedVersion } from "../src/lib/payee-screens";
+import { currentVersions, listFilters, personList, readyMethods, supplierList } from "../src/lib/payee-screens";
 import { ACCESS_LABEL, accountList } from "../src/lib/treasury-screens";
 import { actAs, ASKU, authorized, AWASH, BD_HAWASSA, BERBERO, CBE, fails, rows, setupDb, S_HAWASSA, S_ETHIO, S_ADDIS, user } from "./helpers";
 
 describe("how a person can be paid", () => {
   it("cash and cheque need no details, so a one-time payee can be paid straight away", () => { expect(readyMethods([]).sort()).toEqual(["CASH", "CHEQUE"]); });
-  it("transfer and Telebirr need verified details of the right kind", () => {
-    expect(readyMethods([{ kind: "BANK", status: "PENDING" }])).not.toContain("TRANSFER");
-    expect(readyMethods([{ kind: "BANK", status: "REJECTED" }])).not.toContain("TRANSFER");
-    expect(readyMethods([{ kind: "BANK", status: "VERIFIED" }])).toContain("TRANSFER");
-    expect(readyMethods([{ kind: "BANK", status: "VERIFIED" }])).not.toContain("TELEBIRR");
-    expect(readyMethods([{ kind: "TELEBIRR", status: "VERIFIED" }])).toContain("TELEBIRR");
+  it("transfer and Telebirr need current details that the method can reach (DM2, 01 section 2)", () => {
+    expect(readyMethods([{ kind: "BANK", is_current: false }])).not.toContain("TRANSFER");
+    expect(readyMethods([{ kind: "BANK", is_current: true }])).toEqual(expect.arrayContaining(["TRANSFER", "TELEBIRR"]));   // a wallet may pay a bank account
+    expect(readyMethods([{ kind: "TELEBIRR_SHORT_CODE", is_current: true }])).toEqual(expect.arrayContaining(["TRANSFER", "TELEBIRR"]));
+    expect(readyMethods([{ kind: "TELEBIRR", is_current: true }])).toContain("TELEBIRR");
+    expect(readyMethods([{ kind: "TELEBIRR", is_current: true }])).not.toContain("TRANSFER");   // a bank never pays a mobile number
   });
 });
 describe("the list filters", () => {
   it("say what needs attention", () => {
     expect(listFilters(true, [])).toEqual({ status: "active", details: "none" });
-    expect(listFilters(false, [{ status: "VERIFIED" }])).toEqual({ status: "inactive", details: "verified" });
-    expect(listFilters(true, [{ status: "PENDING" }, { status: "VERIFIED" }]).details).toBe("pending");
-    expect(needsVerifying([{ status: "REJECTED" }])).toBe(false);
-    expect(verifiedVersion([{ status: "SUPERSEDED" }])).toBeNull();
+    expect(listFilters(false, [{ is_current: true }])).toEqual({ status: "inactive", details: "some" });
+    expect(listFilters(true, [{ is_current: false }, { is_current: true, is_active: false }]).details).toBe("none");
+    expect(currentVersions([{ is_current: true, is_active: false }, { is_current: false, is_active: true }])).toEqual([]);
   });
   it("name each access level", () => { expect(Object.keys(ACCESS_LABEL).sort()).toEqual(["FULL", "NONE", "TICK"]); });
 });
@@ -36,7 +35,7 @@ describe("the screens as the application role", () => {
     const d = await setupDb("abig_test_payee_screens"); owner = d.owner; as = d.as;
     await owner.query("BEGIN");
     await actAs(owner, user.meron); askuPerson = await person(owner, "Almaz Private", ASKU, "0911000001", "a");
-    pending = (await owner.query("SELECT person_detail_add($1,'BANK','Dashen','4321',NULL) id", [askuPerson])).rows[0].id;
+    pending = (await owner.query("SELECT person_detail_add($1,'BANK','Dashen','4321',NULL,'v1:x') id", [askuPerson])).rows[0].id;
     await actAs(owner, user.nardos); berberoPerson = await person(owner, "Berhanu Private", BERBERO, "0911000002", "b");
     await authorized(owner, { amounts: [1000], method: "TRANSFER" });                                                         // ASKU pays Hawassa
     await owner.query("INSERT INTO company_suppliers (company_id, supplier_id, created_by) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [BERBERO, S_HAWASSA, user.nardos]);
@@ -55,7 +54,8 @@ describe("the screens as the application role", () => {
     await as(user.nardos, async (c) => {
       expect(await rows(c, "SELECT id FROM person_payment_details WHERE person_id = $1", [askuPerson])).toEqual([]);
       expect(await fails(c, "SELECT person_detail_add($1,'BANK','Dashen','1111',NULL)", [askuPerson])).toMatch(/person not found/);
-      expect(await fails(c, "SELECT person_detail_decide($1,true,NULL)", [pending])).toMatch(/payment details not found/);
+      // Its number is shown to any signed-in user since Phase 3 (decision 6); the person and their details stay out of reach.
+      expect(await rows(c, "SELECT reveal_person_account($1) v, person_detail_shared($1) s", [pending])).toEqual([{ v: "v1:x", s: null }]);
     });
   });
   it("an ID number stays masked, and cannot be read here at all", async () => {
@@ -66,16 +66,14 @@ describe("the screens as the application role", () => {
       expect(await fails(c, "SELECT id_hash FROM person_payees")).toMatch(/permission denied/);
     });
   });
-  it("a person shows their versions, and whoever entered details cannot verify them", async () => {
+  it("a person shows their versions; what was entered is current at once and nobody verifies it (DM2)", async () => {
     await as(user.meron, async (c) => {
       const p = (await personList(tx(c), null))[0];
-      expect(p.versions.map((v) => [v.bank_name, v.status])).toEqual([["Dashen", "PENDING"]]);
-      expect(readyMethods(p.versions)).not.toContain("TRANSFER");
-      expect(await fails(c, "SELECT person_detail_decide($1,true,NULL)", [pending])).toMatch(/only a Finance Manager/);
+      expect(p.versions.map((v) => [v.bank_name, v.status, v.is_current])).toEqual([["Dashen", null, true]]);
+      expect(readyMethods(p.versions)).toContain("TRANSFER");
     });
     await as(user.yared, async (c) => {
-      await actAs(c, user.meron); const mine = (await c.query("SELECT person_detail_add($1,'TELEBIRR',NULL,NULL,'0911000001') id", [askuPerson])).rows[0].id;
-      await actAs(c, user.dawit); await c.query("SELECT person_detail_decide($1,true,NULL)", [mine]);
+      await actAs(c, user.meron); await c.query("SELECT person_detail_add($1,'TELEBIRR',NULL,NULL,'0911000001') id", [askuPerson]);
       expect(readyMethods((await personList(tx(c), null))[0].versions)).toContain("TELEBIRR");
     });
   });
@@ -102,11 +100,11 @@ describe("the screens as the application role", () => {
     expect((await paid(user.nardos)).every((p) => p.company !== "ASKU PLC")).toBe(true);
     await as(user.meron, async (c) => { expect((await supplierList(tx(c), BERBERO)).flatMap((s) => s.history)).toEqual([]); });
   });
-  it("a supplier's bank details cannot be verified by whoever entered them", async () => {
+  it("a supplier's new details are current at once, and nobody can set a status (DM2)", async () => {
     await as(user.meron, async (c) => {
-      const id = (await c.query("INSERT INTO supplier_bank_details (supplier_id, bank_name, account_last4, created_by) VALUES ($1,'Abay','9999',$2) RETURNING id", [S_ADDIS, user.meron])).rows[0].id;
+      const id = (await c.query("SELECT supplier_bank_detail_add($1,'Abay','9999','v1:x') AS id", [S_ADDIS])).rows[0].id;
       const v = (await supplierList(tx(c), null)).find((s) => s.id === S_ADDIS)!.versions.find((x) => x.id === id)!;
-      expect([v.status, v.created_by]).toEqual(["PENDING", user.meron]);
+      expect([v.status, v.is_current, v.created_by]).toEqual([null, true, user.meron]);
       await c.query("SAVEPOINT u");
       const changed = await c.query("UPDATE supplier_bank_details SET status = 'VERIFIED', verified_by = $2 WHERE id = $1", [id, user.meron]).then((r) => r.rowCount, () => 0);
       expect(changed).toBe(0);

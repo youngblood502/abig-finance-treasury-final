@@ -12,8 +12,8 @@ export const HIDE_AFTER_MS = 30_000;
 export const maskNumber = (last4: string | null | undefined) => `••••${last4 ?? ""}`;
 
 /**
- * Shows ••••1234 with an eye button. The full number is fetched only when the button is pressed, never with the page, and the database decides and
- * audits each time. Pressing again, or waiting 30 seconds, hides it and drops it from memory.
+ * Shows ••••1234 with an eye button. The full number is fetched only when the button is pressed, never with the page, and the database decides
+ * each time. Pressing again, or waiting 30 seconds, hides it and drops it from memory.
  */
 export function RevealNumber({ kind, id, last4, className }: { kind: NumberKind; id: string; last4: string | null; className?: string }) {
   const [shown, setShown] = useState<string | null>(null);
@@ -63,7 +63,7 @@ export function AccountNumber({ kind, id, last4, state, className }: { kind: Num
 }
 
 /** Where a company account's money is: the bank and its number (with the eye button when allowed), or the wallet or cash as text. */
-export function AccountPlaceNumber({ a, className }: { a: { id: string; account_kind?: string; bank_name?: string | null; account_last4?: string | null; wallet_phone?: string | null; number_state?: NumberState | string | null }; className?: string }) {
+export function AccountPlaceNumber({ a, className }: { a: { id: string; account_kind?: string; bank_name?: string | null; account_last4?: string | null; wallet_phone?: string | null; wallet_short_code?: string | null; number_state?: NumberState | string | null }; className?: string }) {
   if (a.account_kind !== "BANK") return <>{accountPlace(a)}</>;
   return <span className={className}>{a.bank_name} <AccountNumber kind="account" id={a.id} last4={a.account_last4 ?? null} state={a.number_state} /></span>;
 }

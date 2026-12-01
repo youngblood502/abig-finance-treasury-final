@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
-import { actAs, ASKU, AWASH, BD_HAWASSA, fails, fn, key, mk, rows, setupDb, S_HAWASSA, user } from "./helpers";
+import { actAs, ASKU, AWASH, BD_HAWASSA, fails, fn, integritySql, key, mk, rows, S_HAWASSA, setupDb, user } from "./helpers";
 
 // VAT and withholding on requests, in the database: the settings and who may change them, the snapshot each request records, what stays fixed,
 // the reviewer's adjustment, and that only the net payment is ever reserved or debited.
@@ -16,7 +14,7 @@ async function tx<T>(f: (c: Client) => Promise<T>): Promise<T> {
   await owner.query("BEGIN");
   try { return await f(owner); } finally { await owner.query("ROLLBACK"); }
 }
-const integrity = async (c: Client) => (await c.query(readFileSync(join(__dirname, "../ops/verify-integrity.sql"), "utf8").replace(/^\\set.*$/m, ""))).rows.filter((r) => Number(r.violations) > 0).map((r) => r.name);
+const integrity = async (c: Client) => (await c.query(integritySql())).rows.filter((r) => Number(r.violations) > 0).map((r) => r.name);
 const STD = async (c: Client) => (await rows(c, "SELECT id FROM tax_vat_rates WHERE name = 'Standard VAT'"))[0].id as string;
 const ZERO = async (c: Client) => (await rows(c, "SELECT id FROM tax_vat_rates WHERE name = 'Non-taxable'"))[0].id as string;
 const setThreshold = async (c: Client, threshold: string | null, pct = "3") => { await actAs(c, user.admin); if (threshold !== null) await c.query("SELECT admin_withholding_update($1::numeric,$2::numeric)", [pct, threshold]); };

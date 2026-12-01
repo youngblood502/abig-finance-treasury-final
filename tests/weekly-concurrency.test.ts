@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
-import { ASKU, mk, rows, setupDb, user } from "./helpers";
+import { ASKU, integritySql, mk, rows, setupDb, user } from "./helpers";
 
 // Real connections at the same moment, so these tests COMMIT and get a database of their own. Each one registers its own account.
 let owner: Client; let appUrl: string;
@@ -159,7 +157,7 @@ describe("two people on one account at once", () => {
     expect(out.filter((r) => typeof r === "string")).toEqual([]);
     // Every payment was debited exactly once and all are still outstanding, so the last figure minus all six is the balance.
     expect((await rows(owner, "SELECT count(*)::int n FROM bank_balance_history WHERE account_id = $1 AND entry_kind = 'PAYMENT'", [acct]))[0].n).toBe(6);
-    const sql = readFileSync(join(__dirname, "../ops/verify-integrity.sql"), "utf8").replace(/^\\set.*$/m, "");
+    const sql = integritySql();
     expect((await owner.query(sql)).rows.filter((r) => Number(r.violations) > 0)).toEqual([]);
   });
 });

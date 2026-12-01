@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
-import { ADMIN_URL, actAs, authorized, fn, mk, rows, user } from "./helpers";
+import { actAs, ADMIN_URL, authorized, fn, integritySql, mk, rows, user } from "./helpers";
 import { hashPassword } from "../ops/hash.mjs";
 import { assertTestDbName } from "../ops/test-db-safety.mjs";
 import { verifyPassword } from "../src/lib/crypto";
@@ -65,7 +65,7 @@ describe("first administrator", () => {
 });
 
 describe("money integrity checks", () => {
-  const sql = readFileSync(join(root, "ops/verify-integrity.sql"), "utf8").replace(/^\\set.*$/m, "");
+  const sql = integritySql();
   const check = async () => Object.fromEntries((await owner.query(sql)).rows.map((r) => [r.name, Number(r.violations)]));
   it("are clean on healthy data (after reserving, verifying and authenticating payments)", async () => {
     await owner.query("ALTER ROLE abig_app LOGIN PASSWORD 'app'");

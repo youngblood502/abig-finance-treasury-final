@@ -8,7 +8,7 @@ import { percentLabel } from "./tax";
 // Layout is placed by hand, so every block first asks for the room it needs (`room`): when it does not fit, a new page starts and the
 // position resets to the top margin. pdfkit never breaks a page on its own here, which would leave the hand-placed lines and shading behind.
 
-const GREEN = "#2f7a33", INK = "#1f2a22", MUTED = "#5b675e", LINE = "#d5dcd6", SOFT = "#eef5ee";
+const GREEN = "#2f7a33", INK = "#1f2a22", MUTED = "#5b675e", RED = "#b3261e", LINE = "#d5dcd6", SOFT = "#eef5ee";
 const M = 48, LOGO = 56, ROW = 18, INST_ROW = 14, SIGN_H = 96;
 /** The standard PDF fonts use WinAnsi: keep to characters it has. */
 const pdfText = (s: string) => s.replace(/−/g, "-").replace(/[^\x20-\x7e -ÿ•–—‘’“”]/g, "?");
@@ -46,6 +46,15 @@ export async function voucherPdf(v: Voucher, { compress = true, logo = null }: P
   y = Math.max(leftBottom, rightBottom, top + LOGO) + 10;
   doc.moveTo(L, y).lineTo(R, y).lineWidth(1.5).strokeColor(GREEN).stroke();
   y += 14;
+
+  // ---- What the reader must know before anything else.
+  if (v.notice) {
+    doc.font("Helvetica-Bold").fontSize(11);
+    const h = doc.heightOfString(t(v.notice), { width: W - 16 }) + 12;
+    doc.rect(L, y, W, h).lineWidth(1.5).strokeColor(RED).stroke();
+    doc.fillColor(RED).text(t(v.notice), L + 8, y + 6, { width: W - 16 });
+    y += h + 12;
+  }
 
   // ---- Facts in two columns; each pair of facts stays on one page.
   const facts: [string, string][] = [

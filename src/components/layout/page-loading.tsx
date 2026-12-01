@@ -1,4 +1,5 @@
 import { LoaderCircle } from "lucide-react";
+import { branding } from "@/lib/branding";
 import { cn } from "@/lib/utils";
 
 // What the screen shows while it waits. No data and no client code: these are sent with the very first bytes of a page.
@@ -8,14 +9,15 @@ import { cn } from "@/lib/utils";
  * once replaces it before it is noticed instead of flashing it.
  */
 export function BrandSplash() {
+  const b = branding();
   return (
     <div data-slot="brand-splash" role="status" aria-live="polite"
       className="grid min-h-dvh place-items-center bg-background p-6 text-foreground motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300 motion-safe:[animation-delay:150ms] motion-safe:[animation-fill-mode:backwards]">
       <div className="flex flex-col items-center gap-4 text-center">
         {/* The logo keeps its white plate, as in the sidebar, because it is drawn for a light background. */}
-        <span className="rounded-xl bg-white p-3 shadow-sm"><img src="/abig-logo.png" alt="ABIG" width={108} height={56} className="block h-14 w-auto" /></span>
+        {b.logoUrl && <span className="rounded-xl bg-white p-3 shadow-sm"><img src={b.logoUrl} alt={b.orgName} width={108} height={56} className="block h-14 w-auto" /></span>}
         <div>
-          <p className="m-0 text-base font-semibold">ABIG Finance Management</p>
+          <p className="m-0 text-base font-semibold">{b.fullName}</p>
           <p className="m-0 mt-1 text-sm text-muted-foreground">Loading your workspace…</p>
         </div>
         <LoaderCircle className="size-6 text-primary motion-safe:animate-spin" aria-hidden="true" />

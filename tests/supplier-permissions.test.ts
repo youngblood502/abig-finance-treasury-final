@@ -85,7 +85,7 @@ describe("who may change a supplier", () => {
     expect(codes).toContain("supplier:manage");
     await as(user.meron, async (c) => {
       await actAs(c, user.lidya);                                                                                               // entered by someone else, so only the role could stop Meron
-      const pending = (await c.query("INSERT INTO supplier_bank_details (supplier_id, bank_name, account_last4, created_by) VALUES ($1,'Abay','9999',$2) RETURNING id", [S_ADDIS, user.lidya])).rows[0].id;
+      const pending = (await c.query("SELECT supplier_bank_detail_add($1,'Abay','9999','v1:x') AS id", [S_ADDIS])).rows[0].id;
       await actAs(c, user.meron);
       await c.query("SAVEPOINT u");
       const verified = await c.query("UPDATE supplier_bank_details SET status = 'VERIFIED', verified_by = $2 WHERE id = $1", [pending, user.meron]).then((r) => r.rowCount, () => 0);

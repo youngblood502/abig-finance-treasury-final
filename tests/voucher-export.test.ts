@@ -163,7 +163,7 @@ describe("the export route", () => {
 });
 
 describe("the request form's server actions", () => {
-  const form = (o: Record<string, string | string[]> = {}) => ({ target: `${ASKU}|SUPPLIER|${S_HAWASSA}`, payment_method: "TRANSFER", account: AWASH, invoice_ref: "INV-" + key().slice(0, 6), priority: "NORMAL", amount_input_mode: "TOTAL", entered_amount: "11500", vat_rate_id: "", due: "2026-12-31", amt: "", ...o });
+  const form = (o: Record<string, string | string[]> = {}) => ({ target: `${ASKU}|SUPPLIER|${S_HAWASSA}`, payment_method: "TRANSFER", destination: BD_HAWASSA, account: AWASH, invoice_ref: "INV-" + key().slice(0, 6), priority: "NORMAL", amount_input_mode: "TOTAL", entered_amount: "11500", vat_rate_id: "", due: "2026-12-31", amt: "", ...o });
   it("save a draft from the amount entered: the database calculates the figures, and one installment takes the net", async () => {
     const r = await call(user.meron, actions.createRequest, form({ vat_rate_id: await std(), entered_amount: "11,500.00" }));
     expect(r).toMatchObject({ msg: "Draft saved.", err: null });

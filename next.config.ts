@@ -10,6 +10,8 @@ const config: NextConfig = {
   // pdfkit reads its font metrics from its own folder at run time, so it and exceljs load from node_modules rather than being bundled.
   serverExternalPackages: ["pg", "nodemailer", "pdfkit", "exceljs"],
   experimental: { serverActions: { bodySizeLimit: "12mb" } },
+  // The bank transfer letter reads its embedded font (Noto Serif Ethiopic, OFL) from node_modules at run time: copy the two files it uses into the standalone build.
+  outputFileTracingIncludes: { "/**": ["./node_modules/@fontsource/noto-serif-ethiopic/files/noto-serif-ethiopic-ethiopic-400-normal.woff", "./node_modules/@fontsource/noto-serif-ethiopic/files/noto-serif-ethiopic-latin-400-normal.woff", "./node_modules/@fontsource/noto-serif-ethiopic/LICENSE"] },
   async headers() {
     if (!prod) return [];
     return [{ source: "/:path*", headers: [

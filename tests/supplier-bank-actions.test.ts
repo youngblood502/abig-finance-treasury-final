@@ -3,7 +3,7 @@ import { Client } from "pg";
 import { actAs, ASKU, AWASH, BD_HAWASSA, fn, mk, rows, setupDb, user } from "./helpers";
 import { protectAccountNumber } from "../src/lib/account-numbers";
 
-// The five server actions for supplier bank-detail deactivation, called as the application calls them: the real actions, the real session
+// The server actions for supplier bank-detail deactivation and a request's destination, called as the application calls them: the real actions, the real session
 // lookup (the development "acting as" cookie) and the real database functions, as abig_app on the test server. Only Next.js's request
 // helpers are replaced: cookies() returns the acting person, redirect() is captured so the message it carries can be read.
 const DB = "abig_test_supplier_bank_actions";
@@ -38,14 +38,13 @@ async function call(who: string, action: (f: FormData) => Promise<unknown>, fiel
   throw new Error("the action did not redirect");
 }
 const active = async (id: string) => (await rows(owner, "SELECT is_active FROM supplier_bank_details WHERE id=$1", [id]))[0].is_active as boolean;
-/** A committed supplier of its own with verified details, a reserved request on them, the details deactivated, and newer verified details. */
+/** A committed supplier of its own, a reserved request on its details, those deactivated, and newer ones. */
 async function reservedOnDeactivated() {
   await owner.query("BEGIN");
   await actAs(owner, user.meron);
   const supplier = (await rows(owner, "INSERT INTO suppliers (legal_name, created_by) VALUES ($1,$2) RETURNING id", [`Actions ${Math.random()}`, user.meron]))[0].id as string;
   await owner.query("INSERT INTO company_suppliers (company_id, supplier_id, created_by) VALUES ($1,$2,$3)", [ASKU, supplier, user.meron]);
-  const add = async (digits: string) => { await actAs(owner, user.meron); const n = protectAccountNumber(digits); const id = await fn(owner, "supplier_bank_detail_add", supplier, "CBE", n.last4, n.enc) as string;
-    await actAs(owner, user.dawit); await owner.query("UPDATE supplier_bank_details SET status = 'VERIFIED' WHERE id = $1", [id]); return id; };
+  const add = async (digits: string) => { await actAs(owner, user.meron); const n = protectAccountNumber(digits); return await fn(owner, "supplier_bank_detail_add", supplier, "CBE", n.last4, n.enc) as string; };
   const old = await add("1111 2222 3333");
   await actAs(owner, user.meron); const id = await mk(owner, user.meron, { amounts: [100], supplier, bank: old, account: AWASH, dues: ["2026-12-31"] });
   const v = await fn(owner, "wf_submit", id) as number;
@@ -78,19 +77,22 @@ describe("deactivating and reactivating through the actions", { timeout: 60_000 
 describe("moving a request on to active details through the action", { timeout: 60_000 }, () => {
   it("reads the request's state on the server: a forged state in the form changes nothing about the path taken", async () => {
     const r = await reservedOnDeactivated();
-    // The form claims AUTHENTICATED; the request is RESERVED, so the reviewer's adjustment is used and it goes back to verification.
-    expect(await call(user.dawit, actions.useActiveBankDetails, { id: r.id, version: String(r.v), detail: r.alt, reason: "Supplier's new account", state: "AUTHENTICATED" }))
+    // The form claims AUTHENTICATED; the request is RESERVED, so it goes back to verification and nothing is held.
+    expect(await call(user.lidya, actions.changeDestination, { id: r.id, version: String(r.v), detail: r.alt, reason: "Supplier's new account", state: "AUTHENTICATED" }))
       .toMatchObject({ msg: expect.stringMatching(/goes back to verification/), err: null });
     expect((await rows(owner, "SELECT workflow_state::text s, supplier_bank_detail_id d, destination_review dr FROM payment_requests WHERE id=$1", [r.id]))[0]).toEqual({ s: "RESERVED", d: r.alt, dr: null });
     expect(await rows(owner, "SELECT old_value, new_value FROM adjustment_history WHERE request_id=$1", [r.id])).toEqual([{ old_value: r.old, new_value: r.alt }]);
   });
-  it("refuses an Accountant, another company's Finance Manager and an unknown request", async () => {
+  it("DM10: refuses whoever is not an Accountant of the company, and an unknown request", async () => {
     const r = await reservedOnDeactivated();
     const fields = { id: r.id, version: String(r.v), detail: r.alt, reason: "Supplier's new account" };
-    expect(await call(user.meron, actions.useActiveBankDetails, fields)).toMatchObject({ err: "You do not have permission to do that." });
-    expect(await call(user.fikru, actions.useActiveBankDetails, fields)).toMatchObject({ err: "Request not found." });   // row-level security: not visible
-    expect(await call(user.dawit, actions.useActiveBankDetails, { ...fields, id: "a0000000-0000-4000-8000-00000000ffff" })).toMatchObject({ err: "Request not found." });
-    expect(await call(user.dawit, actions.useActiveBankDetails, { ...fields, id: "not-a-uuid" })).toMatchObject({ err: "Request not found." });
+    for (const who of [user.dawit, user.kebede]) expect(await call(who, actions.changeDestination, fields)).toMatchObject({ err: "You do not have permission to do that." });
+    expect(await call(user.nardos, actions.changeDestination, fields)).toMatchObject({ err: expect.stringMatching(/request not found/i) });   // another company's Accountant: not visible
+    expect(await call(user.lidya, actions.changeDestination, { ...fields, id: "a0000000-0000-4000-8000-00000000ffff" })).toMatchObject({ err: expect.stringMatching(/request not found/i) });
+    expect(await call(user.lidya, actions.changeDestination, { ...fields, id: "not-a-uuid" })).toMatchObject({ err: "Request not found." });
+    expect(await call(user.lidya, actions.changeDestination, { ...fields, detail: "nothing" })).toMatchObject({ err: "Choose where the payment goes." });
+    expect(await call(user.meron, actions.confirmDestination, fields)).toMatchObject({ err: "You do not have permission to do that." });
+    expect(await call(user.dawit, actions.confirmDestination, fields)).toMatchObject({ err: expect.stringMatching(/deactivated details cannot be confirmed/) });
     expect((await rows(owner, "SELECT supplier_bank_detail_id d FROM payment_requests WHERE id=$1", [r.id]))[0].d).toBe(r.old);
   });
   it("re-verification and re-authorization need their own permissions, whatever the screen shows", async () => {
@@ -98,7 +100,7 @@ describe("moving a request on to active details through the action", { timeout: 
     expect(await call(user.meron, actions.reverifyDestination, { id: r.id, version: String(r.v) })).toMatchObject({ err: "You do not have permission to do that." });
     expect(await call(user.dawit, actions.reauthorizeDestination, { id: r.id, version: String(r.v) })).toMatchObject({ err: "You do not have permission to do that." });
     // Allowed people reach the database, which refuses because nothing is held on a reserved request.
-    expect(await call(user.yared, actions.reverifyDestination, { id: r.id, version: String(r.v) })).toMatchObject({ err: expect.stringMatching(/no new bank details are waiting/) });
-    expect(await call(user.kebede, actions.reauthorizeDestination, { id: r.id, version: String(r.v) })).toMatchObject({ err: expect.stringMatching(/no verified new bank details/) });
+    expect(await call(user.yared, actions.reverifyDestination, { id: r.id, version: String(r.v) })).toMatchObject({ err: expect.stringMatching(/no new payment details are waiting/) });
+    expect(await call(user.kebede, actions.reauthorizeDestination, { id: r.id, version: String(r.v) })).toMatchObject({ err: expect.stringMatching(/no verified payment details/) });
   });
 });

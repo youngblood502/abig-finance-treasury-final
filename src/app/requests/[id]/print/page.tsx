@@ -39,6 +39,7 @@ export default async function PrintVoucher({ params }: { params: Promise<{ id: s
           </div>
           <div className="sm:shrink-0 sm:text-right"><div className="text-xl font-bold text-primary">PAYMENT VOUCHER</div><div className="text-sm">No. {v.requestNo}</div><div className="text-sm">Date: {v.createdOn}</div><div className="text-sm">Status: {v.status}</div></div>
         </div>
+        {v.notice && <p role="alert" className="voucher-notice mb-0 mt-3 border-2 border-destructive p-2 text-sm font-bold text-destructive">{v.notice}</p>}
         <dl className="my-4 grid gap-3 sm:grid-cols-2">
           <Fact label="Pay to" value={v.payee ?? "Not shown"} /><Fact label="Payee TIN" value={hidden(v.payeeTin, "Not recorded")} />
           <Fact label="Payment method" value={v.method} /><Fact label="Destination" value={hidden(v.destination, "Not needed for this method")} />
