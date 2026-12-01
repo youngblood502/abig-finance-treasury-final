@@ -17,7 +17,16 @@ Every command and value in this manual was checked against the files in the repo
 | **[generic]** | A standard operating-system, Docker or PostgreSQL command that the repository does not contain. It is included because the step needs it; check it against the official documentation for your versions. |
 | **[gap]** | Something the repository does not define or that does not fit together. Listed again in [§20](#20-known-gaps-and-unresolved-issues). |
 
-All paths are relative to the application folder `abig-finance/` unless stated otherwise. The repository root (`abig-finance-treasury/`) only holds a `package.json` that forwards `npm` commands into `abig-finance/`.
+**Where the application folder is.** All paths and commands in this manual are relative to the **application folder**, the folder that holds
+`package.json`, `docker-compose.yml`, `Dockerfile` and `ops/`. Run every command from there. Where it is depends on what you cloned:
+
+| What you cloned | Application folder | Notes |
+|---|---|---|
+| **The app repository** (GitHub, `treasury-phase1`): the application is at the repository root | the clone itself. Clone it into a folder named `abig-finance` (`git clone <url> /opt/abig-finance`) | Docker Compose names the project and its volumes after this folder (`abig-finance_dbdata`, `abig-finance_storage`), as written throughout this manual. Another folder name works, but then use that name in the volume names. |
+| **The parent working repository** (`abig-finance-treasury/`): the application is in a subfolder | `abig-finance-treasury/abig-finance/` | Its root only holds a `package.json` that forwards `npm` commands into `abig-finance/`, plus project notes. The app repository is made from this subfolder with `git subtree split`. |
+
+The commands below use the app repository's layout (`/opt/abig-finance`). In the parent working repository, `cd` into its `abig-finance/` folder
+instead; everything after that is the same. The file list in §21 shows paths as they are in the parent working repository.
 
 ---
 
@@ -39,8 +48,8 @@ The rest of this manual explains what they do, how to do each step by hand, and 
 **Install:**
 
 ```bash
-git clone <your repository URL> /opt/abig-finance-treasury      # or unpack a release there
-cd /opt/abig-finance-treasury/abig-finance
+git clone <your repository URL> /opt/abig-finance      # the app repository (app at its root); or unpack a release there
+cd /opt/abig-finance                                    # the application folder (parent working repository: its abig-finance/ folder)
 sudo bash ops/install-server.sh
 ```
 
@@ -71,7 +80,7 @@ It never loads demo data and never prints a secret other than the temporary pass
 **Before you start:** Node.js 22 (20.6 at least), PostgreSQL 18 installed and running on the same PC, and the password of its `postgres` user.
 
 ```powershell
-cd abig-finance
+cd abig-finance          # the application folder: your clone of the app repository, or abig-finance\ inside the parent working repository
 node ops/setup-dev.mjs
 npm run dev
 ```
@@ -175,13 +184,13 @@ From [`TEST-GUIDE.md`](TEST-GUIDE.md):
 ### Install the Node packages
 
 ```bash
-cd abig-finance
+cd abig-finance   # the application folder (see "Where the application folder is" at the top)
 npm ci          # [repo] exact versions from package-lock.json (preferred; used by the Dockerfile and the runbook)
 # or
 npm install     # [repo] what README.md and TEST-GUIDE.md say; may update package-lock.json
 ```
 
-From the repository root, `npm run install:app` **[repo]** runs `npm --prefix abig-finance install`.
+In the parent working repository only, `npm run install:app` **[repo]** from its root runs `npm --prefix abig-finance install`. The app repository has no such wrapper: run `npm ci` in the clone.
 
 **Expected result:** a `node_modules/` folder and no errors. Warnings about optional packages are normal.
 
@@ -194,8 +203,8 @@ This section is for a developer's machine. **Do not use it for production** (see
 ### 3.1 Get the code
 
 ```bash
-git clone <your repository URL> abig-finance-treasury     # [generic] the repository URL is not recorded in the repository
-cd abig-finance-treasury/abig-finance
+git clone <your repository URL> abig-finance     # [generic] the app repository (app at its root); the repository URL is not recorded in the repository
+cd abig-finance                                  # parent working repository instead: cd abig-finance-treasury/abig-finance
 ```
 
 **Recommended:** run `node ops/setup-dev.mjs` **[repo]** now ([Quick start](#developer-pc-windows-linux-or-macos)); it does §3.2–§3.5 for you, then `npm run dev`. The steps below are the same work by hand, for when you want to control each one.
@@ -626,7 +635,7 @@ Checklist from [`DEPLOYMENT-RUNBOOK.md`](DEPLOYMENT-RUNBOOK.md) §2 and §7, wit
 | Branding shows the intended name and logo (default: ABIG, Payment Management System) | sign-in page; Administration > System, "Application" (§6.5) |
 | `NODE_ENV=production` in both images | set in the `Dockerfile` |
 | No seed, demo users or demo passwords | `SELECT count(*) FROM users WHERE email LIKE '%@abig.test'` **[generic]** returns 0 |
-| `.env`, `.env.preview`, `.env.test` are not on the server | `ls -a abig-finance/` |
+| `.env`, `.env.preview`, `.env.test` are not on the server | `ls -a` in the application folder (`/opt/abig-finance`) |
 | The database port is not published | `docker compose --env-file .env.production ps` shows ports only for `proxy` |
 | Mail works | Administration > Email > test email |
 | Health endpoint answers | `curl -fsS https://<APP_DOMAIN>/api/health` → `{"status":"ok"}` |
@@ -667,8 +676,8 @@ The application is not tied to a Linux distribution; `ops/install-server.sh` is 
 ### 11.2 Put the application on the server
 
 ```bash
-git clone <your repository URL> /opt/abig-finance-treasury      # [generic] any path works; /opt is an example
-cd /opt/abig-finance-treasury/abig-finance
+git clone <your repository URL> /opt/abig-finance      # [generic] the app repository; /opt is an example. Keep the folder name: it names the volumes
+cd /opt/abig-finance
 git checkout <release branch or tag>                              # [generic] the repository does not define release tags [gap]
 ```
 
@@ -813,7 +822,7 @@ Read-only. Exit 0: every file the database names is present with the recorded si
 
 ## 14. Starting, stopping and restarting services
 
-Run all commands in `abig-finance/` with the env file. **[generic]** Docker Compose commands, service names from `docker-compose.yml`. If `.env.production` belongs to root (the installer ran with `sudo`), put `sudo` in front of each command.
+Run all commands in the application folder (`/opt/abig-finance` in §11.2) with the env file. **[generic]** Docker Compose commands, service names from `docker-compose.yml`. If `.env.production` belongs to root (the installer ran with `sudo`), put `sudo` in front of each command.
 
 | Task | Command |
 |---|---|
@@ -851,7 +860,7 @@ Migrations are **forward-only**. The previous version of the application must no
 ### 15.2 The update
 
 ```bash
-cd /opt/abig-finance-treasury/abig-finance                                   # wherever you installed it
+cd /opt/abig-finance                                                         # the application folder, wherever you installed it
 # 0. if you also keep the container copy of §16.2, take it now (it reads the files through the running app)
 docker compose --env-file .env.production stop app worker                    # [repo] 1. stop writers
 # 2. back up and PROVE the backup (§16.3 and §16.4). Do not go on without it.
@@ -919,7 +928,7 @@ It deletes `abig-*` and `SHA256SUMS-*` files older than `BACKUP_KEEP_DAYS` (defa
   Compose reads `docker-compose.override.yml` automatically. Then `MIGRATION_DATABASE_URL=postgresql://postgres:<POSTGRES_PASSWORD>@127.0.0.1:5432/abig`. This keeps the database off the network while letting the host's PostgreSQL 18 tools connect. It does change the deployed configuration, so it needs the system owner's decision.
 - **A copy through the containers, with nothing installed on the host** (no manifest, no signature, no automatic check, so **not** the verified backup that §15 and §19 ask for; use it as a stop-gap, or as the extra copy before an update):
   ```bash
-  # [generic] not tested here. Run in abig-finance/; the files go to /var/backups/abig, readable by root only.
+  # [generic] not tested here. Run in the application folder; the files go to /var/backups/abig, readable by root only.
   sudo install -d -m 700 /var/backups/abig
   S=$(date -u +%Y%m%dT%H%M%SZ)
   sudo docker compose --env-file .env.production exec -T db pg_dump -U postgres --format=custom --no-owner abig | sudo tee /var/backups/abig/abig-db-$S.dump >/dev/null
@@ -942,7 +951,7 @@ openssl rand -base64 32 | sudo tee /etc/abig/manifest.key >/dev/null && sudo chm
 Cron line (`sudo crontab -e`):
 
 ```cron
-0 2 * * * MIGRATION_DATABASE_URL=... BACKUP_DIR=/var/backups/abig STORAGE_DIR=/var/lib/docker/volumes/abig-finance_storage/_data BACKUP_GPG_RECIPIENT=<key id> BACKUP_MANIFEST_KEY_FILE=/etc/abig/manifest.key /opt/abig-finance-treasury/abig-finance/ops/backup.sh
+0 2 * * * MIGRATION_DATABASE_URL=... BACKUP_DIR=/var/backups/abig STORAGE_DIR=/var/lib/docker/volumes/abig-finance_storage/_data BACKUP_GPG_RECIPIENT=<key id> BACKUP_MANIFEST_KEY_FILE=/etc/abig/manifest.key /opt/abig-finance/ops/backup.sh
 ```
 
 Adjust the paths to your installation and the volume mount point (§13.3).
