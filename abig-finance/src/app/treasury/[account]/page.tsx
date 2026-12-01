@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Flash, ShortfallChip } from "@/components";
+import { Flash } from "@/components";
 import { startReconciliation, undoTick } from "../../actions";
 import { BalanceCheckForm } from "@/components/treasury/balance-check-form";
 import { BalanceLog } from "@/components/treasury/balance-log";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageHeader } from "@/components/ui/page-header";
@@ -18,7 +20,7 @@ import { currentUserId, requireMe } from "@/lib/session";
 import { ACCESS_NOTE, accountDetail, outstandingScope, startsTicked, type OutstandingRow } from "@/lib/treasury-screens";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const Card = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="mb-3 rounded-xl border bg-card p-4"><h2 className="mt-0">{title}</h2>{children}</section>;
+const Card = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="rounded-xl border bg-card p-4"><h2 className="m-0 mb-3 text-base font-semibold">{title}</h2>{children}</section>;
 const PaymentLine = ({ p, action }: { p: OutstandingRow; action?: React.ReactNode }) => (
   <li className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-sm first:border-t-0">
     <span className="min-w-0"><b>{p.request_no}</b> <span className="text-muted-foreground">{p.company}</span>{p.overdue && <Badge variant="destructive" className="ml-2">{p.age_days} days</Badge>}
@@ -39,18 +41,19 @@ export default async function TreasuryAccount({ params, searchParams }: { params
   const place = a.account_kind === "CASH" ? "Cash counted" : a.account_kind === "WALLET" ? "Amount in the wallet" : "Amount the bank shows";
   return (
     <>
-      <p className="mute mb-2"><Link href="/treasury">Weekly treasury</Link> / {s.account_label}</p>
+      <Breadcrumbs items={[{ label: "Weekly treasury", href: "/treasury" }, { label: s.account_label }]} />
       <PageHeader title={s.account_label} description={`Week of ${dstr(s.week_start)}, ${WEEK_STATUS[s.status].toLowerCase()}. Legal owner: ${a.owner ?? "none"}.`} action={shared ? <Badge variant="outline">Shared with {a.companies.length - 1} other{a.companies.length === 2 ? "" : "s"}</Badge> : undefined} />
       <Flash sp={sp} />
-      <ShortfallChip amount={a.shortfall_amount} />
+      {Number(a.shortfall_amount) > 0 && <Alert variant="danger" role="status" className="mb-4">Shortfall {etb(a.shortfall_amount)}: new submissions blocked</Alert>}
       <StatGrid>
         <StatTile label="System balance" value={etb(a.current_balance)} hint={shared ? "One balance for every company on this account" : undefined} />
         <StatTile label={RESERVED_LABEL.replace("these accounts", "this account")} value={etb(a.reserved_balance)} hint={shared ? SHARED_RESERVED_HINT.replace("them", "it").replace("Account totals", "The account's total") : undefined} />
         <StatTile label="Available" value={etb(a.available_balance)} hint={`After the minimum buffer of ${etb(a.min_buffer)}`} />
         <StatTile label="Outstanding you can see" value={etb(d.payments.reduce((t, p) => t + Number(p.amount), 0))} hint={`${d.payments.length} payment${d.payments.length === 1 ? "" : "s"}. ${outstandingScope(access, shared)}`} />
       </StatGrid>
-      {shared && ACCESS_NOTE[access] && <p className="mute">{ACCESS_NOTE[access]}</p>}
+      {shared && ACCESS_NOTE[access] && <Alert variant="neutral" role="note" className="mb-4">{ACCESS_NOTE[access]}</Alert>}
 
+      <div className="flex flex-col gap-4">
       {s.can_check && (
         // The key starts the form again when the list changes, so ticks always begin from each payment's default.
         <BalanceCheckForm key={waiting.map((p) => p.id).join()} accountId={account} opening={opening} hadOpening={d.hadOpening} fieldLabel={`${place} (ETB)`} previous={Number(a.current_balance)} reserved={Number(a.reserved_balance)} threshold={Number(a.large_deposit_threshold)}
@@ -75,7 +78,7 @@ export default async function TreasuryAccount({ params, searchParams }: { params
             <li key={w.id} className="flex flex-wrap items-end justify-between gap-3 border-t py-2 text-sm first:border-t-0">
               <span>{dstr(w.week_start)}, {w.status === "OPEN" ? WEEK_STATUS.OPEN.toLowerCase() : <Link href={`/treasury/week/${w.id}`}>{WEEK_STATUS[w.status].toLowerCase()}</Link>}</span>
               {w.status === "OPEN" && w.opening_entry_id && s.can_prepare && (
-                <form action={startReconciliation} className="flex flex-wrap items-end gap-2"><input type="hidden" name="account" value={account} /><input type="hidden" name="week" value={dstr(w.week_start)} />
+                <form action={startReconciliation} className="form-modern flex flex-wrap items-end gap-2"><input type="hidden" name="account" value={account} /><input type="hidden" name="week" value={dstr(w.week_start)} />
                   <label className="f">Statement closing balance<input name="closing" type="number" step="0.01" min="0" required /></label><label className="f">Statement deposits<input name="deposits" type="number" step="0.01" min="0" required /></label>
                   <SubmitButton variant="outline">Start reconciliation</SubmitButton></form>
               )}
@@ -84,6 +87,7 @@ export default async function TreasuryAccount({ params, searchParams }: { params
         )}
       </Card>
       <Card title="Balance log"><BalanceLog entries={d.log} access={access} limit={100} /></Card>
+      </div>
     </>
   );
 }

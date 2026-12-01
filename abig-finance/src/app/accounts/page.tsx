@@ -62,7 +62,7 @@ export default async function Accounts({ searchParams }: { searchParams: Promise
           <StatTile label="Available" value={etb(sum("available_balance"))} hint="After minimum buffers" />
         </StatGrid>
       )}
-      <div className="rounded-xl border bg-card p-4"><DataTable caption="Accounts" columns={COLUMNS} rows={rows} filters={FILTERS} searchable pageSize={25} emptyMessage="No bank accounts are available to you." /></div>
+      <div className="rounded-xl border bg-card p-4"><DataTable caption="Accounts" columns={COLUMNS} rows={rows} filters={FILTERS} searchable searchPlaceholder="Account, bank or owner" pageSize={25} emptyMessage="No bank accounts are available to you." /></div>
     </>
   );
 }

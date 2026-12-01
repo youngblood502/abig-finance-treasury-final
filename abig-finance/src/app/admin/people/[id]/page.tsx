@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Flash } from "@/components";
 import { addGroupGrant, updateUserIdentity, resetMfa, resetPassword, revokeGroupGrant, revokeMembership, setAdmin, setMembershipRoles, setUserActive, unlockUser } from "../../../admin-actions";
 import { SecretNotice } from "@/components/admin/admin-parts";
 import { Badge } from "@/components/ui/badge";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageHeader } from "@/components/ui/page-header";
@@ -13,7 +13,7 @@ import { withUser } from "@/lib/db";
 import { requireAccess } from "@/lib/rbac";
 import { requireMe } from "@/lib/session";
 
-const Card = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="mb-3 rounded-xl border bg-card p-4"><h2 className="mt-0">{title}</h2>{children}</section>;
+const Card = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="form-modern mb-4 rounded-xl border bg-card p-4"><h2 className="m-0 mb-3 text-base font-semibold">{title}</h2>{children}</section>;
 const RoleChoices = ({ roles, chosen }: { roles: AdminRole[]; chosen: string[] }) => (
   <ul className="m-0 flex list-none flex-col gap-2 p-0">{roles.map((r) => <li key={r.id}><label className="flex items-start gap-2 text-sm"><input type="checkbox" name="roles" value={r.id} defaultChecked={chosen.includes(r.id)} className="mt-1" /><span>{r.name}<span className="block text-xs text-muted-foreground">{roleLimit(r.max_companies)}</span></span></label></li>)}</ul>
 );
@@ -28,7 +28,7 @@ export default async function Person({ params, searchParams }: { params: Promise
   const open = joinableCompanies(d.companies, members.map((m) => m.company_id));
   return (
     <>
-      <p className="mute mb-2"><Link href="/admin?tab=users">Administration</Link> / {u.full_name}</p>
+      <Breadcrumbs items={[{ label: "Administration", href: "/admin?tab=users" }, { label: u.full_name }]} />
       <PageHeader title={u.full_name} description={u.email} />
       <Flash sp={sp} />
       <SecretNotice />

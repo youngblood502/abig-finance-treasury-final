@@ -49,23 +49,27 @@ export default async function LetterTemplates({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader title="Letter templates" description="The wording of bank transfer letters. A letter is issued by the company that owns the source account, with its abbreviation, letterhead and footer."
-        action={<Button asChild size="sm"><Link href="/letters/new">New template</Link></Button>} />
+        action={<Button asChild><Link href="/letters/new">New template</Link></Button>} />
       <Flash sp={sp} />
-      <section className="mb-3">
-        <DataTable caption="Templates" columns={columns} rows={rows} searchable filters={companyFilter.length > 1 ? [{ key: "company", label: "Company", options: companyFilter }] : []} emptyMessage="No template yet. Create one to issue letters." />
+      <section className="mb-4 rounded-xl border bg-card p-4" aria-labelledby="templates-heading">
+        <h2 id="templates-heading" className="m-0 mb-3 text-base font-semibold">Templates <span className="text-sm font-normal text-muted-foreground">({rows.length})</span></h2>
+        <DataTable caption="Templates" columns={columns} rows={rows} searchable searchPlaceholder="Template, description or company" filters={companyFilter.length > 1 ? [{ key: "company", label: "Company", options: companyFilter }] : []} emptyMessage="No template yet. Create one to issue letters."
+          emptyAction={<Button asChild size="sm"><Link href="/letters/new">New template</Link></Button>} />
       </section>
-      <section className="mb-3 rounded-xl border bg-card p-4"><h2 className="mt-0">Company letter settings</h2>
+      <div className="grid gap-4 lg:grid-cols-2">
+      <section className="rounded-xl border bg-card p-4"><h2 className="m-0 mb-1 text-base font-semibold">Company letter settings</h2>
         <p className="mt-0 text-sm text-muted-foreground">Set under {me.isAdmin ? <Link className="underline" href="/admin?tab=companies">Administration, Companies</Link> : "Administration, Companies (a system administrator)"}. Every letter of the company uses them.</p>
         <ul className="m-0 list-none p-0 text-sm">{data.config.map((c) => (
           <li key={c.company_id} className="mb-1"><b>{c.company}</b>{" · "}
             {c.letter_abbrev ? <>numbers {c.letter_abbrev}-PMS-…</> : <Badge variant="warning">no abbreviation: cannot issue letters</Badge>}
             {" · "}{c.letterhead_id ? "letterhead set" : "no letterhead image"}{" · "}{c.footer_id ? "footer set" : "no footer"}</li>))}</ul>
       </section>
-      <section className="rounded-xl border bg-card p-4"><h2 className="mt-0">Standard wording</h2>
+      <section className="rounded-xl border bg-card p-4"><h2 className="m-0 mb-1 text-base font-semibold">Standard wording</h2>
         <p className="mt-0 text-sm text-muted-foreground">Month names, the date line and the amount in words, shared by every template and every company. Saved directly; letters already issued keep the wording they were made with.</p>
         <p className="text-sm">{current ? <>Version {current.version} is in use.</> : <><Badge variant="warning">not set</Badge> No letter can be generated until the standard wording is saved.</>}</p>
         <Button asChild variant="outline" size="sm"><Link href="/letters/wording">{current ? "Edit standard wording (all companies)" : "Set standard wording (all companies)"}</Link></Button>
       </section>
+      </div>
     </>
   );
 }

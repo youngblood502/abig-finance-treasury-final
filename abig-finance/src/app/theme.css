@@ -4,14 +4,21 @@
  *
  *   #7AC143 is the green of the ABIG logo. It is too light for white text, so in the light theme the
  *   brand colour is the deep green #2F7A33; in the dark theme the logo green carries dark text.
+ *
+ * Surfaces: the page (background) sits one step below the cards, panels and header (card), so content reads
+ * as raised in both themes. Popovers, menus and dialogs use popover. Form fields use field, with input as their outline.
+ * Status colours come in pairs, text on its own soft surface: info, success, warning and destructive.
+ * Charts use chart-1..3 in that fixed order (blue, orange, aqua: checked for colour-blind separation in both themes) and chart-track
+ * for the unfilled part of a bar. Chart text always uses the text colours, never a series colour.
  */
 :root {
-  --background: #ffffff;
+  --background: #f6f8f4;
   --foreground: #16261b;
-  --card: #f5f8f2;
+  --card: #ffffff;
   --card-foreground: #16261b;
   --popover: #ffffff;
   --popover-foreground: #16261b;
+  --field: #ffffff;
   --primary: #2f7a33;
   --primary-foreground: #ffffff;
   --secondary: #ecf1e8;
@@ -25,35 +32,59 @@
   --destructive-soft: #fbe4e2;
   --warning: #92400e;
   --warning-soft: #fdf1dc;
+  --info: #1d4f91;
+  --info-soft: #e3edf9;
+  --success: #245f28;
+  --success-soft: #e6f3d9;
+  --buffer: #a8922e;
+  --chart-1: #2a78d6;
+  --chart-2: #eb6834;
+  --chart-3: #1baf7a;
+  --chart-track: #e8ede4;
   --border: #dce5d6;
   --input: #728376;
   --ring: #2f7a33;
   --brand: #7ac143;
 }
 
+/*
+ * Dark: a neutral charcoal system. Surfaces, borders and text are grey; the ABIG green is an accent only (primary buttons, the
+ * active navigation marker, focus, selected controls, success). accent is the neutral hover/selected surface, so menus and the
+ * current navigation item do not turn green; the green marker beside the current item carries the brand.
+ */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --background: #0f1a12;
-  --foreground: #e7f0e8;
-  --card: #16241a;
-  --card-foreground: #e7f0e8;
-  --popover: #16241a;
-  --popover-foreground: #e7f0e8;
+  --background: #111315;
+  --foreground: #e8eaed;
+  --card: #1a1d21;
+  --card-foreground: #e8eaed;
+  --popover: #202328;
+  --popover-foreground: #e8eaed;
+  --field: #15181b;
   --primary: #7ac143;
-  --primary-foreground: #0f1a12;
-  --secondary: #1e3322;
-  --secondary-foreground: #e7f0e8;
-  --muted: #1e3322;
-  --muted-foreground: #a9bcad;
-  --accent: #1e3322;
-  --accent-foreground: #a9dc7d;
-  --destructive: #f1948e;
-  --destructive-foreground: #0f1a12;
-  --destructive-soft: #3b1d1b;
-  --warning: #f0b35c;
-  --warning-soft: #3a2e14;
-  --border: #25372a;
-  --input: #5f7666;
+  --primary-foreground: #0d0f10;
+  --secondary: #262a2f;
+  --secondary-foreground: #e8eaed;
+  --muted: #23272c;
+  --muted-foreground: #a3a9b0;
+  --accent: #2b3036;
+  --accent-foreground: #f1f3f5;
+  --destructive: #f28b82;
+  --destructive-foreground: #0d0f10;
+  --destructive-soft: #3a2224;
+  --warning: #f2b45c;
+  --warning-soft: #362c1a;
+  --info: #8ab4f8;
+  --info-soft: #1c2735;
+  --success: #8fcf62;
+  --success-soft: #1f2a1d;
+  --buffer: #d6c36a;
+  --chart-1: #3987e5;
+  --chart-2: #d95926;
+  --chart-3: #199e70;
+  --chart-track: #2b3036;
+  --border: #2f343a;
+  --input: #6b737c;
   --ring: #7ac143;
   --brand: #7ac143;
 }

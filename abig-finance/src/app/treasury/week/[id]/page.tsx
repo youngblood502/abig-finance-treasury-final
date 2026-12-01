@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { Flash } from "@/components";
 import { CorrectStatement, ReviewDecision, SendForReview } from "@/components/treasury/recon-actions";
 import { DifferenceCard, OtherLines, PaymentColumns } from "@/components/treasury/recon-parts";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { PageHeader } from "@/components/ui/page-header";
 import { withUser } from "@/lib/db";
 import { addisDate, dstr, dtime } from "@/lib/format";
@@ -30,26 +32,29 @@ export default async function Reconciliation({ params, searchParams }: { params:
   const columns = paymentColumns(d.payments);
   return (
     <>
-      <p className="mute mb-2"><Link href="/treasury">Weekly treasury</Link> / <Link href={`/treasury/${s.account_id}`}>{s.account_label}</Link> / Week of {dstr(s.week_start)}</p>
+      <Breadcrumbs items={[{ label: "Weekly treasury", href: "/treasury" }, { label: s.account_label, href: `/treasury/${s.account_id}` }, { label: `Week of ${dstr(s.week_start)}` }]} />
       <PageHeader title={`Reconciliation: ${s.account_label}`} description={`Week of ${dstr(s.week_start)}.`} action={<Badge variant={locked ? "outline" : offers.stage === "returned" ? "warning" : "default"}>{STAGE_LABEL[offers.stage]}</Badge>} />
       <Flash sp={sp} />
-      {LIMITED[access] && <p className="mute">{LIMITED[access]}</p>}
-      {s.return_reason && <p className="mb-3 rounded-md border bg-card p-3 text-sm"><Badge variant="warning" className="mr-2">Returned</Badge>{s.return_reason}</p>}
-      {full && locked && <p className="mb-3 rounded-md border bg-card p-3 text-sm">Locked by {s.locked_by_name} on {dtime(s.locked_at)}, after {s.prepared_by_name} prepared it. This week cannot be changed. A correction is a new line in the next week.</p>}
-      {full && offers.stage === "review" && !offers.review && <p className="mb-3 rounded-md border bg-card p-3 text-sm">Sent for review by {s.prepared_by_name} on {dtime(s.prepared_at)}. It cannot change unless the Finance Manager returns it.</p>}
-      {!started && <p className="mb-3 rounded-md border bg-card p-3 text-sm">This reconciliation has not started. {full ? <>Enter the statement figures on <Link href={`/treasury/${s.account_id}`}>the account page</Link>.</> : null}</p>}
+      {/* What this week needs, or why it cannot change: each message keeps its wording. */}
+      <div className="mb-4 flex flex-col gap-3 empty:hidden">
+      {LIMITED[access] && <Alert variant="neutral" role="note">{LIMITED[access]}</Alert>}
+      {s.return_reason && <Alert variant="warning" role="note"><Badge variant="warning" className="mr-2">Returned</Badge>{s.return_reason}</Alert>}
+      {full && locked && <Alert variant="neutral" role="note">Locked by {s.locked_by_name} on {dtime(s.locked_at)}, after {s.prepared_by_name} prepared it. This week cannot be changed. A correction is a new line in the next week.</Alert>}
+      {full && offers.stage === "review" && !offers.review && <Alert variant="info" role="note">Sent for review by {s.prepared_by_name} on {dtime(s.prepared_at)}. It cannot change unless the Finance Manager returns it.</Alert>}
+      {!started && <Alert variant="info" role="note">This reconciliation has not started. {full ? <>Enter the statement figures on <Link href={`/treasury/${s.account_id}`}>the account page</Link>.</> : null}</Alert>}
+      </div>
 
       {full && started && (
-        <div className="mb-3 grid gap-3 lg:grid-cols-2">
+        <div className="mb-4 grid gap-4 lg:grid-cols-2">
           <DifferenceCard title="Balance difference" value={s.balance_difference} zeroText="The balance agrees with the statement." otherText="This must be zero before the week can be sent."
             lines={[{ label: "Statement closing balance", value: s.closing }, { label: "Less payments not on the statement", value: s.unmatched_total }, { label: "Less system balance", value: s.system_balance }, { label: "Less items that adjust the balance", value: s.adjust_total }]} />
           <DifferenceCard title="Deposit difference" value={s.deposit_difference} zeroText="Deposits agree with the balance checks." otherText="This can stay if it is explained." note={s.deposit_explanation}
             lines={[{ label: "Statement deposits", value: s.deposits }, { label: "Less implied deposits this week", value: s.implied_total }, { label: "Plus items a check already picked up", value: s.known_total }]} />
         </div>
       )}
-      {offers.prepare && <div className="mb-3"><CorrectStatement s={s} /></div>}
+      {offers.prepare && <div className="mb-4"><CorrectStatement s={s} /></div>}
 
-      <h2>Payments</h2>
+      <h2 className="m-0 mb-3 text-lg font-semibold">Payments</h2>
       <PaymentColumns week={id} weekStart={s.week_start} {...columns} prepare={offers.prepare} statementDate={defaultStatementDate(addisDate(), s.week_start)} locked={locked} />
       {full && started && <OtherLines week={id} lines={d.lines} prepare={offers.prepare} />}
 

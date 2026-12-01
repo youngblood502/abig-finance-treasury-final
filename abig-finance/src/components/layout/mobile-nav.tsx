@@ -3,11 +3,12 @@ import { useState } from "react";
 import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import type { NavItem } from "@/lib/nav";
+import type { NavGroup } from "@/lib/nav";
 import { Brand } from "./brand";
 import { SidebarNav } from "./sidebar-nav";
 
-export function MobileNav({ items }: { items: NavItem[] }) {
+/** The menu on a phone (below 768px): the same groups as the sidebar, in a drawer. It closes when a link is chosen. */
+export function MobileNav({ groups }: { groups: NavGroup[] }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   return (
@@ -17,7 +18,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
         <SheetTitle className="sr-only">Menu</SheetTitle>
         <SheetDescription className="sr-only">The parts of ABIG Finance you can use.</SheetDescription>
         <Brand onNavigate={close} />
-        <SidebarNav items={items} onNavigate={close} />
+        <SidebarNav groups={groups} onNavigate={close} />
       </SheetContent>
     </Sheet>
   );

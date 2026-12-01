@@ -11,6 +11,13 @@ import { etb, PAYMENT_METHODS } from "@/lib/format";
 import { requireAccess } from "@/lib/rbac";
 import { requireMe } from "@/lib/session";
 import { DemoConfirm } from "./demo-confirm";
+import { Plus, Users } from "lucide-react";
+import { TabLinks } from "@/components/layout/tab-links";
+import { Alert } from "@/components/ui/alert";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { DescriptionItem, DescriptionList } from "@/components/ui/description-list";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Checkbox, FormErrorSummary, FormField, Input, RadioGroup, Select, Textarea } from "@/components/ui/field";
 
 // Made-up examples: this page reads nothing from the database.
 const PAYMENTS = [
@@ -29,16 +36,82 @@ const ROWS: DataRow[] = PAYMENTS.map((p) => ({
   id: p.no, search: `${p.no} ${p.company} ${p.payee}`, filters: { method: p.method, company: p.company }, sort: { no: p.no, company: p.company, payee: p.payee, amount: p.amount, state: p.state },
   cells: { no: p.no, company: p.company, payee: p.payee, method: PAYMENT_METHODS[p.method], amount: etb(p.amount), state: <Badge variant={p.state === "Paid" ? "secondary" : "outline"}>{p.state}</Badge> },
 }));
-const SWATCHES = ["background", "card", "primary", "accent", "muted", "destructive", "warning", "brand"];
+const SWATCHES = ["background", "card", "field", "primary", "accent", "muted", "info", "success", "warning", "destructive", "buffer", "border", "input", "brand"];
 
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="mb-6"><h2>{title}</h2><div className="card">{children}</div></section>;
+const Section = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="mb-6"><h2 className="mt-0 mb-2 text-base font-semibold">{title}</h2><div className="rounded-xl border bg-card p-4">{children}</div></section>;
 
 export default async function Gallery() {
   requireAccess(await requireMe(), "/gallery");
   return (
     <>
-      <h1>Component gallery</h1>
-      <p className="sub">The shared components, with made-up data. Use the account menu for dark mode, and a narrow window for the phone layout.</p>
+      <Breadcrumbs items={[{ label: "Dashboard", href: "/" }, { label: "Component gallery" }]} />
+      <PageHeader title="Component gallery" description="The shared components, with made-up data. Use the account menu for dark mode, and a narrow window for the phone layout." />
+
+      <Section title="Breadcrumbs">
+        <Breadcrumbs items={[{ label: "Payment requests", href: "/gallery" }, { label: "EX-0001" }]} />
+        <Breadcrumbs items={[{ label: "Weekly treasury", href: "/gallery" }, { label: "Example current", href: "/gallery" }, { label: "Week of 2 Nov 2026" }]} className="mb-0" />
+      </Section>
+
+      <Section title="Tabs">
+        <TabLinks label="Example tabs" active="one" tabs={[{ key: "one", href: "/gallery", title: "People and access" }, { key: "two", href: "/gallery", title: "Companies" }, { key: "three", href: "/gallery", title: "Roles and permissions" }, { key: "four", href: "/gallery", title: "Activity" }, { key: "five", href: "/gallery", title: "Tax" }, { key: "six", href: "/gallery", title: "Email" }, { key: "seven", href: "/gallery", title: "System" }]} className="mb-0" />
+      </Section>
+
+      <Section title="Alerts">
+        <div className="flex flex-col gap-3">
+          <Alert variant="success" title="Request saved">EX-0001 was submitted and its funds are reserved.</Alert>
+          <Alert variant="info" title="Scheduled for 4 Dec 2026">It is submitted for verification automatically on that date. Nothing is reserved now.</Alert>
+          <Alert variant="warning" title="The amount is an estimate" actions={<Button size="sm">Confirm the amount</Button>}>Check it, correct it if needed, then confirm it.</Alert>
+          <Alert variant="danger" title="The payment details were deactivated">It cannot be approved like this. Choose the payee&apos;s current details.</Alert>
+          <Alert variant="neutral" role="note">Guidance that is not announced when the page opens.</Alert>
+        </div>
+      </Section>
+
+      <Section title="Older notices (screens not yet rebuilt)">
+        <div className="note" role="note">A plain notice: now drawn as a warning, so it no longer looks like body text.</div>
+        <div className="note bad" role="note">A problem notice.</div>
+        <div className="note ok mb-0" role="note">A success notice.</div>
+      </Section>
+
+      <Section title="Empty states">
+        <div className="grid gap-3 md:grid-cols-2">
+          <EmptyState title="No payment requests yet" description="Requests your companies create appear here." action={<Button size="sm"><Plus />New request</Button>} />
+          <EmptyState icon={Users} title="No individuals yet" description="Without permission to add one, no button is shown." />
+        </div>
+      </Section>
+
+      <Section title="Description lists">
+        <DescriptionList columns={3}>
+          <DescriptionItem label="Total"><b>{etb(400000)}</b></DescriptionItem>
+          <DescriptionItem label="Payment method">Bank transfer</DescriptionItem>
+          <DescriptionItem label="Debit account">Example current · ••••1234</DescriptionItem>
+          <DescriptionItem label="Priority">normal</DescriptionItem>
+          <DescriptionItem label="Invoice">INV-77, 2 Nov 2026</DescriptionItem>
+          <DescriptionItem label="Notes">A long note wraps inside its column instead of widening the page.</DescriptionItem>
+        </DescriptionList>
+        <div className="mt-4 max-w-sm rounded-md border p-3">
+          <DescriptionList layout="inline">
+            <DescriptionItem label="Amount"><b>{etb(12500.5)}</b></DescriptionItem>
+            <DescriptionItem label="Method">Telebirr</DescriptionItem>
+            <DescriptionItem label="Entered by">Example Accountant</DescriptionItem>
+          </DescriptionList>
+        </div>
+      </Section>
+
+      <Section title="Form primitives">
+        <div className="flex flex-col gap-4">
+          <FormErrorSummary errors={["Enter the payee's name.", "Choose an account to pay from."]} />
+          <div className="grid gap-4 md:grid-cols-2">
+            <FormField label="Payee name" required error="Enter the payee's name."><Input name="demo_name" /></FormField>
+            <FormField label="Invoice reference" optional hint="As printed on the invoice."><Input name="demo_invoice" placeholder="INV-0001" /></FormField>
+            <FormField label="Pay from" required><Select name="demo_account" defaultValue=""><option value="" disabled>Choose an account</option><option value="a">Example current · ••••1234</option></Select></FormField>
+            <FormField label="Invoice date" optional><Input name="demo_date" type="date" /></FormField>
+            <FormField label="Notes" optional className="md:col-span-2"><Textarea name="demo_notes" rows={2} /></FormField>
+            <RadioGroup legend="Payee" name="demo_mode" defaultValue="registered" options={[{ value: "registered", label: "Registered supplier or individual" }, { value: "one_time", label: "One-time payee" }]} />
+            <Checkbox name="demo_check" label="Check the mail server's certificate" hint="Recommended." defaultChecked />
+            <FormField label="Disabled" hint="Shown but not editable."><Input name="demo_disabled" disabled defaultValue="Locked value" /></FormField>
+          </div>
+        </div>
+      </Section>
 
       <Section title="Page header">
         <PageHeader title="Example screen" description="One line about what this screen is for." action={<Button>Main action</Button>} />
@@ -99,11 +172,6 @@ export default async function Gallery() {
 
       <Section title="Confirmation dialog"><DemoConfirm /></Section>
 
-      <Section title="Tables on the screens not yet rebuilt">
-        <p className="mt-0 text-sm text-muted-foreground">Existing tables stack by themselves on a phone.</p>
-        <table><thead><tr><th>Account</th><th className="n">Balance</th><th>Updated</th></tr></thead>
-          <tbody><tr><td>Example current</td><td className="n">{etb(1500000)}</td><td>Monday 08:30</td></tr><tr><td>Example wallet</td><td className="n">{etb(45000)}</td><td>Monday 08:45</td></tr></tbody></table>
-      </Section>
     </>
   );
 }

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Flash, ShortfallChip } from "@/components";
+import { TreasuryTabs } from "@/components/treasury/treasury-tabs";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatGrid, StatTile } from "@/components/ui/stat-tile";
@@ -52,7 +53,8 @@ export default async function Treasury({ searchParams }: { searchParams: Promise
   }));
   return (
     <>
-      <PageHeader title="Weekly treasury" description="Each account's week, and what falls due. Weeks run Monday to Sunday." action={<Button asChild variant="outline"><Link href="/treasury/overview">Week overview</Link></Button>} />
+      <PageHeader title="Weekly treasury" description="Each account's week, and what falls due. Weeks run Monday to Sunday." />
+      <TreasuryTabs active="accounts" />
       <Flash sp={sp} />
       <StatGrid>
         <StatTile label="Accounts with no opening" value={noOpening.length} tone={noOpening.length > 0 ? "warning" : "default"} />
@@ -60,13 +62,13 @@ export default async function Treasury({ searchParams }: { searchParams: Promise
         <StatTile label={RESERVED_LABEL} value={etb(sum(d.accounts, (a) => Number(a.reserved_balance)))} hint={anyShared ? SHARED_RESERVED_HINT : undefined} />
         <StatTile label="Accounts in shortfall" value={shortfall.length} hint={shortfall.length > 0 ? `${etb(sum(shortfall, (a) => Number(a.shortfall_amount)))} in total` : undefined} tone={shortfall.length > 0 ? "destructive" : "default"} />
       </StatGrid>
-      {anyShared && <p className="mute">Balances and reservations are each account&apos;s whole figure, shared by every company on it. Outstanding payments show only what you may see, as noted on each account.</p>}
+      {anyShared && <Alert variant="neutral" role="note" className="mb-4">Balances and reservations are each account&apos;s whole figure, shared by every company on it. Outstanding payments show only what you may see, as noted on each account.</Alert>}
 
-      <section><h2>Accounts this week</h2>
+      <section className="mb-6"><h2 className="m-0 mb-3 text-lg font-semibold">Accounts this week</h2>
         <div className="rounded-xl border bg-card p-4"><DataTable caption="Accounts this week" columns={ACCOUNTS} rows={accountRows} pageSize={20} searchable={d.accounts.length > 8} emptyMessage="No accounts are available to you." /></div>
       </section>
-      <section><h2>Falling due</h2>
-        <p className="mute">Installments on requests that hold funds, due within 30 days or overdue. These are the requests you can see, so a shared account may have others.</p>
+      <section className="mb-6"><h2 className="m-0 text-lg font-semibold">Falling due</h2>
+        <p className="m-0 mt-1 mb-3 text-sm text-muted-foreground">Installments on requests that hold funds, due within 30 days or overdue. These are the requests you can see, so a shared account may have others.</p>
         <div className="rounded-xl border bg-card p-4"><DataTable caption="Falling due" columns={SCHEDULE} rows={scheduleRows} pageSize={20} filters={[{ key: "when", label: "When", options: DUE_OPTIONS }]} emptyMessage="Nothing is falling due."
           totals={{ due: "Total" }} sumColumns={["amount"]} /></div>
       </section>

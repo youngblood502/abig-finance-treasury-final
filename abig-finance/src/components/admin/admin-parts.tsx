@@ -24,13 +24,13 @@ export async function SecretNotice() {
 
 export function CompanyPanel({ c, logo = null, letters = null }: { c: AdminCompany; logo?: CurrentLogo | null; letters?: CompanyLetterConfig | null }) {
   return (
-    <SidePanel title={c.legal_name} description={`Code ${c.code}. The code never changes.`} trigger={<Button variant="outline" size="sm">Edit</Button>}>
+    <SidePanel wide title={c.legal_name} description={`Code ${c.code}. The code never changes.`} trigger={<Button variant="outline" size="sm">Edit</Button>}>
       <form action={updateCompany} className="mt-3 flex flex-col gap-3"><input type="hidden" name="id" value={c.id} />
         <label className="f">Company name<input name="name" defaultValue={c.legal_name} required /></label>
         <label className="f">TIN number<input name="tin" defaultValue={c.tin_number ?? ""} required pattern="[0-9A-Za-z\-]{6,20}" /></label>
         <label className="f">Phone<input name="phone" defaultValue={c.phone ?? ""} required /></label>
         <div><SubmitButton>Save</SubmitButton></div></form>
-      <section className="mt-4 border-t pt-3" aria-labelledby={`logo-${c.id}`}><h3 id={`logo-${c.id}`} className="m-0 mb-2 text-base">Logo</h3>
+      <section className="mt-4 border-t pt-3" aria-labelledby={`logo-${c.id}`}><h3 id={`logo-${c.id}`} className="m-0 mb-2 text-base font-semibold">Logo</h3>
         <div className="flex items-start gap-3">
           <CompanyMark companyId={c.id} code={c.code} logo={logo} size={72} />
           <p className="m-0 text-sm text-muted-foreground">{logo
@@ -52,7 +52,7 @@ export function CompanyPanel({ c, logo = null, letters = null }: { c: AdminCompa
 
 export function RolePanel({ r, permissions, held }: { r: AdminRole; permissions: AdminPermission[]; held: Set<string> }) {
   return (
-    <SidePanel title={r.name} description={`${r.code}. ${r.people} ${r.people === 1 ? "person" : "people"}. ${roleLimit(r.max_companies)}.`} trigger={<Button variant="outline" size="sm">Details</Button>}>
+    <SidePanel wide title={r.name} description={`${r.code}. ${r.people} ${r.people === 1 ? "person" : "people"}. ${roleLimit(r.max_companies)}.`} trigger={<Button variant="outline" size="sm">Details</Button>}>
       <div className="mt-3 flex flex-wrap gap-2">
         <ConfirmDialog title={`Change ${r.name}?`} description={`This applies at once to the ${r.people} ${r.people === 1 ? "person" : "people"} holding it. A limit is refused if someone already holds the role in more companies.`} confirmLabel="Save role" cancelLabel="Leave it" action={saveRole} fields={{ id: r.id }} trigger={<Button size="sm">Edit role</Button>}>
           <label className="f">Name<input name="name" defaultValue={r.name} required /></label>
@@ -68,7 +68,7 @@ export function RolePanel({ r, permissions, held }: { r: AdminRole; permissions:
           </ul>
         </ConfirmDialog>
       </div>
-      <section className="mt-4"><h3 className="m-0 mb-2 text-base">Permissions ({held.size})</h3>
+      <section className="mt-4"><h3 className="m-0 mb-2 text-base font-semibold">Permissions ({held.size})</h3>
         <ul className="m-0 flex list-none flex-wrap gap-1 p-0">{permissions.filter((p) => held.has(p.id)).map((p) => <li key={p.id}><Badge variant="outline">{p.code}</Badge></li>)}</ul>
       </section>
     </SidePanel>

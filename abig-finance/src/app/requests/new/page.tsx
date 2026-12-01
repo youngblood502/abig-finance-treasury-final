@@ -1,6 +1,7 @@
 import { Flash } from "@/components";
 import { AddPersonForm } from "@/components/payees/person-forms";
 import { Button } from "@/components/ui/button";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { PageHeader } from "@/components/ui/page-header";
 import { SidePanel } from "@/components/ui/side-panel";
 import { companyScope } from "@/lib/company-scope";
@@ -18,6 +19,7 @@ export default async function NewRequest({ searchParams }: { searchParams: Promi
   const entering = me.memberships.filter((m) => m.permissions.includes("payee:manage")).map((m) => ({ id: m.company_id, name: m.company }));
   return (
     <>
+      <Breadcrumbs items={[{ label: "Payment requests", href: "/requests" }, { label: "New request" }]} />
       <PageHeader title="New payment request" description="The request belongs to the company that makes the payment. Submitting reserves the amount on the account you choose."
         action={entering.length > 0 ? <SidePanel title="Add a person" description="For someone you will pay again. For a single payment, choose One-time payee on the request instead: nothing needs registering." trigger={<Button variant="outline">Add a person</Button>}><div className="mt-3"><AddPersonForm companies={entering} back="request" /></div></SidePanel> : undefined} />
       <Flash sp={sp} />

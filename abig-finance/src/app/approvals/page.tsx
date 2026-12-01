@@ -4,6 +4,7 @@ import { DetailStatus } from "@/components/payees/detail-status";
 import { ReviewActions } from "@/components/requests/review-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
 import { PageHeader } from "@/components/ui/page-header";
 import { SidePanel } from "@/components/ui/side-panel";
@@ -65,15 +66,20 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
     <>
       <PageHeader title="Approvals" description="Requests waiting for you. Review each one before you act." />
       <Flash sp={sp} />
-      {stages.length === 0 && <div className="rounded-xl border bg-card p-4">Approvals are done by Finance Managers (verification) and Owners (authentication). Your role has no approval step.</div>}
-      {stages.map((stage) => (
-        <section key={stage}>
-          <h2>{APPROVAL_STAGES[stage].title} <span className="mute">({APPROVAL_STAGES[stage].role})</span></h2>
-          <div className="rounded-xl border bg-card p-4">
-            <DataTable caption={APPROVAL_STAGES[stage].title} columns={COLUMNS} rows={rowsFor(stage)} searchable pageSize={15} filters={[{ key: "age", label: "Waiting", options: AGE_OPTIONS }]} emptyMessage="Nothing is waiting for you." />
-          </div>
-        </section>
-      ))}
+      {stages.length === 0 && <div className="rounded-xl border bg-card p-4"><EmptyState title="No approval step for your role" description="Approvals are done by Finance Managers (verification) and Owners (authentication). Your role has no approval step." /></div>}
+      {stages.map((stage) => {
+        const rows = rowsFor(stage);
+        return (
+          <section key={stage} className="mb-6 rounded-xl border bg-card p-4" aria-labelledby={`stage-${stage}`}>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <h2 id={`stage-${stage}`} className="m-0 text-base font-semibold">{APPROVAL_STAGES[stage].title}</h2>
+              <span className="rounded-full bg-muted px-2 text-xs font-semibold leading-5 text-muted-foreground">{rows.length} waiting</span>
+              <span className="text-sm text-muted-foreground">({APPROVAL_STAGES[stage].role})</span>
+            </div>
+            <DataTable caption={APPROVAL_STAGES[stage].title} columns={COLUMNS} rows={rows} searchable pageSize={15} filters={[{ key: "age", label: "Waiting", options: AGE_OPTIONS }]} emptyMessage="Nothing is waiting for you." searchPlaceholder="Request, company or payee" />
+          </section>
+        );
+      })}
     </>
   );
 }

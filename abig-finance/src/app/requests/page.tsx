@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
+import { FilterBar, FilterField, withoutParam } from "@/components/ui/filter-bar";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { companyScope } from "@/lib/company-scope";
 import { withUser } from "@/lib/db";
@@ -32,26 +33,37 @@ export default async function Requests({ searchParams }: { searchParams: Promise
   }));
   const filtered = Boolean(f.q || f.state || f.method || f.account || f.from || f.to);
   const total = d.list.reduce((s, r) => s + Number(r.total_amount), 0);
+  // The filters in use, each with the address of the list without it. The parameters are the same ones the form posts.
+  const params = { q: f.q || null, state: f.state, method: f.method, account: f.account, from: f.from, to: f.to };
+  const accountName = d.accounts.find((a) => a.id === f.account)?.account_label;
+  const active = [
+    ...(f.q ? [{ label: `Search: ${f.q}`, removeHref: withoutParam("/requests", params, "q") }] : []),
+    ...(f.state ? [{ label: `Status: ${STATUS_SHORT[f.state] ?? f.state}`, removeHref: withoutParam("/requests", params, "state") }] : []),
+    ...(f.method ? [{ label: `Method: ${PAYMENT_METHODS[f.method]}`, removeHref: withoutParam("/requests", params, "method") }] : []),
+    ...(f.account ? [{ label: `Debit account: ${accountName ?? "chosen account"}`, removeHref: withoutParam("/requests", params, "account") }] : []),
+    ...(f.from ? [{ label: `Created from ${f.from}`, removeHref: withoutParam("/requests", params, "from") }] : []),
+    ...(f.to ? [{ label: `Created to ${f.to}`, removeHref: withoutParam("/requests", params, "to") }] : []),
+  ];
   return (
     <>
       <PageHeader title="Payment requests" description="Requests from the companies you can see." action={canAccess(me, "/requests/new") ? <Button asChild><Link href="/requests/new">New request</Link></Button> : undefined} />
       <Flash sp={sp} />
-      <form method="get" className="mb-3 grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Find requests">
-        <label className="f">Search<input type="search" name="q" defaultValue={f.q} placeholder="Number, payee or invoice" /></label>
-        <label className="f">Status<select name="state" defaultValue={f.state ?? ""}><option value="">All</option>{Object.entries(STATUS_SHORT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        <label className="f">Method<select name="method" defaultValue={f.method ?? ""}><option value="">All</option>{Object.entries(PAYMENT_METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-        <label className="f">Debit account<select name="account" defaultValue={f.account ?? ""}><option value="">All</option>{d.accounts.map((a) => <option key={a.id} value={a.id}>{a.account_label}</option>)}</select></label>
-        <label className="f">Created from<input type="date" name="from" defaultValue={f.from ?? ""} /></label>
-        <label className="f">Created to<input type="date" name="to" defaultValue={f.to ?? ""} /></label>
-        <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-3">
-          <Button type="submit">Apply filters</Button>
-          {filtered && <Button asChild variant="outline"><Link href="/requests">Clear</Link></Button>}
-        </div>
-      </form>
+      <FilterBar label="Find requests" search={{ name: "q", value: f.q, placeholder: "Number, payee or invoice" }} active={active} clearHref="/requests" filterCount={active.filter((a) => !a.label.startsWith("Search")).length}>
+        <FilterField label="Status"><select name="state" defaultValue={f.state ?? ""}><option value="">All</option>{Object.entries(STATUS_SHORT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></FilterField>
+        <FilterField label="Method"><select name="method" defaultValue={f.method ?? ""}><option value="">All</option>{Object.entries(PAYMENT_METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></FilterField>
+        <FilterField label="Debit account"><select name="account" defaultValue={f.account ?? ""}><option value="">All</option>{d.accounts.map((a) => <option key={a.id} value={a.id}>{a.account_label}</option>)}</select></FilterField>
+        <FilterField label="Created from"><input type="date" name="from" defaultValue={f.from ?? ""} /></FilterField>
+        <FilterField label="Created to"><input type="date" name="to" defaultValue={f.to ?? ""} /></FilterField>
+      </FilterBar>
       <div className="rounded-xl border bg-card p-4">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="m-0 text-base font-semibold">{filtered ? "Matching requests" : "All requests"} <span className="text-sm font-normal text-muted-foreground">({d.list.length}{d.list.length === REQUEST_LIST_LIMIT ? "+" : ""})</span></h2>
+          <span className="text-sm text-muted-foreground">Total <b className="text-foreground tabular-nums">{etb(total)}</b></span>
+        </div>
         <DataTable caption="Payment requests" columns={COLUMNS} rows={rows} pageSize={25} emptyMessage={filtered ? "No requests match these filters." : "Nothing here yet."}
+          emptyAction={!filtered && canAccess(me, "/requests/new") ? <Button asChild size="sm"><Link href="/requests/new">New request</Link></Button> : undefined}
           totals={{ no: "Total", amount: etb(total) }} />
-        {d.list.length === REQUEST_LIST_LIMIT && <p className="mute mt-2 mb-0">Showing the latest {REQUEST_LIST_LIMIT}. Narrow the filters to see older requests.</p>}
+        {d.list.length === REQUEST_LIST_LIMIT && <p className="m-0 mt-2 text-sm text-muted-foreground">Showing the latest {REQUEST_LIST_LIMIT}. Narrow the filters to see older requests.</p>}
       </div>
     </>
   );

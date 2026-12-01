@@ -7,6 +7,8 @@ import { EditDestination, type EditPayee } from "@/components/requests/destinati
 import { optionsSql } from "@/lib/destinations";
 import { centsToPlain, loadTaxOptions, parseCents } from "@/lib/tax";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { PageHeader } from "@/components/ui/page-header";
 import { dstr, etb, accountPlace } from "@/lib/format";
 import { withUser } from "@/lib/db";
 import { requireAccess } from "@/lib/rbac";
@@ -43,12 +45,14 @@ export default async function EditRequest({ params, searchParams }: { params: Pr
   const plain = (v: string | null) => (v === null ? "" : centsToPlain(parseCents(v) ?? 0n));
   return (
     <>
-      <h1>Edit {r.request_no}</h1><p className="sub">{r.company} · {scheduled ? `scheduled for ${dstr(r.scheduled_for)}` : "draft"}</p><Flash sp={sp} />
-      <form action={scheduled ? saveScheduledChanges : saveDraft} className="card">
+      <Breadcrumbs items={[{ label: "Payment requests", href: "/requests" }, { label: r.request_no, href: `/requests/${id}` }, { label: "Edit" }]} />
+      <PageHeader title={`Edit ${r.request_no}`} description={`${r.company} · ${scheduled ? `scheduled for ${dstr(r.scheduled_for)}` : "draft"}`} />
+      <Flash sp={sp} />
+      <form action={scheduled ? saveScheduledChanges : saveDraft} className="form-modern rounded-xl border bg-card p-4 md:p-6">
         <input type="hidden" name="id" value={id} />
         {scheduled && <input type="hidden" name="version" value={r.version} />}
         <div className="form">
-          {r.payee_kind === "PERSON" ? <div><span className="mute">Person</span><br />{r.person_name}</div>
+          {r.payee_kind === "PERSON" ? <div className="text-sm"><span className="font-medium text-muted-foreground">Person</span><br />{r.person_name}</div>
             : r.payee_kind === "ONE_TIME" ? <>
               <label className="f">One-time payee name<input name="ot_name" required maxLength={200} defaultValue={r.ot_name ?? ""} /></label>
             </>
@@ -61,19 +65,19 @@ export default async function EditRequest({ params, searchParams }: { params: Pr
           <label className="f">Priority<select name="priority" defaultValue={r.priority}><option>LOW</option><option>NORMAL</option><option>HIGH</option><option>URGENT</option></select></label>
         </div>
         <h2>Amount and tax</h2>
-        {!r.amount_input_mode && <p className="mute">This draft has no tax breakdown yet. Its current amount ({etb(r.total_amount)}) is shown as a total including VAT: check the VAT rate and how the amount is entered before saving.</p>}
+        {!r.amount_input_mode && <p className="mb-3 text-sm text-muted-foreground">This draft has no tax breakdown yet. Its current amount ({etb(r.total_amount)}) is shown as a total including VAT: check the VAT rate and how the amount is entered before saving.</p>}
         <AmountEntry options={d.tax}
           initial={r.amount_input_mode ? { mode: r.amount_input_mode, entered: plain(r.entered_amount), vatRateId: r.vat_rate_id, withholding: !!r.withholding_applied } : { mode: "TOTAL", entered: plain(r.total_amount), vatRateId: null, withholding: false }}
           installments={d.inst.map((x: any) => ({ due: dstr(x.due_date), amount: plain(x.amount) }))} />
         {r.vat_rate_id && !d.tax.vat.some((v) => v.id === r.vat_rate_id) && <p role="alert" className="note bad">The VAT rate saved on this draft ({r.vat_rate_name}) is no longer in use. Choose another rate before saving.</p>}
-        <div className="form" style={{ marginTop: 12 }}>
+        <div className="form mt-4">
           <label className="f">Replace the invoice file (leave empty to keep {d.file?.filename ?? "none"})<input name="invoice" type="file" accept="application/pdf,image/png,image/jpeg" /></label>
           <label className="f">Notes<textarea name="description" rows={2} defaultValue={r.description ?? ""} /></label>
         </div>
         {(scheduled || canSchedule) && <><h2>{scheduled ? "Scheduled date" : "Or schedule it"}</h2><ScheduleField defaultValue={scheduled ? dstr(r.scheduled_for) : null} /></>}
         {scheduled
-          ? <div className="inline" style={{ marginTop: 14 }}><SubmitButton plain>Save changes (stays scheduled)</SubmitButton></div>
-          : <div className="inline" style={{ marginTop: 14 }}><SubmitButton plain formAction={saveAndSubmitDraft}>Save and submit (reserve funds)</SubmitButton>{canSchedule && <SubmitButton plain className="sec" formAction={saveAndScheduleDraft}>Save and schedule</SubmitButton>}<SubmitButton plain className="sec">Save changes</SubmitButton></div>}
+          ? <div className="mt-6 flex flex-wrap gap-2 border-t pt-4"><SubmitButton>Save changes (stays scheduled)</SubmitButton></div>
+          : <div className="mt-6 flex flex-wrap gap-2 border-t pt-4"><SubmitButton formAction={saveAndSubmitDraft}>Save and submit (reserve funds)</SubmitButton>{canSchedule && <SubmitButton variant="outline" formAction={saveAndScheduleDraft}>Save and schedule</SubmitButton>}<SubmitButton variant="outline">Save changes</SubmitButton></div>}
       </form>
     </>
   );

@@ -20,8 +20,10 @@ export function BalanceCheckForm({ accountId, opening, hadOpening, fieldLabel, p
   const toggle = (id: string, on: boolean) => setTicked((s) => { const next = new Set(s); if (on) next.add(id); else next.delete(id); return next; });
   const p = previewFigure({ figure: Number(figure) || 0, previous, reserved, threshold, opening, hadOpening }, payments.filter((x) => !ticked.has(x.id)).map((x) => x.amount));
   return (
-    <form action={recordFigure} className="mb-3 flex flex-col gap-3 rounded-xl border bg-card p-4">
-      <h2 className="m-0">{opening ? "Opening balance for this week" : "Balance check"}</h2>
+    <form action={recordFigure} className="form-modern grid items-start gap-4 rounded-xl border bg-card p-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      {/* The figure and the payments; beside them on a wide screen, what saving will record and the button. */}
+      <div className="flex min-w-0 flex-col gap-3">
+      <h2 className="m-0 text-base font-semibold">{opening ? "Opening balance for this week" : "Balance check"}</h2>
       <input type="hidden" name="account" value={accountId} /><input type="hidden" name="opening" value={opening ? "1" : "0"} />
       <div className="max-w-sm"><AmountInput name="figure" label={fieldLabel} value={figure} onChange={setFigure} required /></div>
       {payments.length > 0 && (
@@ -48,6 +50,8 @@ export function BalanceCheckForm({ accountId, opening, hadOpening, fieldLabel, p
       {payments.some((x) => x.stopped && ticked.has(x.id)) && (
         <label className="f">Why is a payment that must not be sent now ticked as processed? (required; it is recorded)<textarea name="stopped_reason" rows={2} required minLength={3} maxLength={1000} /></label>
       )}
+      </div>
+      <div className="flex flex-col gap-3 lg:sticky lg:top-20">
       <div role="status" className="rounded-md border bg-background p-3">
         <div className="mb-1 text-sm font-semibold">What saving will record</div>
         <Line label="Figure entered" value={etb(Number(figure) || 0)} />
@@ -61,6 +65,7 @@ export function BalanceCheckForm({ accountId, opening, hadOpening, fieldLabel, p
         {figure !== "" && p.shortfall > 0 && <Badge variant="destructive" className="mt-1">Shortfall of {etb(p.shortfall)}: new submissions blocked</Badge>}
       </div>
       <div><SubmitButton disabled={figure === ""}>{opening ? "Record opening balance" : "Save balance check"}</SubmitButton></div>
+      </div>
     </form>
   );
 }

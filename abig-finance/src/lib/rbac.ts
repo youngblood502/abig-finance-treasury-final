@@ -26,7 +26,7 @@ export const MODULES: Module[] = [
   { path: "/treasury", label: "Weekly treasury", nav: true, allow: (me) => canAny(me, "reconciliation:view", "bank_balance:update"), why: "Your role cannot see the weekly treasury." },
   { path: "/recurring", label: "Recurring payments", nav: true, allow: (me) => can(me, "recurring_payment:view"), why: "Your role cannot see recurring payments." },
   { path: "/suppliers", label: "Suppliers", nav: true, allow: (me) => can(me, "supplier:view"), why: "Your role cannot see suppliers." },
-  { path: "/payees", label: "People", nav: true, allow: (me) => can(me, "payee:view"), why: "Your role cannot see people who are paid." },
+  { path: "/payees", label: "Individuals", nav: true, allow: (me) => can(me, "payee:view"), why: "Your role cannot see individual payees." },
   { path: "/letters", label: "Letter templates", nav: true, allow: (me) => me.isAdmin || canAny(me, "letter_template:edit", "letter_template:approve"), why: "Letter templates are for Finance Managers and administrators." },
   { path: "/reports", label: "Reports", nav: true, allow: (me) => can(me, "report:view") || me.groupReport, why: "Your role cannot see reports." },
   { path: "/gallery", label: "Component gallery", nav: false, allow: (me) => me.isAdmin || process.env.NODE_ENV !== "production", why: "The component gallery is for administrators." },
