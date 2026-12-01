@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { finish } from "@/lib/flash";
 import { revalidatePath } from "next/cache";
 import { adminBackPath, isUuid } from "@/lib/admin";
 import { adminResetTotp, adminSetPassword, adminUnlock, revokeSessions } from "@/lib/auth";
@@ -23,12 +24,12 @@ async function admin<T>(fn: (tx: import("@/lib/db").Tx, uid: string) => Promise<
     return fn(tx, uid);
   }).catch(translate);
 }
-async function done(back: string, ok: string | (() => string), fn: () => Promise<unknown>, secret?: () => string | undefined): Promise<never> {
+async function done(back: string, ok: string | (() => string), fn: () => Promise<unknown>, secret?: () => string | undefined): Promise<void> {
   let err: string | null = null;
   try { await fn(); } catch (e) { err = message(e); }
   const s = secret?.(); if (s && !err) (await cookies()).set("abig_flash_secret", s, { httpOnly: true, sameSite: "strict", path: "/admin", maxAge: 60, secure: process.env.NODE_ENV === "production" });
   revalidatePath("/admin", "layout");
-  redirect(`${back}${back.includes("?") ? "&" : "?"}${err ? "err=" + encodeURIComponent(err) : "msg=" + encodeURIComponent(typeof ok === "string" ? ok : ok())}`);
+  await finish(back, err ? { err } : { msg: typeof ok === "string" ? ok : ok() });   // same page: no redirect (finding 8); otherwise as before
 }
 const audit = (tx: import("@/lib/db").Tx, uid: string, action: string, entity: string | null, meta: object, type = "USER") =>
   tx.q("INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata) VALUES ($1,$2,$3,$4,$5)", [uid, action, type, entity, JSON.stringify(meta)]);
@@ -54,11 +55,17 @@ export async function resetPassword(f: FormData) {
 }
 export async function unlockUser(f: FormData) { const id = str(f, "user"); return done(adminBackPath(str(f, "user")), "Account unlocked.", async () => { const actor = await currentUserId(); await admin((tx, uid) => audit(tx, uid, "USER_UNLOCKED", id, {})); await adminUnlock(actor, id); }); }
 export async function resetMfa(f: FormData) { const id = str(f, "user"); return done(adminBackPath(str(f, "user")), "Two-step verification reset. The person can set it up again at next sign-in.", async () => { const actor = await currentUserId(); await admin((tx, uid) => audit(tx, uid, "USER_MFA_RESET", id, {})); await adminResetTotp(actor, id); await revokeSessions(id); }); }
+/**
+ * Deactivating a person: the database does it in one transaction with every active company that depends on them, audits it and tells the administrators and the
+ * companies' finance people. A session of theirs ends at its next request in any case; the sessions are removed afterwards. Reactivating activates no company.
+ */
 export async function setUserActive(f: FormData) {
-  const id = str(f, "user"), active = str(f, "active") === "1";
-  return done(adminBackPath(str(f, "user")), active ? "User reactivated." : "User deactivated and signed out everywhere.", async () => {
-    await admin(async (tx, uid) => { if (id === uid && !active) throw new WorkflowError(422, "You cannot deactivate yourself."); await tx.q("UPDATE users SET is_active = $2 WHERE id = $1", [id, active]); await audit(tx, uid, active ? "USER_REACTIVATED" : "USER_DEACTIVATED", id, {}); });
-    if (!active) await revokeSessions(id);
+  const id = str(f, "user"), active = str(f, "active") === "1"; let off: { name: string }[] = [];
+  return done(adminBackPath(id), () => active ? "User reactivated." : `User deactivated and signed out everywhere.${off.length ? ` Also deactivated, because they depend on them: ${off.map((c) => c.name).join(", ")}.` : ""}`, async () => {
+    if (!isUuid(id)) throw new WorkflowError(404, "Person not found.");
+    if (active) { await admin((tx) => tx.q("SELECT admin_reactivate_user($1)", [id])); return; }
+    off = (await admin((tx) => tx.q<{ c: { name: string }[] }>("SELECT admin_deactivate_user($1,$2) AS c", [id, str(f, "reason")])))[0].c;
+    await revokeSessions(id);
   });
 }
 const IDENTITY_SAVED: Record<string, string> = {
@@ -99,17 +106,27 @@ export async function setMembershipRoles(f: FormData) {
   return done(adminBackPath(str(f, "user")), "Roles saved.", () => admin(async (tx, uid) => {
     if (!roleIds.length) throw new WorkflowError(422, "Choose at least one role.");
     const user = str(f, "user"), company = str(f, "company");
+    if (!isUuid(user) || !isUuid(company)) throw new WorkflowError(400, "Choose a person and a company.");
+    await tx.q("SELECT admin_lock_company_setup($1)", [company]);   // before any membership row: the order every setup change and activation keeps
+    if (!(await tx.q("SELECT 1 FROM companies WHERE id = $1", [company])).length) throw new WorkflowError(404, "Company not found.");
     const valid = await tx.q<{ id: string; code: string }>("SELECT id, code FROM roles WHERE id = ANY($1::uuid[]) AND is_active", [roleIds]);
     if (valid.length !== new Set(roleIds).size) throw new WorkflowError(422, "One of the roles does not exist or is switched off.");
     let m = (await tx.q<{ id: string }>("SELECT id FROM company_memberships WHERE user_id = $1 AND company_id = $2 AND revoked_at IS NULL", [user, company]))[0];
+    const held = m ? (await tx.q<{ role_id: string }>("SELECT role_id FROM membership_roles WHERE membership_id = $1", [m.id])).map((x) => x.role_id) : [];
+    const add = valid.filter((r) => !held.includes(r.id));
     if (!m) m = (await tx.q<{ id: string }>("INSERT INTO company_memberships (company_id, user_id) VALUES ($1,$2) RETURNING id", [company, user]))[0];
     await tx.q("DELETE FROM membership_roles WHERE membership_id = $1 AND NOT (role_id = ANY($2::uuid[]))", [m.id, roleIds]);
-    for (const r of valid) await tx.q("INSERT INTO membership_roles (membership_id, role_id) VALUES ($1,$2) ON CONFLICT DO NOTHING", [m.id, r.id]);
+    for (const r of add) await tx.q("INSERT INTO membership_roles (membership_id, role_id) VALUES ($1,$2) ON CONFLICT DO NOTHING", [m.id, r.id]);
     await audit(tx, uid, "MEMBERSHIP_SET", user, { company, roles: valid.map((r) => r.code) });
   }));
 }
 export async function revokeMembership(f: FormData) {
-  return done(adminBackPath(str(f, "user")), "Access removed.", () => admin(async (tx, uid) => { await tx.q("UPDATE company_memberships SET revoked_at = now() WHERE id = $1", [str(f, "id")]); await audit(tx, uid, "MEMBERSHIP_REVOKED", str(f, "user"), {}); }));
+  return done(adminBackPath(str(f, "user")), "Access removed.", () => admin(async (tx, uid) => {
+    const m = isUuid(str(f, "id")) ? (await tx.q<{ company_id: string }>("SELECT company_id FROM company_memberships WHERE id = $1", [str(f, "id")]))[0] : undefined;
+    if (!m) throw new WorkflowError(404, "That access was not found.");
+    await tx.q("SELECT admin_lock_company_setup($1)", [m.company_id]);
+    await tx.q("UPDATE company_memberships SET revoked_at = now() WHERE id = $1", [str(f, "id")]); await audit(tx, uid, "MEMBERSHIP_REVOKED", str(f, "user"), {});
+  }));
 }
 export async function addGroupGrant(f: FormData) {
   return done(adminBackPath(str(f, "user")), "Group reporting access granted.", () => admin(async (tx, uid) => {
@@ -122,10 +139,36 @@ export async function revokeGroupGrant(f: FormData) {
 
 // ---------- Companies ----------
 export async function createCompany(f: FormData) {
-  return done("/admin?tab=companies", "Company added.", () => admin((tx) => tx.q("SELECT admin_create_company($1,$2,$3,$4)", [str(f, "code").toUpperCase(), str(f, "name"), str(f, "tin"), str(f, "phone")])));
+  return done("/admin?tab=companies", "Company added. It is inactive until its setup is complete and it is activated.", () => admin((tx) => tx.q("SELECT admin_create_company($1,$2,$3,$4)", [str(f, "code").toUpperCase(), str(f, "name"), str(f, "tin"), str(f, "phone")])));
 }
+/** The company and the status the page showed. A status action names the status it was decided on, so a page left open cannot overrule a newer decision. */
+const statusForm = (f: FormData) => {
+  const id = str(f, "id"), version = Number(str(f, "version"));
+  if (!isUuid(id) || str(f, "version") === "" || !Number.isInteger(version)) throw new WorkflowError(400, "Choose a company.");
+  return { id, version };
+};
+/** Checks a company's setup, then activates or reactivates it. The check is its own transaction, so it stays in the audit trail when it refuses; the database checks again under a lock. */
+async function makeActive(f: FormData, sql: string, verb: string) {
+    const { id, version } = statusForm(f);
+    const missing = (await admin((tx) => tx.q<{ m: { message: string }[] }>("SELECT admin_company_activation_check($1) AS m", [id])))[0].m;
+    if (missing.length) throw new WorkflowError(422, `This company cannot be ${verb} yet: ${missing.map((m) => m.message).join("; ")}.`);
+    await admin((tx) => tx.q(sql, [id, version]));
+}
+export async function activateCompany(f: FormData) {
+  return done("/admin?tab=companies", "Company activated. It can now create payment requests.", () => makeActive(f, "SELECT admin_activate_company($1,$2)", "activated"));
+}
+export async function reactivateCompany(f: FormData) {
+  return done("/admin?tab=companies", "Company reactivated. Its scheduled requests go on by the normal rules.", () => makeActive(f, "SELECT admin_reactivate_company($1,$2)", "reactivated"));
+}
+export async function deactivateCompany(f: FormData) {
+  return done("/admin?tab=companies", "Company deactivated. Its scheduled requests are held until it is reactivated.", async () => {
+    const { id, version } = statusForm(f);
+    await admin((tx) => tx.q("SELECT admin_deactivate_company($1,$2)", [id, version]));
+  });
+}
+/** Name, TIN and phone only. It never changes the status. */
 export async function updateCompany(f: FormData) {
-  return done("/admin?tab=companies", "Company saved.", () => admin((tx) => tx.q("SELECT admin_update_company($1,$2,$3,$4,$5)", [str(f, "id"), str(f, "name"), str(f, "tin"), str(f, "phone"), str(f, "active") === "on"])));
+  return done("/admin?tab=companies", "Company saved.", () => admin((tx) => tx.q("SELECT admin_update_company($1,$2,$3,$4)", [str(f, "id"), str(f, "name"), str(f, "tin"), str(f, "phone")])));
 }
 
 /**
@@ -270,5 +313,54 @@ export async function sendEmailTest(f: FormData) {
     const r = await sendTestEmail(d.row, to);   // outside any database transaction: a slow mail server must not hold one open
     if (r.source !== "NONE") await admin((tx) => tx.q("SELECT admin_record_email_test($1,$2,$3)", [to, r.source, r.error]));
     if (!r.ok) throw new WorkflowError(502, r.source === "NONE" ? r.error! : `The test email could not be sent. ${r.error}`);
+  });
+}
+
+// ---------- Company letter settings (abbreviation, letterhead, footer) ----------
+/** The letter abbreviation (U4): a system administrator; refused once the company has issued a letter with it. */
+export async function setCompanyLetterAbbrev(f: FormData) {
+  return done("/admin?tab=companies", "Letter abbreviation saved.", () => admin((tx) => tx.q("SELECT set_company_letter_abbrev($1,$2)", [str(f, "company"), str(f, "abbrev")])));
+}
+const LETTER_IMAGE: Record<string, string> = { LETTERHEAD: "Letterhead", FOOTER: "Letter footer" };
+/**
+ * Uploads the company's letterhead or footer image, validated as a logo is, into private storage; the database records it (admin only, audited) and the earlier
+ * image is kept. As with logos, a failed database call removes the new file only when the database confirms nothing was recorded.
+ */
+export async function setCompanyLetterImage(f: FormData) {
+  const company = str(f, "company"), kind = str(f, "kind");
+  return done("/admin?tab=companies", `${LETTER_IMAGE[kind] ?? "Image"} saved. Letters this company issues from now on use it.`, async () => {
+    if (!isUuid(company)) throw new WorkflowError(400, "Choose a company.");
+    if (!(kind in LETTER_IMAGE)) throw new WorkflowError(400, "Choose a letterhead or a footer.");
+    const file = f.get("image");
+    await admin(async () => {});   // only a system administrator gets as far as having a file looked at
+    if (!(file instanceof File) || file.size === 0) throw new WorkflowError(400, "Choose a PNG or JPEG file.");
+    const img = await validateLogo(file);
+    const key = randomBytes(32).toString("hex");
+    try {
+      await admin(async (tx) => {
+        await tx.q("SELECT admin_company_letter_image_set($1,$2,$3,$4,$5,$6,$7,$8)", [company, kind, key, img.mime, img.sha256, img.size, img.width, img.height]);
+        try { await putObject(key, img.data); } catch { throw new WorkflowError(503, "The image could not be stored. Nothing was changed; try again."); }
+      });
+    } catch (e) {
+      const recorded = await letterImageRecorded(company, kind);
+      if (recorded === key) return;
+      if (recorded !== null) await removeObject(key).catch(() => {});
+      else console.error(`letter image upload for ${company}: the outcome is unknown, so its new file was kept (${message(e)})`);
+      throw e;
+    }
+  });
+}
+/** The object key of the company's current letterhead or footer, "" when it has none, or null when the database cannot be asked. */
+async function letterImageRecorded(company: string, kind: string): Promise<string | null> {
+  try {
+    const r = await admin((tx) => tx.q<{ k: string | null }>(`SELECT letter_asset_object(${kind === "FOOTER" ? "footer_id" : "letterhead_id"}) AS k FROM company_letter_config($1)`, [company]));
+    return r[0]?.k ?? "";
+  } catch { return null; }
+}
+export async function removeCompanyLetterImage(f: FormData) {
+  const company = str(f, "company"), kind = str(f, "kind");
+  return done("/admin?tab=companies", `${LETTER_IMAGE[kind] ?? "Image"} removed. Letters already issued keep theirs.`, async () => {
+    if (!isUuid(company) || !(kind in LETTER_IMAGE)) throw new WorkflowError(400, "Choose a company and an image.");
+    await admin((tx) => tx.q("SELECT admin_company_letter_image_remove($1,$2)", [company, kind]));
   });
 }

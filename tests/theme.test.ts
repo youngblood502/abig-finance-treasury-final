@@ -22,9 +22,11 @@ const TEXT = [
   ["primary-foreground", "primary"], ["secondary-foreground", "secondary"], ["accent-foreground", "accent"], ["destructive-foreground", "destructive"],
   ["primary", "background"], ["primary", "card"], ["primary", "accent"],                     // links, and the green chips and notices
   ["destructive", "background"], ["destructive", "card"], ["destructive", "destructive-soft"], ["warning", "warning-soft"], ["warning", "card"],
+  ["info", "info-soft"], ["info", "card"], ["success", "success-soft"], ["success", "card"],                       // the Alert component's text on its surfaces
+  ["foreground", "warning-soft"], ["foreground", "info-soft"], ["foreground", "destructive-soft"], ["foreground", "success-soft"], ["foreground", "field"],
 ];
 // Shapes that carry meaning need 3:1: input outlines and the focus ring.
-const SHAPES = [["input", "background"], ["input", "card"], ["ring", "background"]];
+const SHAPES = [["input", "background"], ["input", "card"], ["input", "field"], ["ring", "background"], ["ring", "card"], ["warning", "warning-soft"], ["buffer", "card"]];
 
 describe("theme", () => {
   it("both themes define the same colours", () => { expect(Object.keys(themes.dark).sort()).toEqual(Object.keys(themes.light).sort()); expect(Object.keys(themes.light).length).toBeGreaterThan(20); });

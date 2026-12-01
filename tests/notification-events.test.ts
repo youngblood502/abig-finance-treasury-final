@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
-import { actAs, ASKU, authorized, AWASH, CBE, fn, rows, S_ETHIO, S_HAWASSA, setupDb, user } from "./helpers";
+import { actAs, ASKU, authorized, AWASH, CBE, fn, rows, S_ETHIO, BD_HAWASSA, S_HAWASSA, setupDb, user } from "./helpers";
 import { protectAccountNumber } from "../src/lib/account-numbers";
 import { protectIdNumber } from "../src/lib/payees";
 import { compose, type OutboxEvent } from "../src/worker/mail";
@@ -100,29 +100,30 @@ describe("opening balance overdue", () => {
   });
 });
 
-describe("bank details waiting for verification", () => {
-  it("a supplier's new details go to Finance Managers of companies that use the supplier, not to whoever entered them", async () => {
+describe("changed payment details (DM3: nobody verifies them; the Finance Managers of every linked company are told)", () => {
+  it("a supplier's new details are told to the Finance Managers of every linked company, each once, whoever entered them", async () => {
     await tx(async (c) => {
       const n = protectAccountNumber("100020003000");
       await actAs(c, user.meron); const byMeron = await fn(c, "supplier_bank_detail_add", S_HAWASSA, "Awash", n.last4, n.enc);
       await actAs(c, user.yared); const byYared = await fn(c, "supplier_bank_detail_add", S_HAWASSA, "Abay", "1111", protectAccountNumber("900011111111").enc);
       await actAs(c, user.nardos); const byNardos = await fn(c, "supplier_bank_detail_add", S_ETHIO, "Awash", "2222", protectAccountNumber("900022222222").enc);
-      const all = await events(c, "SUPPLIER_BANK_DETAILS_PENDING"), of = (d: unknown) => all.find((e) => (e.payload as any).detail_id === d)!;
+      const all = await events(c, "SUPPLIER_DESTINATION_CHANGED"), of = (d: unknown) => all.find((e) => (e.payload as any).detail_id === d)!;
       expect(all).toHaveLength(3);
       const first = of(byMeron), second = of(byYared), ethio = of(byNardos);
       expect(await to(c, first.id)).toEqual(["dawit", "yared"]);
-      expect(await to(c, second.id)).toEqual(["dawit"]);          // Yared entered it
+      expect(await to(c, second.id)).toEqual(["dawit", "yared"]);   // Yared entered it, and is one of them
       expect(await to(c, ethio.id)).toEqual(["fikru"]);           // only Berbero uses Ethio Chemicals
-      expect(compose(first, "https://x.test").subject).toBe("Hawassa Packaging PLC: new bank details are waiting for verification");
+      expect(compose(first, "https://x.test")).toMatchObject({ subject: "Hawassa Packaging PLC: payment details were changed", text: expect.stringContaining("https://x.test/suppliers") });
       clean(first, ["3000", "100020003000"]);
-      // Decided before it was sent, or the company stops using the supplier: nobody is told.
-      await actAs(c, user.dawit); await c.query("UPDATE supplier_bank_details SET status = 'VERIFIED' WHERE id = $1", [byYared]);
-      expect(await to(c, second.id)).toEqual([]);
+      // Chosen when it happened; whoever is no longer active when it is sent is left out. An inactive link is still a link.
       await c.query("UPDATE company_suppliers SET status = 'INACTIVE' WHERE company_id = $1 AND supplier_id = $2", [ASKU, S_HAWASSA]);
-      expect(await to(c, first.id)).toEqual([]);
+      await actAs(c, user.lidya); const again = await fn(c, "supplier_bank_detail_add", S_HAWASSA, "Zemen", "3333", protectAccountNumber("900033333333").enc);
+      expect(await to(c, (await events(c, "SUPPLIER_DESTINATION_CHANGED")).find((e) => (e.payload as any).detail_id === again)!.id)).toEqual(["dawit", "yared"]);
+      await c.query("UPDATE users SET is_active = false WHERE id = $1", [user.dawit]);
+      expect(await to(c, first.id)).toEqual(["yared"]);
     });
   });
-  it("a person's new details go to Finance Managers of the person's company, without the number, the last four or the ID number", async () => {
+  it("a person's new details notify nobody (DM3 is about suppliers); an old notice that details wait for verification goes to nobody", async () => {
     await tx(async (c) => {
       await actAs(c, user.meron);
       const idn = protectIdNumber("AB-7654321", ASKU);
@@ -130,19 +131,18 @@ describe("bank details waiting for verification", () => {
       const n = protectAccountNumber("5566778899004321");
       await fn(c, "person_detail_add", person, "BANK", "Dashen", n.last4, null, n.enc);
       await fn(c, "person_detail_add", person, "TELEBIRR", null, null, "0911000444");
-      const ev = await events(c, "PERSON_DETAILS_PENDING");
-      expect(ev).toHaveLength(2);
-      for (const e of ev) { expect(await to(c, e.id)).toEqual(["dawit", "yared"]); clean(e, ["4321", "7654321", "0911000444", "911000444"]); }
-      expect(compose(ev[0], "https://x.test")).toMatchObject({ subject: "Almaz Test: new payment details are waiting for verification", text: expect.stringContaining("https://x.test/payees") });
-      await actAs(c, user.dawit); await fn(c, "person_detail_decide", (ev[0].payload as any).detail_id, true, null);
-      expect(await to(c, ev[0].id)).toEqual([]);
+      expect(await events(c, "PERSON_DETAILS_PENDING")).toHaveLength(0); expect(await events(c, "SUPPLIER_DESTINATION_CHANGED")).toHaveLength(0);
+      for (const type of ["PERSON_DETAILS_PENDING", "SUPPLIER_BANK_DETAILS_PENDING"]) {
+        const old = (await rows(c, "INSERT INTO notification_outbox (event_type, payload) VALUES ($1, jsonb_build_object('detail_id', $2::text)) RETURNING id", [type, BD_HAWASSA]))[0].id;
+        expect(await to(c, old)).toEqual([]);
+      }
     });
   });
   it("entries made without a signed-in user (seed data, scripts) do not notify", async () => {
     await tx(async (c) => {
       await c.query("SELECT set_config('app.user_id', '', true)");
       await c.query("INSERT INTO supplier_bank_details (supplier_id, bank_name, account_last4, created_by) VALUES ($1,'X','1234',$2)", [S_HAWASSA, user.meron]);
-      expect(await events(c, "SUPPLIER_BANK_DETAILS_PENDING")).toHaveLength(0);
+      expect(await events(c, "SUPPLIER_DESTINATION_CHANGED")).toHaveLength(0);
     });
   });
 });
@@ -175,7 +175,7 @@ describe("the user's own account", () => {
       await c.query(failSql, [user.meron]);
       const ev = await events(c, "USER_LOCKED");
       expect(ev).toHaveLength(1); expect(await to(c, ev[0].id)).toEqual(["meron"]);
-      expect(compose(ev[0], "https://x.test")).toMatchObject({ subject: "Your ABIG Finance account is locked after repeated failed sign-ins", text: expect.stringContaining("tell a system administrator") });
+      expect(compose(ev[0], "https://x.test")).toMatchObject({ subject: "Your ABIG PMS account is locked after repeated failed sign-ins", text: expect.stringContaining("tell a system administrator") });
       await c.query("UPDATE users SET locked_until = now() + interval '20 minutes' WHERE id = $1", [user.meron]);   // still locked: not a new lock
       expect(await events(c, "USER_LOCKED")).toHaveLength(1);
       await c.query("UPDATE users SET locked_until = now() - interval '1 minute' WHERE id = $1", [user.meron]);    // expired, then fails again

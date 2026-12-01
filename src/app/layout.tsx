@@ -5,12 +5,14 @@ import "./globals.css";
 import { NavigationProgress } from "@/components/layout/navigation-progress";
 import { BrandSplash } from "@/components/layout/page-loading";
 import { SignedInFrame } from "@/components/layout/signed-in-frame";
+import { branding } from "@/lib/branding";
 
-export const metadata: Metadata = { title: "ABIG Finance" };
+/** The browser title comes from the deployment's branding (lib/branding.ts), read when the page is served. */
+export function generateMetadata(): Metadata { const b = branding(); return { title: b.fullName, applicationName: b.appName }; }
 export const dynamic = "force-dynamic";
 
-// Runs before the first paint, so a saved dark theme does not flash white.
-const THEME_SCRIPT = `try{if(localStorage.getItem("abig-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}`;
+// Runs before the first paint, so a saved dark theme does not flash white and a saved sidebar width does not jump.
+const THEME_SCRIPT = `try{var d=document.documentElement;if(localStorage.getItem("abig-theme")==="dark")d.dataset.theme="dark";var s=localStorage.getItem("abig-sidebar");if(s==="expanded"||s==="collapsed")d.dataset.sidebar=s}catch(e){}`;
 
 /**
  * The document is sent at once with the branded loading screen; the frame (who is signed in, their menu, companies and notifications) and

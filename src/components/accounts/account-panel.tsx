@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { grantAccess, revokeAccess, setAccountNumber, setAccountPolicy, setDepositAlert } from "@/app/actions";
+import { grantAccess, revokeAccess, setAccountBranch, setAccountNumber, setAccountPolicy, setDepositAlert } from "@/app/actions";
 import { AccountStatus } from "@/components/accounts/account-status";
 import { BalanceLog } from "@/components/treasury/balance-log";
 import { AmountInput } from "@/components/ui/amount-input";
@@ -17,12 +17,13 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 const canDo = (u: AccountUser) => (u.permissions.includes("RECORD_SNAPSHOT") ? "Can pay from it and enter its balance" : "Can pay from it");
 
 /** One account beside the list. Everything in it was decided by the database for this person, and settings appear only for the owner's managers. */
-export function AccountPanel({ a, openWeek, companies }: { a: AccountRow; openWeek: boolean; companies: { id: string; legal_name: string }[] }) {
+export function AccountPanel({ a, openWeek, companies, canSetBranch = false }: { a: AccountRow; openWeek: boolean; companies: { id: string; legal_name: string }[]; canSetBranch?: boolean }) {
   const canGrant = companies.filter((c) => !a.users.some((u) => u.company_id === c.id));
   return (
     <SidePanel title={a.account_label} description={accountPlace(a)} trigger={<Button variant="outline" size="sm">Details</Button>}>
       <dl className="m-0 mt-3">
         {a.account_kind === "BANK" && <Line label="Account number" value={<AccountNumber kind="account" id={a.id} last4={a.account_last4} state={a.number_state} />} />}
+        {a.account_kind === "BANK" && <Line label="Branch" value={[a.branch_name_en, a.branch_name_am].filter(Boolean).join(" · ") || "Head Office (none recorded)"} />}
         <Line label="Current balance" value={etb(a.current_balance)} />
         <Line label="Reserved" value={etb(a.reserved_balance)} />
         <Line label="Available" value={etb(a.available_balance)} />
@@ -34,6 +35,13 @@ export function AccountPanel({ a, openWeek, companies }: { a: AccountRow; openWe
       {openWeek && a.is_active && <p className="m-0 mt-2 text-sm"><Link href={`/treasury/${a.id}`}>{a.can_update ? "Enter a balance check" : "Open this account's week"}</Link></p>}
 
       <AccountStatus a={a} />
+      {a.account_kind === "BANK" && (a.can_manage || canSetBranch) && (
+        <Section title="Branch">
+          <form action={setAccountBranch} className="flex flex-col gap-2"><input type="hidden" name="account" value={a.id} />
+            <label className="f">In English<input name="branch_en" maxLength={120} defaultValue={a.branch_name_en ?? ""} /></label><label className="f">In Amharic<input name="branch_am" maxLength={120} lang="am" defaultValue={a.branch_name_am ?? ""} /></label>
+            <p className="m-0 text-xs text-muted-foreground">Leave both empty for the Head Office.</p><div><SubmitButton variant="outline" size="sm">Save branch</SubmitButton></div></form>
+        </Section>
+      )}
 
       <Section title="Ownership and access">
         <p className="m-0 mb-2 text-sm">Legal owner: <b>{a.owner ?? "None"}</b></p>

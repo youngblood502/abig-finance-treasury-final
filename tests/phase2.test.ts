@@ -37,36 +37,26 @@ describe("suppliers and bank details", () => {
       expect((await rows(c, "SELECT account_last4 FROM supplier_bank_details WHERE id=$1", [BD_HAWASSA]))[0].account_last4).toBe("2210");
     });
   });
-  it("a change is a new pending version; verifying it supersedes the old one", async () => {
+  it("a change is a new version, current at once; the one before stays as it was, and nobody verifies or edits either (DM2)", async () => {
     await as(user.meron, async (c) => {
-      const n = (await rows(c, "INSERT INTO supplier_bank_details (supplier_id, bank_name, account_last4, created_by) VALUES ($1,'Dashen','7777',$2) RETURNING id, version, status", [S_HAWASSA, user.meron]))[0];
-      expect(n.version).toBe(2); expect(n.status).toBe("PENDING");
-      const own = await c.query("UPDATE supplier_bank_details SET status='VERIFIED' WHERE id=$1", [n.id]);
-      expect(own.rowCount).toBe(0); // an inputter is not a verifier
-      await actAs(c, user.dawit);
-      await c.query("UPDATE supplier_bank_details SET status='VERIFIED' WHERE id=$1", [n.id]);
-      const st = await rows(c, "SELECT version, status FROM supplier_bank_details WHERE supplier_id=$1 ORDER BY version", [S_HAWASSA]);
-      expect(st.map((r) => r.status)).toEqual(["SUPERSEDED", "VERIFIED"]);
-      expect(await fails(c, "UPDATE supplier_bank_details SET bank_name='Hacked' WHERE id=$1", [n.id])).toMatch(/permission denied/);
-      expect(await fails(c, "UPDATE supplier_bank_details SET status='PENDING' WHERE id=$1", [n.id])).toMatch(/only a pending/);
+      await c.query("SELECT supplier_bank_detail_add($1,'Dashen','7777','v1:x')", [S_HAWASSA]); const n = (await rows(c, "SELECT id, version, status, is_current, replaces_id FROM supplier_bank_details WHERE supplier_id = $1 AND is_current", [S_HAWASSA]))[0];
+      expect(n).toMatchObject({ version: 2, status: null, is_current: true, replaces_id: BD_HAWASSA });
+      expect((await rows(c, "SELECT version, is_current FROM supplier_bank_details WHERE supplier_id=$1 ORDER BY version", [S_HAWASSA]))).toEqual([{ version: 1, is_current: false }, { version: 2, is_current: true }]);
+      for (const who of [user.meron, user.dawit, user.yared, user.admin]) {
+        await actAs(c, who);
+        for (const set of ["status='VERIFIED'", "status='REJECTED', rejection_reason='Name mismatch'", "verified_by=created_by", "bank_name='Hacked'", "is_current=false"]) expect(await fails(c, `UPDATE supplier_bank_details SET ${set} WHERE id=$1`, [n.id])).toMatch(/permission denied/);
+      }
     });
   });
-  it("whoever entered the bank details cannot verify them", async () => {
+  it("not even the owner role: versions are not edited, and current is set only by entering details", async () => {
     await owner.query("BEGIN");
     try {
       const id = (await rows(owner, "INSERT INTO supplier_bank_details (supplier_id, bank_name, account_last4, created_by) VALUES ($1,'X','1111',$2) RETURNING id", [S_ETHIO, user.dawit]))[0].id;
       await actAs(owner, user.dawit);
-      await owner.query("SAVEPOINT s");
-      await expect(owner.query("UPDATE supplier_bank_details SET status='VERIFIED' WHERE id=$1", [id])).rejects.toThrow(/someone other than/);
+      for (const set of ["status='VERIFIED'", "is_current=false", "bank_name='Hacked'"]) expect(await fails(owner, `UPDATE supplier_bank_details SET ${set} WHERE id=$1`, [id])).toMatch(/cannot be edited/);
+      await owner.query("SELECT set_config('app.destination_current','on',true)");
+      expect(await fails(owner, "UPDATE supplier_bank_details SET is_current=false WHERE id=$1", [id])).toMatch(/cannot be edited/);
     } finally { await owner.query("ROLLBACK"); }
-  });
-  it("a rejection needs a reason", async () => {
-    await as(user.meron, async (c) => {
-      const id = (await rows(c, "INSERT INTO supplier_bank_details (supplier_id, bank_name, account_last4, created_by) VALUES ($1,'X','2222',$2) RETURNING id", [S_ETHIO, user.meron]))[0].id;
-      await actAs(c, user.dawit);
-      expect(await fails(c, "UPDATE supplier_bank_details SET status='REJECTED' WHERE id=$1", [id])).toMatch(/needs a reason/);
-      await c.query("UPDATE supplier_bank_details SET status='REJECTED', rejection_reason='Name mismatch' WHERE id=$1", [id]);
-    });
   });
 });
 
@@ -121,8 +111,10 @@ describe("submission rules", () => {
       expect(await fails(c, "SELECT wf_submit($1)", [off])).toMatch(/add up/);
       const noInv = await draft(c, { ref: "C" }); await inst(c, noInv, 1, 1000);
       await submit(c, noInv);   // the document became optional in treasury Phase 2
-      const unverified = await draft(c, { ref: "D", supplier: S_ADDIS, bank: BD_ADDIS }); await inst(c, unverified, 1, 1000); await addAtt(c, unverified);
-      expect(await fails(c, "SELECT wf_submit($1)", [unverified])).toMatch(/verified supplier bank details/);
+      const other = await draft(c, { ref: "D", supplier: S_ADDIS, bank: BD_HAWASSA }); await inst(c, other, 1, 1000); await addAtt(c, other);
+      expect(await fails(c, "SELECT wf_submit($1)", [other])).toMatch(/not this supplier's/);
+      const own = await draft(c, { ref: "E", supplier: S_ADDIS, bank: BD_ADDIS }); await inst(c, own, 1, 1000); await addAtt(c, own);
+      await submit(c, own);   // never verified, which is no longer asked (01 section 4)
     });
   });
   it("submits a complete request, records history, and makes it visible to the right people only", async () => {

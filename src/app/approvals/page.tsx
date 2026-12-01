@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { Flash } from "@/components";
+import { DetailStatus } from "@/components/payees/detail-status";
 import { ReviewActions } from "@/components/requests/review-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
 import { PageHeader } from "@/components/ui/page-header";
 import { SidePanel } from "@/components/ui/side-panel";
 import { companyScope } from "@/lib/company-scope";
 import { withUser } from "@/lib/db";
+import { DESTINATION_WARNING } from "@/lib/destinations";
 import { ageSince, dstr, dtime, etb, PAYMENT_METHODS } from "@/lib/format";
 import { requireAccess } from "@/lib/rbac";
 import { AGE_OPTIONS, ageBucket, reviewQueue, type ReviewRow } from "@/lib/requests";
@@ -28,13 +31,15 @@ function ReviewPanel({ r, stage }: { r: ReviewRow; stage: ApprovalStage }) {
         <Fact label="Amount"><b>{etb(r.total_amount)}</b></Fact>
         <Fact label="Payee">{r.payee ?? "No payee"}{r.payee_type === "ONE_TIME" && <Badge variant="outline" className="ml-2">One-time payee</Badge>}</Fact>
         <Fact label="Method">{PAYMENT_METHODS[r.method]}</Fact>
-        <Fact label="Pays to">{r.pays_to ?? (r.method === "CASH" || r.method === "CHEQUE" ? "Not needed for this method" : "Not set")}</Fact>
+        <Fact label="Pays to">{r.pays_to ?? (r.method === "CASH" || r.method === "CHEQUE" ? "Not needed for this method" : "Not set")} <DetailStatus status={r.detail_status} /></Fact>
         <Fact label="Debit account">{r.account_label ?? "Not chosen"}</Fact>
         <Fact label="First due">{dstr(r.due)}</Fact>
         <Fact label="Entered by">{r.creator ?? "Someone at the company"}</Fact>
         {r.verifier && <Fact label="Verified by">{r.verifier}{r.verified_at ? `, ${dtime(r.verified_at)}` : ""}</Fact>}
         <Fact label="Document">{r.document ? <a href={`/api/attachments/${r.document}`}>{r.document_name}</a> : <Badge variant="warning">No document</Badge>}</Fact>
       </dl>
+      {DESTINATION_WARNING[r.destination_state ?? ""] && <div role="alert" className="note bad mt-2"><b>{DESTINATION_WARNING[r.destination_state!]}.</b> It cannot be approved like this. <Link href={`/requests/${r.request_id}`}>Open the request</Link> to see what can be done.</div>}
+      {r.supplier_changed_at && <div role="alert" className="note mt-2">{["PENDING", "REJECTED"].includes(r.detail_status ?? "") ? "This request pays to details that nobody accepted in the earlier application." : `This supplier's payment details changed on ${dtime(r.supplier_changed_at)}, after the last payment to it.`} Check where this one goes.</div>}
       <ReviewActions stage={stage} back="approvals" target={{ id: r.request_id, requestNo: r.request_no, version: r.request_version, amount: r.total_amount, current: r.current_balance, reserved: r.reserved_balance }} />
       <p className="m-0 text-sm"><Link href={`/requests/${r.request_id}`}>Open the full request</Link> to see its history or adjust it.</p>
     </SidePanel>
@@ -53,7 +58,7 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
     sort: { no: r.request_no, company: r.company, payee: r.payee ?? "", amount: Number(r.total_amount), waiting: r.waiting_since.getTime() },
     cells: {
       no: <Link href={`/requests/${r.request_id}`}>{r.request_no}</Link>, company: r.company,
-      payee: <>{r.payee}{r.payee_type === "ONE_TIME" && <Badge variant="outline" className="ml-2">One-time</Badge>}{!r.document && <Badge variant="warning" className="ml-2">No document</Badge>}</>,
+      payee: <>{r.payee}{r.payee_type === "ONE_TIME" && <Badge variant="outline" className="ml-2">One-time</Badge>}{!r.document && <Badge variant="warning" className="ml-2">No document</Badge>}{DESTINATION_WARNING[r.destination_state ?? ""] && <Badge variant="destructive" className="ml-2">Payment details</Badge>}{["PENDING", "REJECTED"].includes(r.detail_status ?? "") && <span className="ml-2"><DetailStatus status={r.detail_status} /></span>}</>,
       amount: etb(r.total_amount), waiting: ageSince(r.waiting_since, now), review: <ReviewPanel r={r} stage={stage} />,
     },
   }));
@@ -61,15 +66,20 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
     <>
       <PageHeader title="Approvals" description="Requests waiting for you. Review each one before you act." />
       <Flash sp={sp} />
-      {stages.length === 0 && <div className="rounded-xl border bg-card p-4">Approvals are done by Finance Managers (verification) and Owners (authentication). Your role has no approval step.</div>}
-      {stages.map((stage) => (
-        <section key={stage}>
-          <h2>{APPROVAL_STAGES[stage].title} <span className="mute">({APPROVAL_STAGES[stage].role})</span></h2>
-          <div className="rounded-xl border bg-card p-4">
-            <DataTable caption={APPROVAL_STAGES[stage].title} columns={COLUMNS} rows={rowsFor(stage)} searchable pageSize={15} filters={[{ key: "age", label: "Waiting", options: AGE_OPTIONS }]} emptyMessage="Nothing is waiting for you." />
-          </div>
-        </section>
-      ))}
+      {stages.length === 0 && <div className="rounded-xl border bg-card p-4"><EmptyState title="No approval step for your role" description="Approvals are done by Finance Managers (verification) and Owners (authentication). Your role has no approval step." /></div>}
+      {stages.map((stage) => {
+        const rows = rowsFor(stage);
+        return (
+          <section key={stage} className="mb-6 rounded-xl border bg-card p-4" aria-labelledby={`stage-${stage}`}>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <h2 id={`stage-${stage}`} className="m-0 text-base font-semibold">{APPROVAL_STAGES[stage].title}</h2>
+              <span className="rounded-full bg-muted px-2 text-xs font-semibold leading-5 text-muted-foreground">{rows.length} waiting</span>
+              <span className="text-sm text-muted-foreground">({APPROVAL_STAGES[stage].role})</span>
+            </div>
+            <DataTable caption={APPROVAL_STAGES[stage].title} columns={COLUMNS} rows={rows} searchable pageSize={15} filters={[{ key: "age", label: "Waiting", options: AGE_OPTIONS }]} emptyMessage="Nothing is waiting for you." searchPlaceholder="Request, company or payee" />
+          </section>
+        );
+      })}
     </>
   );
 }

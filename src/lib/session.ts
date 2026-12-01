@@ -6,26 +6,20 @@ import { withUser } from "./db";
 
 export const COOKIE = process.env.NODE_ENV === "production" ? "__Host-abig_session" : "abig_session";
 const UUID = /^[0-9a-f-]{36}$/i;
-const FINANCE_ROLES = ["ACCOUNTANT", "FINANCE_MANAGER", "OWNER"];
-export const mfaRequired = () => (process.env.REQUIRE_MFA ?? (process.env.NODE_ENV === "production" ? "true" : "false")) === "true";
 
-export interface SessionInfo { id: string; mustChange: boolean; mfaMissing: boolean }
+// Two-step verification is optional in every environment. Nobody is sent to set it up, and nothing here depends on NODE_ENV or REQUIRE_MFA.
+// Whoever has turned it on cannot get a session without a valid code: lib/auth.ts login() checks it for every user with totp_enabled.
+export interface SessionInfo { id: string; mustChange: boolean }
 /** The signed-in person, or null. In development only, the "Acting as" cookie or DEV_USER_ID stands in for a session. */
 export async function getSession(): Promise<SessionInfo | null> {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
   const s = token ? await validateSession(token) : null;
-  if (s) {
-    let finance = false;
-    if (mfaRequired() && !s.totpEnabled) {
-      finance = await withUser(s.id, async (tx) => (await tx.q("SELECT 1 FROM users WHERE id = app_user_id() AND is_system_admin UNION ALL SELECT 1 FROM company_memberships m JOIN membership_roles mr ON mr.membership_id = m.id JOIN roles r ON r.id = mr.role_id WHERE m.user_id = app_user_id() AND m.revoked_at IS NULL AND r.code = ANY($1::text[]) LIMIT 1", [FINANCE_ROLES])).length > 0);
-    }
-    return { id: s.id, mustChange: s.mustChange, mfaMissing: finance };
-  }
+  if (s) return { id: s.id, mustChange: s.mustChange };
   if (process.env.NODE_ENV !== "production") {
     const c = jar.get("abig_dev_user")?.value;
-    if (c && UUID.test(c)) return { id: c, mustChange: false, mfaMissing: false };
-    if (process.env.DEV_USER_ID && process.env.DEV_AUTO !== "off") return { id: process.env.DEV_USER_ID, mustChange: false, mfaMissing: false };
+    if (c && UUID.test(c)) return { id: c, mustChange: false };
+    if (process.env.DEV_USER_ID && process.env.DEV_AUTO !== "off") return { id: process.env.DEV_USER_ID, mustChange: false };
   }
   return null;
 }
@@ -34,7 +28,7 @@ export async function getSession(): Promise<SessionInfo | null> {
 export async function currentUserId(opts: { allowRestricted?: boolean } = {}): Promise<string> {
   const s = await getSession();
   if (!s) redirect("/login");
-  if (!opts.allowRestricted) { if (s.mustChange) redirect("/account/password"); if (s.mfaMissing) redirect("/account/security"); }
+  if (!opts.allowRestricted && s.mustChange) redirect("/account/password");
   return s.id;
 }
 
@@ -54,7 +48,7 @@ async function load(id: string, restricted: boolean): Promise<Me> {
   });
 }
 /** For the page frame: null when nobody is signed in (never redirects). */
-export async function getMe(): Promise<Me | null> { const s = await getSession(); return s ? load(s.id, s.mustChange || s.mfaMissing) : null; }
+export async function getMe(): Promise<Me | null> { const s = await getSession(); return s ? load(s.id, s.mustChange) : null; }
 /** For pages: redirects when nobody is signed in. */
 export async function requireMe(): Promise<Me> { return load(await currentUserId(), false); }
 // Old role names still used by pages that have not been moved to permissions yet (same mapping as app_role_code() in the database).

@@ -1,6 +1,7 @@
-# ABIG Finance
+# Payment Management System (PMS)
 
-Corporate treasury and payment approval for the ABIG group of companies: shared bank accounts with live balances, payment
+Payment approval and corporate treasury, configured in this deployment for the ABIG group of companies (branding: `src/lib/branding.ts`,
+set with `BRAND_*` environment variables; see docs/INSTALLATION-AND-DEPLOYMENT-MANUAL.md §6.5): shared bank accounts with live balances, payment
 requests that lock the money when they are submitted, and a strict three-step approval (Accountant, Finance Manager, Owner)
 that pays by debiting the account. Next.js + TypeScript on PostgreSQL. The rules that protect money live in the database,
 so the screens, the API and any future tool all obey them.
@@ -21,7 +22,7 @@ Dashboard (consolidated current, reserved and available balances), Payment reque
 
 `currentBalance` is what the Accountant typed in; `availableBalance` is always `currentBalance - reservedBalance - minBuffer` (a generated column), so the minimum buffer cannot be committed. A bank figure below the reserved amount is accepted and is a **shortfall**: the account shows it in red, the Finance Managers of every linked company are emailed, and the account takes no new or larger reservations until it is cleared. Requests already holding funds can still be verified, authenticated (if the balance covers them), returned, reduced or cancelled.
 
-A request pays one supplier or one person. A person belongs to one company, with a unique phone and ID number there; the ID number is encrypted with `APP_ENCRYPTION_KEY`, masked in lists, and shown in full only on the request page to roles holding `payee:view_identity`, with each view logged. A second person must verify every change to a person's bank or Telebirr details. Cash is paid from cash accounts, Telebirr from wallets, and cheques and transfers from bank accounts. Invoice documents are optional; approvers see a "No document" badge.
+A request pays one supplier or one person. A person belongs to one company, with a unique phone and ID number there; the ID number is encrypted with `APP_ENCRYPTION_KEY`, masked in lists, and shown in full only on the request page to roles holding `payee:view_identity`, with each view logged. A change to a person's bank or Telebirr details counts at once and is recorded; whoever entered or chose the details of a payment can neither verify nor authorize it. Cash is paid from cash accounts, Telebirr from wallets, and cheques and transfers from bank accounts. Invoice documents are optional; approvers see a "No document" badge.
 
 Authenticated means debited, not paid: a payment becomes `PAID` only through reconciliation (Phase 3) and is then final. Cancelled requests are `CANCELLED`; only an Owner's refusal is `REJECTED`. Times are shown in Africa/Addis_Ababa and amounts as ETB 1,250.00.
 
@@ -37,8 +38,8 @@ Roles, their permissions and each role's company limit are edited in Administrat
 
 ## Rules built in
 **Separation of duties.** The creator, the verifier and the authenticator of a request must be three different people, even for someone holding several roles. Every action carries the version the person saw; stale versions are refused. Return, reject and cancel need reasons. History is append-only.
-**Suppliers.** One group-wide list (unique TIN). Each company links a supplier with its own status and terms. Every change to bank details is a new version, verified by someone other than the person who entered it. The app never reads full account numbers.
-**Requests.** Drafts are private to their creator. Submission needs instalments that add up, an invoice file, verified bank details, an active supplier and a debit account the company is linked to. The same supplier invoice cannot be in play twice. After submission nothing can be edited except through the workflow; an approver's change to the amount or payee restarts verification and resizes the reservation (refused if the account cannot cover it).
+**Suppliers.** One group-wide list (unique TIN). Each company links a supplier with its own status and terms. Every change to payment details (bank account, Telebirr short code or mobile number) is a new version, current at once; the Finance Managers of every linked company are told. Requests that name an earlier version wait until someone chooses the current one or the earlier is confirmed. Full account numbers are encrypted and come only from the database's reveal functions.
+**Requests.** Drafts are private to their creator. Submission needs instalments that add up, current payment details of a kind the method can reach (a bank never pays a Telebirr mobile number), an active supplier and a debit account the company is linked to. The same supplier invoice cannot be in play twice. After submission nothing can be edited except through the workflow; an approver's change to the amount or payee restarts verification and resizes the reservation (refused if the account cannot cover it).
 **Shared accounts.** A bank account can belong to many companies (a junction table; one row marks the owner). Companies linked with the "use" right can pay from it; companies linked with the "update balance" right can enter its balance. The company that owns an account reconciles it once a week, and each payment names the company responsible.
 **Companies.** Name, TIN and phone are mandatory; the TIN is unique.
 **Notifications.** Written with each action in the same transaction; a worker resolves recipients at send time, retries with backoff and gives up after 8 attempts. It also sends a daily reminder for requests that are past their due date and still waiting for approval.
@@ -54,4 +55,4 @@ ETB only; the TIN format check (loose until Finance confirms); whether Owners sh
 - **Left in the database, unused:** the previous treasury engine's tables and functions (per-instalment reservations, payment ledger, forecasts, snapshots, owner approvals). A later migration can remove them once you are sure no history is needed.
 
 ## Sign-in
-Built in: email and password, optional-then-required two-step verification, sessions, lockout, administrator-managed accounts. In production the encryption key `APP_ENCRYPTION_KEY` is required. If you prefer single sign-on with Microsoft or Google later, replace `src/lib/session.ts` (the one place that decides who is signed in).
+Built in: email and password, optional two-step verification in every environment (required at sign-in for whoever turned it on), sessions, lockout, administrator-managed accounts. In production the encryption key `APP_ENCRYPTION_KEY` is required. If you prefer single sign-on with Microsoft or Google later, replace `src/lib/session.ts` (the one place that decides who is signed in).

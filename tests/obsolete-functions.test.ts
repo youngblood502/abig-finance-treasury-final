@@ -14,8 +14,8 @@ const REMOVED = [
 ];
 // Current functions that must stay callable, by role.
 const KEPT: [string, string][] = [
-  ["abig_app", "wf_submit(uuid)"], ["abig_app", "wf_verify(uuid,integer)"], ["abig_app", "wf_authorize(uuid,integer)"], ["abig_app", "record_opening_balance(uuid,numeric,uuid[],uuid[])"],
-  ["abig_app", "record_balance_check(uuid,numeric,uuid[],uuid[])"], ["abig_app", "lock_week(uuid,integer)"], ["abig_app", "register_bank_account(uuid,text,text,text,text,numeric)"],
+  ["abig_app", "wf_submit(uuid)"], ["abig_app", "wf_verify(uuid,integer)"], ["abig_app", "wf_authorize(uuid,integer)"], ["abig_app", "record_opening_balance(uuid,numeric,uuid[],uuid[],integer[],text)"],
+  ["abig_app", "record_balance_check(uuid,numeric,uuid[],uuid[],integer[],text)"], ["abig_app", "lock_week(uuid,integer)"], ["abig_app", "register_bank_account(uuid,text,text,text,text,numeric)"],
   ["abig_app", "reveal_account_number(uuid)"], ["abig_app", "admin_notification_retry(uuid)"],
   ["abig_worker", "outbox_claim(integer)"], ["abig_worker", "outbox_recipients(uuid)"], ["abig_worker", "enqueue_overdue_requests()"],
   ["abig_worker", "enqueue_missing_openings()"], ["abig_worker", "purge_expired_sessions()"],

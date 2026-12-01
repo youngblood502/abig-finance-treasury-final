@@ -35,7 +35,7 @@ describe("initial loading", () => {
     const { default: RootLayout } = await import("@/app/layout");
     const html = renderToStaticMarkup(createElement(RootLayout, null, createElement("p", null, "page")));
     expect(html).toContain('data-slot="brand-splash"');
-    expect(html).toContain('src="/abig-logo.png"'); expect(html).toContain("ABIG Finance Management"); expect(html).toContain("Loading your workspace…");
+    expect(html).toContain('src="/abig-logo.png"'); expect(html).toContain("ABIG Payment Management System"); expect(html).toContain("Loading your workspace…");
     expect(html).not.toContain('data-frame="ready"');
   });
 

@@ -15,6 +15,7 @@ const voucher = (o: Partial<Voucher> = {}): Voucher => ({
   tax: { mode: "Amount entered before VAT", amountBeforeVat: "100000.0000", vatName: "Standard VAT", vatPercent: "15.00", vatAmount: "15000.0000", gross: "115000.0000", withholdingApplied: true, withholdingPercent: "3.00", withholdingAmount: "3000.0000" },
   net: "112000.0000", installments: [{ seq: 1, due: "2026-12-31", amount: "112000.0000" }],
   signatories: [{ role: "Prepared by", name: "Meron", when: "2026-11-19 09:00" }, { role: "Checked by", name: "Dawit", when: "2026-11-19 10:00" }, { role: "Approved by", name: "Kebede", when: "2026-11-19 11:00" }],
+  notice: null,
   ...o,
 });
 const sixty = Array.from({ length: 60 }, (_, i) => ({ seq: i + 1, due: `2027-${String((i % 12) + 1).padStart(2, "0")}-15`, amount: (i === 59 ? "1866.8100" : "1866.6100") }));

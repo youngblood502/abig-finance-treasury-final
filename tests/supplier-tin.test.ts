@@ -66,7 +66,6 @@ describe("making a supplier's TIN optional", () => {
     const id = (await add(owner, "Workflow No TIN", null)).rows[0].id as string;
     await owner.query("INSERT INTO company_suppliers (company_id, supplier_id, created_by) VALUES ($1,$2,$3)", [ASKU, id, user.meron]);
     const bank = (await owner.query("INSERT INTO supplier_bank_details (supplier_id, bank_name, account_last4, created_by) VALUES ($1,'Abay','1111',$2) RETURNING id", [id, user.meron])).rows[0].id;
-    await actAs(owner, user.dawit); await owner.query("UPDATE supplier_bank_details SET status = 'VERIFIED', verified_by = $2 WHERE id = $1", [bank, user.dawit]);
     await owner.query("COMMIT");
     await owner.query("BEGIN");
     const r = await authorized(owner, { supplier: id, bank, amounts: [100] });
@@ -80,7 +79,6 @@ describe("making a supplier's TIN optional", () => {
     const noTin = (await add(owner, "Frozen No TIN", null)).rows[0].id as string;
     await owner.query("INSERT INTO company_suppliers (company_id, supplier_id, created_by) VALUES ($1,$2,$3)", [ASKU, noTin, user.meron]);
     const bank = (await owner.query("INSERT INTO supplier_bank_details (supplier_id, bank_name, account_last4, created_by) VALUES ($1,'Abay','2222',$2) RETURNING id", [noTin, user.meron])).rows[0].id;
-    await actAs(owner, user.dawit); await owner.query("UPDATE supplier_bank_details SET status = 'VERIFIED', verified_by = $2 WHERE id = $1", [bank, user.dawit]);
     await actAs(owner, user.meron);
     await fn(owner, "wf_submit", await mk(owner, user.meron, { supplier: noTin, bank, amounts: [100] }));
     await fn(owner, "wf_submit", await mk(owner, user.meron, { supplier: S_HAWASSA, amounts: [100] }));

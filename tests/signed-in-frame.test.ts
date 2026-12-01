@@ -5,7 +5,7 @@ import { AppShell } from "@/components/layout/app-shell";
 
 // The frame moved out of the root layout so the loading screen can show while it loads. These tests pin down that the move kept the
 // sign-in rules: signed out → the plain frame, no menu; signed in → the shell with only what the roles allow; not yet finished signing in
-// (must change password or set up two-step verification) → no menu, no companies, no notifications.
+// (must change their password first) → no menu, no companies, no notifications.
 
 const state = vi.hoisted(() => ({ me: null as unknown, queried: [] as string[] }));
 vi.mock("@/lib/session", async (real) => ({ ...(await real<typeof import("@/lib/session")>()), devUsers: async () => [], getMe: async () => state.me }));

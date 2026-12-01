@@ -1,6 +1,6 @@
 /*
- * Layer order: legacy.css sits below Tailwind's utilities, so the new components win where they are used and
- * every existing screen keeps its styles until Phase 5 rebuilds it.
+ * Layer order: legacy.css (base element styles and the few older classes still in use) sits below Tailwind's utilities,
+ * so the components and page utilities always win over it.
  * Tailwind's preflight reset is left out on purpose: it would strip the default margins, list styles and heading
  * weights those screens rely on. The reset below is the only part the new components need.
  */
@@ -17,6 +17,17 @@
 
 /* The theme is set on <html data-theme>, by the script in layout.tsx and by the theme toggle. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * The desktop sidebar. From 768px it is either a rail of icons or the full list. By default it is a rail on a tablet (768-1023px)
+ * and full from 1024px; the person's choice, kept on <html data-sidebar="expanded|collapsed"> by the script in layout.tsx and the
+ * sidebar's toggle, overrides that at both sizes. `rail:` styles anything that should change while the sidebar is a rail.
+ * Below 768px the sidebar is not shown at all: the menu opens as a drawer from the header.
+ */
+@custom-variant rail {
+  @media (width >= 48rem) and (width < 64rem) { :root:not([data-sidebar="expanded"]) & { @slot; } }
+  @media (width >= 64rem) { :root[data-sidebar="collapsed"] & { @slot; } }
+}
 
 @theme inline {
   --font-sans: "Figtree Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -39,6 +50,16 @@
   --color-destructive-soft: var(--destructive-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-buffer: var(--buffer);
+  --color-field: var(--field);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-track: var(--chart-track);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -52,6 +73,40 @@
 @layer base {
   *, ::before, ::after, ::backdrop { box-sizing: border-box; border: 0 solid var(--border); }
 }
+
+/* The sidebar's width, and the shell's two columns. The width moves smoothly unless the person prefers less motion. */
+@media (width >= 48rem) {
+  :root { --sidebar-width: 4.5rem; }
+  :root[data-sidebar="expanded"] { --sidebar-width: 15rem; }
+  [data-slot="app-shell"] { display: grid; grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
+}
+@media (width >= 64rem) {
+  :root { --sidebar-width: 15rem; }
+  :root[data-sidebar="collapsed"] { --sidebar-width: 4.5rem; }
+}
+@media (width >= 48rem) and (prefers-reduced-motion: no-preference) {
+  [data-slot="app-shell"].sidebar-ready { transition: grid-template-columns 200ms ease; }
+}
+/*
+ * The request forms (new and edit): the older field markup (label.f around its control) drawn like the form primitives in
+ * components/ui/field.tsx, without touching any field, name or validation. Inside layer components: page utilities still win.
+ */
+@layer components {
+  .form-modern label.f { color: var(--foreground); font-size: 0.875rem; font-weight: 500; gap: 0.375rem; }
+  .form-modern label.f input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .form-modern label.f select, .form-modern label.f textarea,
+  .form-modern input[type="search"], .form-modern input[role="combobox"] {
+    border-radius: 0.375rem; border-color: var(--input); background: var(--field); padding: 0.5rem 0.75rem; font-size: 0.875rem; font-weight: 400;
+  }
+  .form-modern label.f input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), .form-modern label.f select { min-height: 2.25rem; }
+  .form-modern input:focus-visible, .form-modern select:focus-visible, .form-modern textarea:focus-visible { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 40%, transparent); }
+  .form-modern input[type="file"] { font-size: 0.875rem; font-weight: 400; }
+  .form-modern .form { gap: 1rem; }
+  .form-modern h2 { margin: 1.5rem 0 0.75rem; font-size: 1rem; font-weight: 600; }
+  .form-modern legend { font-weight: 500; }
+}
+
+/* A page that marks itself wide (the dashboard) may use more of a large screen than the 1150px other pages keep to. */
+main:has([data-page-wide]) { max-width: 1440px; }
 
 /*
  * The payment voucher's print page prints the voucher alone: no header, sidebar, banner or buttons, on A4 with the PDF's margins
