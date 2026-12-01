@@ -1,6 +1,7 @@
-# ABIG Finance
+# Payment Management System (PMS)
 
-Corporate treasury and payment approval for the ABIG group of companies: shared bank accounts with live balances, payment
+Payment approval and corporate treasury, configured in this deployment for the ABIG group of companies (branding: `src/lib/branding.ts`,
+set with `BRAND_*` environment variables; see docs/INSTALLATION-AND-DEPLOYMENT-MANUAL.md §6.5): shared bank accounts with live balances, payment
 requests that lock the money when they are submitted, and a strict three-step approval (Accountant, Finance Manager, Owner)
 that pays by debiting the account. Next.js + TypeScript on PostgreSQL. The rules that protect money live in the database,
 so the screens, the API and any future tool all obey them.
@@ -54,4 +55,4 @@ ETB only; the TIN format check (loose until Finance confirms); whether Owners sh
 - **Left in the database, unused:** the previous treasury engine's tables and functions (per-instalment reservations, payment ledger, forecasts, snapshots, owner approvals). A later migration can remove them once you are sure no history is needed.
 
 ## Sign-in
-Built in: email and password, optional-then-required two-step verification, sessions, lockout, administrator-managed accounts. In production the encryption key `APP_ENCRYPTION_KEY` is required. If you prefer single sign-on with Microsoft or Google later, replace `src/lib/session.ts` (the one place that decides who is signed in).
+Built in: email and password, optional two-step verification in every environment (required at sign-in for whoever turned it on), sessions, lockout, administrator-managed accounts. In production the encryption key `APP_ENCRYPTION_KEY` is required. If you prefer single sign-on with Microsoft or Google later, replace `src/lib/session.ts` (the one place that decides who is signed in).

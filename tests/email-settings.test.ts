@@ -266,7 +266,7 @@ describe("when nothing is saved", () => {
   }, 60_000);
   it("without a pool, or with neither saved settings nor SMTP_URL, nothing is sent to any server", async () => {
     await reset();
-    expect(resolveMail(null, {})).toMatchObject({ source: "NONE", options: null, from: "ABIG Finance <no-reply@localhost>" });
+    expect(resolveMail(null, {})).toMatchObject({ source: "NONE", options: null, from: "ABIG PMS <no-reply@localhost>" });
     expect(resolveMail(null, { SMTP_URL: "smtps://u:p@mail.example.com:465", MAIL_FROM: "X <x@y.test>" })).toMatchObject({ source: "ENVIRONMENT", from: "X <x@y.test>", options: { url: "smtps://u:p@mail.example.com:465", connectionTimeout: 30_000, greetingTimeout: 30_000, socketTimeout: 60_000 } });
     await makeSender(undefined, {})({ to: "x@abig.test", subject: "printed", text: "" });
     const pool = workerPool(); await makeSender(pool, {}, 0)({ to: "x@abig.test", subject: "printed", text: "" });
@@ -282,7 +282,7 @@ describe("the test email", () => {
       await c.query(SAVE, args({ name: "ABIG Finance", from: "no-reply@abig.test" }));
       const r = await sendTestEmail(await transport(c), "admin@abig.test", {});
       expect(r).toEqual({ ok: true, source: "SAVED", error: null });
-      expect(inbox).toEqual([{ to: "admin@abig.test", from: "ABIG Finance <no-reply@abig.test>", subject: "ABIG Finance test email", user: SMTP_USER }]);
+      expect(inbox).toEqual([{ to: "admin@abig.test", from: "ABIG Finance <no-reply@abig.test>", subject: "ABIG PMS test email", user: SMTP_USER }]);
       await c.query("SELECT admin_record_email_test($1,$2,$3)", [" Admin@ABIG.test ", r.source, r.error]);
       expect((await emailAudit(c)).at(-1)).toMatchObject({ action: "EMAIL_TEST_SENT", actor_id: user.admin, metadata: { to: "admin@abig.test", settings: "SAVED" } });
     });
@@ -318,7 +318,7 @@ describe("the test email", () => {
       expect(await transport(c)).toBeNull();
       expect(await sendTestEmail(null, "admin@abig.test", {})).toEqual({ ok: false, source: "NONE", error: "No mail server is set. Save the email settings first." });
       expect(await sendTestEmail(null, "admin@abig.test", { SMTP_URL: `smtp://127.0.0.1:${plainPort}`, MAIL_FROM: "Deployment <deploy@abig.test>" })).toEqual({ ok: true, source: "ENVIRONMENT", error: null });
-      expect(inbox).toEqual([{ to: "admin@abig.test", from: "Deployment <deploy@abig.test>", subject: "ABIG Finance test email", user: null }]);
+      expect(inbox).toEqual([{ to: "admin@abig.test", from: "Deployment <deploy@abig.test>", subject: "ABIG PMS test email", user: null }]);
     });
   }, 60_000);
 });

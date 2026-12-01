@@ -1,9 +1,11 @@
-# ABIG-PMS Installation and Deployment Manual
+# Payment Management System (PMS): Installation and Deployment Manual
+
+The Payment Management System (PMS) is configured for ABIG in this deployment. Another organization changes the name and logo without editing the source ([§6.5](#65-branding-application-name-organization-logo)).
 
 Prepared 30 November 2026 from the working tree of branch `treasury-phase1` (HEAD `2de9bca`, with uncommitted UI work on top that does not touch the files described here).
 Every command and value in this manual was checked against the files in the repository. Where the repository does not define something, this manual says so instead of guessing.
 
-> **Status.** ABIG-PMS has **not** been deployed to production, and the project's own documents say it is not production-ready until the open items in
+> **Status.** PMS has **not** been deployed to production, and the project's own documents say it is not production-ready until the open items in
 > [`DEPLOYMENT-RUNBOOK.md`](DEPLOYMENT-RUNBOOK.md) §7 and [`OPERATIONS.md`](OPERATIONS.md) "Before you call it live" are closed. The README states that the
 > Docker files have not been verified end to end. Treat this manual as the procedure to follow and verify, not as proof that it has been done.
 
@@ -50,7 +52,7 @@ It asks for the web address, the administrator's email and name, and the optiona
 4. creates the first administrator and shows the temporary password **once** (second pause);
 5. starts the website, the worker and the HTTPS proxy, and checks that `https://<your domain>/api/health` answers.
 
-Then open `https://<your domain>`, sign in, choose a new password and set up two-step verification ([§9](#9-initial-administrator-setup)).
+Then open `https://<your domain>`, sign in and choose a new password ([§9](#9-initial-administrator-setup)).
 **Before go-live**, set up backups ([§16](#16-backups)) and work through the security checklist ([§19](#19-production-security-checklist)); the installer does neither.
 
 Running it again is safe:
@@ -58,7 +60,7 @@ Running it again is safe:
 | Situation | What it does |
 |---|---|
 | A previous run stopped half-way | Uses the `.env.production` it created and continues; finished steps are only checked. |
-| ABIG-PMS is already running | Shows the status and changes nothing. |
+| PMS is already running | Shows the status and changes nothing. |
 | New code was pulled and the database has people | Refuses: that is an update, which needs a backup first ([§15](#15-updating-the-application-safely)). |
 | `.env.production` was lost but the database still exists | Refuses: new passwords would not open the old database. Put the vault copy back. |
 
@@ -119,7 +121,7 @@ It refuses a PostgreSQL server on another machine, the automated tests' server (
 | Database | PostgreSQL 18 installed locally, database `abig` | PostgreSQL 18 in the `db` container, database `abig`, never exposed to the network |
 | Configuration file | `.env` (copied from `.env.example`) | `.env.production` (copied from `.env.production.example`), passed with `--env-file` |
 | `NODE_ENV` | not `production` | `production` (set in the `Dockerfile`) |
-| Sign-in | can be skipped with `DEV_USER_ID` | real sign-in, two-step verification required (`REQUIRE_MFA: "true"`) |
+| Sign-in | can be skipped with `DEV_USER_ID` | real sign-in; two-step verification optional, as everywhere (required at sign-in for whoever turned it on) |
 | Encryption keys | optional (fixed development keys stand in) | **required**; the app refuses to start the relevant features without them |
 | HTTPS | none (`http://localhost:3000`) | automatic, by Caddy |
 | Demo data | `npm run db:seed`, `npm run db:demo` allowed | **never**; the tools image does not even contain the seed |
@@ -377,8 +379,8 @@ Compose prefixes volume names with the project name, which by default is the fol
 |---|---|
 | `db` | `POSTGRES_PASSWORD`, `POSTGRES_DB=abig` |
 | `migrate` | `MIGRATION_DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/abig`, `APP_DB_PASSWORD`, `AUTH_DB_PASSWORD`, `WORKER_DB_PASSWORD` |
-| `app` | `DATABASE_URL` (user `abig_app`), `AUTH_DATABASE_URL` (user `abig_auth`), `APP_ENCRYPTION_KEY`, `MAIL_ENCRYPTION_KEY`, `SMTP_URL`, `MAIL_FROM`, `STORAGE_DIR=/data/storage`, `REQUIRE_MFA="true"` (+ `NODE_ENV=production`, `PORT=3000`, `HOSTNAME=0.0.0.0` from the Dockerfile) |
-| `worker` | `WORKER_DATABASE_URL` (user `abig_worker`), `APP_URL=https://${APP_DOMAIN}`, `MAIL_ENCRYPTION_KEY`, `SMTP_URL`, `MAIL_FROM` (+ `NODE_ENV=production`) |
+| `app` | `DATABASE_URL` (user `abig_app`), `AUTH_DATABASE_URL` (user `abig_auth`), `APP_ENCRYPTION_KEY`, `MAIL_ENCRYPTION_KEY`, `SMTP_URL`, `MAIL_FROM`, `STORAGE_DIR=/data/storage`, the optional `BRAND_*` variables (§6.5) (+ `NODE_ENV=production`, `PORT=3000`, `HOSTNAME=0.0.0.0` from the Dockerfile) |
+| `worker` | `WORKER_DATABASE_URL` (user `abig_worker`), `APP_URL=https://${APP_DOMAIN}`, `MAIL_ENCRYPTION_KEY`, `SMTP_URL`, `MAIL_FROM`, the optional `BRAND_*` name variables (+ `NODE_ENV=production`) |
 | `proxy` | `APP_DOMAIN` |
 
 The worker deliberately never receives `APP_ENCRYPTION_KEY`, and the app never receives the `postgres` superuser password.
@@ -403,7 +405,7 @@ Copied from `.env.production.example` **[repo]**. Every variable below is read b
 | `APP_ENCRYPTION_KEY` | **yes** | `app` | 32 random bytes, base64: `openssl rand -base64 32`. Encrypts two-step secrets, people's ID numbers and full bank account numbers, and builds the duplicate-detection hash. **Losing or changing it** makes those unreadable and locks everyone's two-step setup. Set it before the first person is entered; keep a copy in the vault, apart from the backups. In production, a missing or wrong-length key is fatal (`src/lib/crypto.ts`). |
 | `MAIL_ENCRYPTION_KEY` | **yes** | `app`, `worker` | A **different** 32 random bytes, base64. Encrypts the SMTP password saved under Administration > Email. Without it production refuses to save an SMTP password. If lost or changed, only that SMTP password has to be entered again. |
 | `SMTP_URL` | optional | `app`, `worker` | Mail server, e.g. `smtps://user:password@smtp.example.com:465`. Used only while nothing is saved under Administration > Email. Without any mail settings, emails are printed to the worker's log instead of sent (`src/worker/mail.ts`). |
-| `MAIL_FROM` | optional | `app`, `worker` | Sender, e.g. `ABIG Finance <no-reply@example.com>`. Default when unset: `ABIG Finance <no-reply@localhost>` (`src/lib/mail-settings.ts`). |
+| `MAIL_FROM` | optional | `app`, `worker` | Sender, e.g. `ABIG PMS <no-reply@example.com>`. Default when unset: the branding's short label, `ABIG PMS <no-reply@localhost>` (`src/lib/mail-settings.ts`, §6.5). |
 
 `ops/install-server.sh` generates all of them. By hand:
 
@@ -424,7 +426,6 @@ Verify a key is the right length **[generic]**: `echo -n '<key>' | base64 -d | w
 | Variable | Value | Effect |
 |---|---|---|
 | `NODE_ENV` | `production` (Dockerfile, both images) | Turns off the development sign-in shortcut (`abig_dev_user` cookie, `DEV_USER_ID`), uses the `__Host-abig_session` cookie, adds security headers (CSP, HSTS, …), makes missing encryption keys fatal. |
-| `REQUIRE_MFA` | `"true"` (`app`) | Finance roles and administrators must set up two-step verification. Default when unset: `true` in production, `false` otherwise (`src/lib/session.ts`). |
 | `STORAGE_DIR` | `/data/storage` (`app`) | Where uploaded files are written. Default when unset: `./.storage`. |
 | `PORT`, `HOSTNAME` | `3000`, `0.0.0.0` (Dockerfile) | Where the Next.js standalone server listens inside the container. |
 | `NEXT_TELEMETRY_DISABLED` | `1` (Dockerfile) | Turns off Next.js telemetry. |
@@ -457,6 +458,45 @@ From `.env.example` **[repo]**:
 `APP_ENCRYPTION_KEY` and `MAIL_ENCRYPTION_KEY` may be left out in development: fixed development keys stand in.
 
 Other env files present in the folder: `.env.test` / `.env.test.example` (tests only, written by `npm run testdb:init`) and `.env.preview` (written by `npm run preview:setup`). **None of them may be copied to a server.**
+
+### 6.5 Branding (application name, organization, logo)
+
+The application's name and the organization that runs it come from one place, `src/lib/branding.ts`, which reads these optional variables. Nothing
+is stored in the database, and branding is **not** a company: the companies under Administration (legal names, the abbreviations in letter numbers,
+the logos on letters and vouchers) are separate records and are not affected by it.
+
+| Variable | Default (this deployment) | Where it shows |
+|---|---|---|
+| `BRAND_APP_NAME` | `Payment Management System` | Sign-in screen, sidebar, loading screen, browser title, emails |
+| `BRAND_SHORT_NAME` | `PMS` | Phone header, email subjects, sender name default, authenticator app entry, PDF author |
+| `BRAND_ORG_NAME` | `ABIG` | Logo text, browser title |
+| `BRAND_ORG_ABBREVIATION` | `ABIG` while `BRAND_ORG_NAME` is unset; none otherwise | Used in place of the organization name where space is short |
+| `BRAND_LOGO_FILE` | unset: `public/abig-logo.png` while `BRAND_ORG_NAME` is unset; no logo otherwise | Sign-in screen, sidebar, loading screen |
+
+Blank values fall back to the defaults. A deployment that sets its own `BRAND_ORG_NAME` never shows ABIG's abbreviation or logo by accident: without
+`BRAND_LOGO_FILE` the screens show the name only.
+
+**To brand the system for another organization** (no source file is edited):
+
+1. Put the logo (PNG, JPEG, WebP or SVG, at most 1 MB, drawn for a light background) on the server, e.g. `/opt/branding/logo.png`.
+2. In `docker-compose.yml`, mount it read-only into the `app` service: under `app:` add `volumes: [storage:/data/storage, /opt/branding:/data/branding:ro]`.
+3. Add to `.env.production` (single quotes if a value contains spaces or `$`):
+   ```
+   BRAND_APP_NAME='Payment Management System'
+   BRAND_SHORT_NAME=PMS
+   BRAND_ORG_NAME='Example Holding'
+   BRAND_ORG_ABBREVIATION=EXH
+   BRAND_LOGO_FILE=/data/branding/logo.png
+   ```
+4. Optionally set `MAIL_FROM` (e.g. `'EXH PMS <no-reply@example.com>'`) and, under Administration > Email, the sender name. Saved email settings win over the defaults.
+5. `docker compose --env-file .env.production up -d` recreates `app` and `worker` with the new values. Check the sign-in page and Administration > System, which shows "Application".
+
+The logo is served at `/branding/logo` from the same site, so the content security policy needs no change. In development, put the same variables
+in `.env` (`BRAND_LOGO_FILE` is then a path on your PC). Existing authenticator app entries keep working after a rename: only the secret is checked.
+
+### Two-step verification is optional
+
+Two-step verification (an authenticator app code at sign-in) is **optional in every environment, production included**, and available to everyone under the account menu, **Two-step sign-in**. Nobody is sent to a setup screen. Whoever turns it on must enter a valid code at every sign-in; there is no setting that skips it. It is turned off only by the person (password and current code) or reset by a system administrator (Administration > People). The former `REQUIRE_MFA` variable no longer exists and is ignored if an old `.env.production` still sets it. Recommended: administrators and approvers turn it on.
 
 ---
 
@@ -564,7 +604,7 @@ The password is shown **only once**. If the email already exists the script prin
 
 1. Open `https://<APP_DOMAIN>` and sign in with the temporary password.
 2. Choose a new password (12+ characters).
-3. Set up two-step verification (required in production for administrators).
+3. Optional, recommended: set up two-step verification (account menu, **Two-step sign-in**).
 4. In Administration: add the companies, add people, give roles. Then, as the right people, enter suppliers, bank accounts and the first balances ([`OPERATIONS.md`](OPERATIONS.md) "First deployment" 4–5).
 5. For bank transfer letters: set each issuing company's abbreviation under `/letters`; Finance Managers upload letterheads and prepare drafts ([`TRANSFER-LETTERS.md`](TRANSFER-LETTERS.md)).
 6. If you do not use `SMTP_URL`, configure the mail server under Administration > Email and send a test email.
@@ -583,7 +623,7 @@ Checklist from [`DEPLOYMENT-RUNBOOK.md`](DEPLOYMENT-RUNBOOK.md) §2 and §7, wit
 | Every secret is new, long, random, stored in the vault, and not reused from development or tests | review `.env.production` against the vault |
 | `.env.production` is mode 600 (owned by root when the installer ran with `sudo`, then run the `docker compose` commands with `sudo` too) | `ls -l .env.production` shows `-rw-------` |
 | `APP_ENCRYPTION_KEY` and `MAIL_ENCRYPTION_KEY` are 32 bytes base64 and different | §6.1 |
-| `REQUIRE_MFA` is `"true"` | set in `docker-compose.yml` |
+| Branding shows the intended name and logo (default: ABIG, Payment Management System) | sign-in page; Administration > System, "Application" (§6.5) |
 | `NODE_ENV=production` in both images | set in the `Dockerfile` |
 | No seed, demo users or demo passwords | `SELECT count(*) FROM users WHERE email LIKE '%@abig.test'` **[generic]** returns 0 |
 | `.env`, `.env.preview`, `.env.test` are not on the server | `ls -a abig-finance/` |
@@ -1021,7 +1061,7 @@ Every stop begins with `INSTALL STOPPED:`. Fix the cause and run the installer a
 | `no terminal to ask questions in` | Run it in an SSH terminal, or pass every answer in the environment with `--yes` (see `--help`). |
 | `cannot talk to Docker` | Run it with `sudo`; check `sudo systemctl status docker`. |
 | `the Docker Compose plugin is missing` | `sudo apt-get install docker-compose-v2` (Ubuntu's Docker) or `docker-compose-plugin` (Docker's own packages). |
-| `.env.production is missing, but this server already has an ABIG-PMS database` | Put the vault copy of `.env.production` back. Only if the database is truly disposable (never in production) may its volume be removed by hand. |
+| `.env.production is missing, but this server already has a PMS database` | Put the vault copy of `.env.production` back. Only if the database is truly disposable (never in production) may its volume be removed by hand. |
 | `… is not 32 bytes, base64` / `must be different` / `contains a character that breaks the database connection URL` | Correct that value in `.env.production` (§6.1). Never change `APP_ENCRYPTION_KEY` on a database with data. |
 | `the build failed` … `Killed` | Too little memory: add swap (about 2 GB), run again. |
 | `password authentication failed for user "postgres"` | `POSTGRES_PASSWORD` differs from the one the database volume was created with; restore the original file. |
@@ -1102,9 +1142,9 @@ Tick every item before go-live. Sources: [`OPERATIONS.md`](OPERATIONS.md) "Secur
 - [ ] HTTPS works, HTTP redirects to HTTPS, HSTS header present.
 
 **Application**
-- [ ] `NODE_ENV=production` and `REQUIRE_MFA="true"` (unchanged from the repository's files).
+- [ ] `NODE_ENV=production` (unchanged from the repository's files).
 - [ ] No demo data and no `@abig.test` users; `ops/demo-passwords.mjs` never run.
-- [ ] The first administrator changed the temporary password and set up two-step verification.
+- [ ] The first administrator changed the temporary password. Two-step verification is optional; administrators are encouraged to turn it on.
 - [ ] At least three system administrators exist.
 - [ ] Mail sending tested.
 

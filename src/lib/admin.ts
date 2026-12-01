@@ -1,4 +1,5 @@
 import { IDLE_MINUTES, LOCK_MINUTES, MAX_FAILS, SESSION_HOURS } from "./auth";
+import { branding } from "./branding";
 import type { Tx } from "./db";
 import { TIME_ZONE } from "./format";
 
@@ -130,7 +131,8 @@ export function systemSettings(env: Record<string, string | undefined> = process
   const set = (k: string) => (env[k] ? "Set" : "Not set");
   return [
     { label: "Environment", value: env.NODE_ENV === "production" ? "Production" : "Not production" },
-    { label: "Two-step sign-in required", value: (env.REQUIRE_MFA ?? (env.NODE_ENV === "production" ? "true" : "false")) === "true" ? "Yes" : "No" },
+    { label: "Application", value: branding(env).fullName },
+    { label: "Two-step sign-in", value: "Optional for everyone. Whoever has turned it on must enter a code at every sign-in" },
     { label: "Session length", value: `${SESSION_HOURS} hours, or ${IDLE_MINUTES} minutes idle` },
     { label: "Account lock", value: `${LOCK_MINUTES} minutes after ${MAX_FAILS} failed sign-ins` },
     { label: "Time zone", value: TIME_ZONE },

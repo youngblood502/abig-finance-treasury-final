@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One-step DEVELOPMENT setup of ABIG-PMS on a developer's PC (Windows, Linux or macOS). Never for a server: use ops/install-server.sh there.
+// One-step DEVELOPMENT setup of the Payment Management System (PMS) on a developer's PC (Windows, Linux or macOS). Never for a server: use ops/install-server.sh there.
 //
 //   cd abig-finance
 //   node ops/setup-dev.mjs
@@ -112,7 +112,7 @@ catch (e) {
 }
 try {
   const version = Number((await c.query("SHOW server_version_num")).rows[0].server_version_num);
-  if (Math.floor(version / 10000) !== 18) die(`this PostgreSQL server is version ${Math.floor(version / 10000)}; ABIG-PMS needs PostgreSQL 18.`);
+  if (Math.floor(version / 10000) !== 18) die(`this PostgreSQL server is version ${Math.floor(version / 10000)}; PMS needs PostgreSQL 18.`);
   ok("PostgreSQL 18 answers");
   if (created) {
     const roles = (await c.query("SELECT string_agg(rolname, ', ') AS r FROM pg_roles WHERE rolname IN ('abig_app','abig_auth','abig_worker')")).rows[0].r;

@@ -1,3 +1,4 @@
+import { branding } from "./branding";
 import { dstr, etb } from "./format";
 
 // What each notification says: the email subject and body, and the same title and link for the in-app bell. No sending happens here.
@@ -32,8 +33,8 @@ const SUBJECTS: Record<string, (e: OutboxEvent) => string> = {
   PERSON_BANK_DETAILS_DEACTIVATED: (e) => `${e.payload.person_name}: a bank account was deactivated`,
   SUPPLIER_BANK_DETAILS_REACTIVATED: (e) => `${e.payload.supplier_name}: bank details were reactivated`,
   SUPPLIER_DESTINATION_CHANGED: (e) => `${e.payload.supplier_name}: payment details were ${e.payload.first ? "added" : "changed"}`,
-  USER_LOCKED: () => "Your ABIG Finance account is locked after repeated failed sign-ins",
-  PASSWORD_RESET_COMPLETED: () => "Your ABIG Finance password was changed",
+  USER_LOCKED: () => `Your ${branding().shortLabel} account is locked after repeated failed sign-ins`,
+  PASSWORD_RESET_COMPLETED: () => `Your ${branding().shortLabel} password was changed`,
 };
 /** Extra lines for some events. */
 const NOTES: Record<string, string[]> = {
@@ -62,7 +63,7 @@ export function compose(e: OutboxEvent, appUrl: string): { subject: string; text
   // A re-authorization of new supplier details after the debit: the usual "the amount is now deducted" note would be wrong, the reason says what happened.
   if (e.event_type === "REQUEST_SCHEDULE_BLOCKED" && e.payload.company_inactive) lines.push("", "The payment was not executed: nothing was submitted, reserved or taken from the bank account. The request stays Scheduled with its date and details, and nothing was cancelled. It goes on by the normal rules after the company is reactivated. You are not told again while the company stays inactive.");
   else if (NOTES[e.event_type] && !(e.event_type === "REQUEST_AUTHORIZED" && e.payload.destination_changed)) lines.push("", ...NOTES[e.event_type]);
-  lines.push("", `Open it: ${appUrl.replace(/\/$/, "")}${e.request_id ? `/requests/${e.request_id}` : e.payload.path ?? "/accounts"}`, "", "ABIG Finance");
+  lines.push("", `Open it: ${appUrl.replace(/\/$/, "")}${e.request_id ? `/requests/${e.request_id}` : e.payload.path ?? "/accounts"}`, "", branding().fullName);
   return { subject, text: lines.join("\n") };
 }
 

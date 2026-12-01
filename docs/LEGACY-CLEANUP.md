@@ -4,7 +4,7 @@ The old engine's tables are removed by the migration `20261110000400_remove_lega
 
 ## Deployment approach: a fresh installation
 
-ABIG Finance is deployed to a new Ubuntu server with a new, empty PostgreSQL database. `ops/migrate.mjs` applies every migration in `prisma/migrations` from the beginning. Earlier migrations create the old engine's tables; on a new database they never hold data, and `20261110000400` then removes them.
+The Payment Management System (PMS) is deployed to a new Ubuntu server with a new, empty PostgreSQL database. `ops/migrate.mjs` applies every migration in `prisma/migrations` from the beginning. Earlier migrations create the old engine's tables; on a new database they never hold data, and `20261110000400` then removes them.
 
 The old live database is **not** migrated. Keep its final backup, made with `ops/backup.sh` on the old server, as an archive for as long as your record-keeping rules require. Nothing in this repository reads it.
 
