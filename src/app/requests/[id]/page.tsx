@@ -9,7 +9,9 @@ import { TaxBreakdown } from "@/components/requests/amount-entry";
 import { loadTaxOptions } from "@/lib/tax";
 import { taxLines } from "@/lib/voucher";
 import { ReviewActions } from "@/components/requests/review-actions";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
@@ -29,7 +31,7 @@ import { loadRequest, requestActions, requestHistory, stopReason } from "@/lib/r
 import { currentUserId, hasPermission, requireMe } from "@/lib/session";
 import { lettersOf } from "@/lib/transfer-letter";
 
-const Card = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="mb-3 rounded-xl border bg-card p-4"><h2 className="mt-0">{title}</h2>{children}</section>;
+const Card = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="rounded-xl border bg-card p-4"><h2 className="m-0 mb-3 text-base font-semibold">{title}</h2>{children}</section>;
 const Fact = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="min-w-0"><dt className="text-xs font-semibold text-muted-foreground">{label}</dt><dd className="m-0 text-sm break-words">{children}</dd></div>;
 /** What has to happen to an open request whose details can no longer be used as they are, by state. Closed requests keep theirs. */
 const DETAILS_NOTE: Record<string, string> = {
@@ -98,138 +100,146 @@ export default async function RequestDetail({ params, searchParams }: { params: 
   );
   return (
     <>
-      <p className="mute mb-2"><Link href={d.stage ? "/approvals" : "/requests"}>{d.stage ? "Approvals" : "Payment requests"}</Link> / {r.request_no}</p>
+      <Breadcrumbs items={[{ label: d.stage ? "Approvals" : "Payment requests", href: d.stage ? "/approvals" : "/requests" }, { label: r.request_no }]} />
       <PageHeader title={`${r.request_no}: ${r.payee ?? (d.restricted ? "Payee not shown" : "No payee")}`} description={`${r.company}, entered by ${r.creator_name ?? "someone at the company"}`} action={<StatusBadge state={r.workflow_state} />} />
-      <div className="mb-3 flex flex-wrap gap-2">
+      <div className="no-print mb-4 flex flex-wrap gap-2">
         <Button asChild variant="outline" size="sm"><Link href={`/requests/${id}/print`} target="_blank" rel="noopener">Print</Link></Button>
         <Button asChild variant="outline" size="sm"><a href={`/requests/${id}/voucher/pdf`}>Export PDF</a></Button>
         <Button asChild variant="outline" size="sm"><a href={`/requests/${id}/voucher/xlsx`}>Export Excel</a></Button>
       </div>
       <Flash sp={sp} />
-      {stopped && (
-        <div role="status" className="mb-3 rounded-xl border border-warning bg-warning-soft p-4 text-sm text-foreground">
-          <b>{stopped.title}</b><div>{stopped.reason}</div><div className="text-xs text-muted-foreground">{stopped.who}, {dtime(stopped.when)}</div>
-        </div>
-      )}
-      <section className="mb-3 rounded-xl border bg-card p-4"><StatusTracker state={r.workflow_state} /></section>
-
-      {canDoSomething && (
-        <Card title="What you can do">
-          {d.stage && <ReviewActions stage={d.stage} target={{ id, requestNo: r.request_no, version: r.version, amount: r.total_amount, current: r.debit_current, reserved: r.debit_reserved }} />}
-          {can.adjust && (
-            <div className="mt-2">
-              <SidePanel title={`Adjust ${r.request_no}`} description="Corrections made during review." trigger={<Button variant="outline">Adjust this request</Button>}>
-                <AdjustForm id={id} version={r.version} priority={r.priority} invoiceRef={r.invoice_ref ?? ""} description={r.description ?? ""} totalAmount={Number(r.total_amount)}
-                  installments={d.installments.map((i) => ({ seq: i.seq, dueDate: dstr(i.due_date), amount: String(i.amount) }))} vatRates={d.tax?.vat ?? []}
-                  tax={r.amount_input_mode ? { mode: r.amount_input_mode, entered: r.entered_amount!, vatRateId: r.vat_rate_id!, vatRateName: r.vat_rate_name!, vatPercent: r.vat_rate_percent!, withholding: !!r.withholding_applied, whtPercent: r.withholding_rate_percent!, whtThreshold: r.withholding_threshold } : null} />
-              </SidePanel>
+      {/* What needs attention, most serious first as the workflow states it: each message keeps its wording, its role and its controls. */}
+      <div className="mb-4 flex flex-col gap-3 empty:hidden">
+        {stopped && (
+          <Alert variant="warning" role="status" title={stopped.title}>
+            <div>{stopped.reason}</div><div className="text-xs text-muted-foreground">{stopped.who}, {dtime(stopped.when)}</div>
+          </Alert>
+        )}
+        {r.workflow_state === "AUTHENTICATED" && <Alert variant="neutral" role="note">The account has been debited. This payment stays Authenticated until reconciliation finds it on the bank statement, and it can no longer be cancelled.</Alert>}
+        {r.amount_is_estimate && !r.amount_confirmed_at && (
+          <Alert variant="warning" role="alert">
+            <b>The amount is an estimate</b> from a recurring payment. Check it, correct it if needed by editing the draft, then confirm it. It cannot be submitted or scheduled until it is confirmed.
+            {mine && r.workflow_state === "DRAFT" && <div className="mt-2"><ConfirmDialog title={`Confirm ${etb(r.total_amount)}?`} description="This confirms the amount for this request. You can still change the draft before you submit it." confirmLabel="Confirm the amount" cancelLabel="Not yet" action={confirmRequestAmount} fields={{ id }} trigger={<Button size="sm">Confirm the amount</Button>} /></div>}
+          </Alert>
+        )}
+        {r.debit_active === false && INACTIVE_ACCOUNT_NOTE[r.workflow_state] && (
+          <Alert variant="danger" role="alert">
+            <b>The debit account {r.debit_label} is inactive</b>{r.debit_deactivated_at ? ` since ${dtime(r.debit_deactivated_at)}` : ""}{r.debit_deactivation_reason ? ` (${DEACTIVATION_REASONS[r.debit_deactivation_reason] ?? r.debit_deactivation_reason})` : ""}. {INACTIVE_ACCOUNT_NOTE[r.workflow_state]}
+          </Alert>
+        )}
+        {r.destination_review && r.workflow_state === "AUTHENTICATED" && (
+          <Alert variant="danger" role="alert">
+            <b>The payment details wait to be {r.destination_review === "REVERIFY" ? "verified by a Finance Manager" : "authorized by an Owner"}.</b> The payment cannot be sent until then; the debit stays as it is.
+            {r.destination_review === "REVERIFY" && !bad && !mine && hasPermission(me, "payment_request:verify", r.debtor_company_id) && (
+              <div className="mt-2"><ConfirmDialog title="Verify the new payment details?" description={`${payToText}. An Owner authorizes them next. Whoever chose them cannot verify them.`} confirmLabel="Verify" cancelLabel="Not yet" action={reverifyDestination} fields={{ id, version: String(r.version) }} trigger={<Button size="sm">Verify the new details</Button>} /></div>
+            )}
+            {r.destination_review === "REAUTHORIZE" && !bad && !mine && hasPermission(me, "payment_request:authenticate", r.debtor_company_id) && (
+              <div className="mt-2"><ConfirmDialog title="Authorize the payment details?" description={`${payToText}. The payment can then be sent to them.`} confirmLabel="Authorize" cancelLabel="Not yet" action={reauthorizeDestination} fields={{ id, version: String(r.version) }} trigger={<Button size="sm">Authorize the details</Button>} /></div>
+            )}
+          </Alert>
+        )}
+        {bad && open && !sent && (
+          <Alert variant="danger" role="alert">
+            <b>{DESTINATION_WARNING[r.destination_state!]} ({payToText}).</b>{r.destination_state === "DEACTIVATED" && r.bank_deactivation_reason ? ` ${r.bank_deactivation_reason}.` : ""} They stay on the request and in its history. {everSent ? "This payment was recorded or ticked as sent before, so where it goes cannot be changed, even if that was a mistake. It needs a correction or reversal by Finance." : DETAILS_NOTE[r.workflow_state]}
+            {r.destination_state === "OUTDATED" && r.workflow_state !== "DRAFT" && r.workflow_state !== "SCHEDULED" && " Or a Finance Manager confirms them, and an Owner authorizes."}
+            {d.destinations.length > 0 ? <div className="mt-1">Current details: {d.destinations.map((o) => optionText(o)).join("; ")}.</div> : <div className="mt-1">The payee has no current payment details. An Accountant can enter them on the {r.supplier_id ? "Suppliers" : "Individuals"} page (under Vendors).</div>}
+            <div className="mt-2 flex flex-wrap gap-2">
+              {change}
+              {mayConfirm && <ConfirmDialog title="Confirm the earlier details?" description={`${payToText}. They are no longer the payee's current ones. Confirming them is your verification of this payment to them; an Owner authorizes next.`} confirmLabel="Confirm them" cancelLabel="Not now" action={confirmDestination} fields={{ id, version: String(r.version) }} trigger={<Button size="sm" variant="outline">Confirm the earlier details</Button>} />}
             </div>
+          </Alert>
+        )}
+        {r.destination_state === "CONFIRMED" && open && <Alert variant="info" role="status">The payment details on this request are no longer the payee&apos;s current ones; they were confirmed for this payment.</Alert>}
+        {((!bad && change) || correct) && <div className="flex flex-wrap gap-2">{!bad && change}{correct}</div>}
+        {r.ot_shared && open && <Alert variant="warning" role="note">This payee&apos;s short code or mobile number is already recorded for a registered payee or an account. Check it before paying.</Alert>}
+        {r.supplier_changed_at && open && <Alert variant="warning" role="alert">{["PENDING", "REJECTED"].includes(r.bank_status ?? "") ? <b>This request pays to details that nobody accepted in the earlier application.</b> : <><b>This supplier&apos;s payment details changed on {dtime(r.supplier_changed_at)}</b>, after your company&apos;s last payment to it.</>} Check where this payment goes.{d.destinations.length > 0 ? ` Current details: ${d.destinations.map((o) => optionText(o)).join("; ")}.` : ""}</Alert>}
+        {r.workflow_state === "SCHEDULED" && (
+          <Alert variant={r.schedule_error ? "danger" : "info"} role={r.schedule_error ? "alert" : "status"}>
+            <b>Scheduled for {dstr(r.scheduled_for)}.</b> It is submitted for verification automatically on that date, and the amount is reserved then. Nothing is reserved now.
+            {r.schedule_error && <div className="mt-1">Not submitted yet{r.schedule_error_at ? ` (last tried ${dtime(r.schedule_error_at)})` : ""}: {r.schedule_error} It is tried again automatically; its creator can change it or cancel it.</div>}
+          </Alert>
+        )}
+        {mine && r.workflow_state === "RESERVED" && <Alert variant="neutral" role="note">The funds are reserved and it is waiting for a Finance Manager. You cannot approve your own request.</Alert>}
+        {d.restricted && <Alert variant="neutral" role="note">With group reporting you see this request's amount, account, dates and status. Who is paid, the invoice and its documents, and who handled it show only to the company's members.</Alert>}
+      </div>
+      <section className="mb-4 rounded-xl border bg-card p-4"><StatusTracker state={r.workflow_state} /></section>
+      {/* Actions beside the record on a wide screen, first on a phone; the record and its history in the main column. */}
+      <div className={canDoSomething ? "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]" : undefined}>
+        {canDoSomething && <aside aria-label="Actions" className="min-w-0 lg:sticky lg:top-20 lg:col-start-2 lg:row-start-1">
+          {canDoSomething && (
+            <Card title="What you can do">
+              {d.stage && <ReviewActions stage={d.stage} target={{ id, requestNo: r.request_no, version: r.version, amount: r.total_amount, current: r.debit_current, reserved: r.debit_reserved }} />}
+              {can.adjust && (
+                <div className="mt-2">
+                  <SidePanel title={`Adjust ${r.request_no}`} description="Corrections made during review." trigger={<Button variant="outline">Adjust this request</Button>}>
+                    <AdjustForm id={id} version={r.version} priority={r.priority} invoiceRef={r.invoice_ref ?? ""} description={r.description ?? ""} totalAmount={Number(r.total_amount)}
+                      installments={d.installments.map((i) => ({ seq: i.seq, dueDate: dstr(i.due_date), amount: String(i.amount) }))} vatRates={d.tax?.vat ?? []}
+                      tax={r.amount_input_mode ? { mode: r.amount_input_mode, entered: r.entered_amount!, vatRateId: r.vat_rate_id!, vatRateName: r.vat_rate_name!, vatPercent: r.vat_rate_percent!, withholding: !!r.withholding_applied, whtPercent: r.withholding_rate_percent!, whtThreshold: r.withholding_threshold } : null} />
+                  </SidePanel>
+                </div>
+              )}
+              {(can.edit || can.cancel) && (
+                <div className="flex flex-wrap gap-2">
+                  {can.edit && <Button asChild variant="outline"><Link href={`/requests/${id}/edit`}>Edit request</Link></Button>}
+                  {can.submit && <ConfirmDialog title={`Submit ${r.request_no}?`} description="This reserves the amount on the debit account, so it cannot be used twice. A Finance Manager verifies it next." confirmLabel="Submit and reserve funds"
+                    effect={[{ label: "To reserve", value: etb(r.total_amount) }, { label: "Available on the account", value: etb(r.debit_available) }]} action={workflowAction} fields={field("submit")} trigger={<Button>Submit and reserve funds</Button>} />}
+                  {can.cancel && <ConfirmDialog title={`Cancel ${r.request_no}?`} description="This is final. Any reserved funds are released." confirmLabel="Cancel my request" cancelLabel="Keep it" destructive action={workflowAction} fields={field("cancel")} trigger={<Button variant="destructive">Cancel my request</Button>}>
+                    <label className="f">Reason<textarea name="reason" rows={3} required minLength={3} /></label></ConfirmDialog>}
+                </div>
+              )}
+              {mayRecord && (
+                <form action={recordExecution} className="mt-3 grid gap-3 border-t pt-3"><input type="hidden" name="id" value={id} />
+                  {r.payment_method === "CHEQUE" && <label className="f">Cheque number (optional)<input name="cheque_no" maxLength={64} defaultValue={r.cheque_no ?? ""} /></label>}
+                  <label className="f">Bank reference (optional)<input name="bank_reference" maxLength={128} defaultValue={r.bank_reference ?? ""} /></label>
+                  <div><SubmitButton variant="outline">Save payment details</SubmitButton></div>
+                  <p className="m-0 text-xs text-muted-foreground">Once saved, where this payment goes can no longer be changed, even if the record is corrected or removed.</p></form>
+              )}
+            </Card>
           )}
-          {(can.edit || can.cancel) && (
-            <div className="flex flex-wrap gap-2">
-              {can.edit && <Button asChild variant="outline"><Link href={`/requests/${id}/edit`}>Edit request</Link></Button>}
-              {can.submit && <ConfirmDialog title={`Submit ${r.request_no}?`} description="This reserves the amount on the debit account, so it cannot be used twice. A Finance Manager verifies it next." confirmLabel="Submit and reserve funds"
-                effect={[{ label: "To reserve", value: etb(r.total_amount) }, { label: "Available on the account", value: etb(r.debit_available) }]} action={workflowAction} fields={field("submit")} trigger={<Button>Submit and reserve funds</Button>} />}
-              {can.cancel && <ConfirmDialog title={`Cancel ${r.request_no}?`} description="This is final. Any reserved funds are released." confirmLabel="Cancel my request" cancelLabel="Keep it" destructive action={workflowAction} fields={field("cancel")} trigger={<Button variant="destructive">Cancel my request</Button>}>
-                <label className="f">Reason<textarea name="reason" rows={3} required minLength={3} /></label></ConfirmDialog>}
-            </div>
-          )}
-          {mayRecord && (
-            <form action={recordExecution} className="mt-2 grid items-end gap-3 md:grid-cols-3"><input type="hidden" name="id" value={id} />
-              {r.payment_method === "CHEQUE" && <label className="f">Cheque number (optional)<input name="cheque_no" maxLength={64} defaultValue={r.cheque_no ?? ""} /></label>}
-              <label className="f">Bank reference (optional)<input name="bank_reference" maxLength={128} defaultValue={r.bank_reference ?? ""} /></label>
-              <div><SubmitButton variant="outline">Save payment details</SubmitButton></div>
-              <p className="m-0 text-xs text-muted-foreground md:col-span-3">Once saved, where this payment goes can no longer be changed, even if the record is corrected or removed.</p></form>
-          )}
-        </Card>
-      )}
-      {r.workflow_state === "AUTHENTICATED" && <p className="mute">The account has been debited. This payment stays Authenticated until reconciliation finds it on the bank statement, and it can no longer be cancelled.</p>}
-      {r.amount_is_estimate && !r.amount_confirmed_at && (
-        <div role="alert" className="note mb-3">
-          <b>The amount is an estimate</b> from a recurring payment. Check it, correct it if needed by editing the draft, then confirm it. It cannot be submitted or scheduled until it is confirmed.
-          {mine && r.workflow_state === "DRAFT" && <div className="mt-2"><ConfirmDialog title={`Confirm ${etb(r.total_amount)}?`} description="This confirms the amount for this request. You can still change the draft before you submit it." confirmLabel="Confirm the amount" cancelLabel="Not yet" action={confirmRequestAmount} fields={{ id }} trigger={<Button size="sm">Confirm the amount</Button>} /></div>}
-        </div>
-      )}
-      {r.debit_active === false && INACTIVE_ACCOUNT_NOTE[r.workflow_state] && (
-        <div role="alert" className="note bad mb-3">
-          <b>The debit account {r.debit_label} is inactive</b>{r.debit_deactivated_at ? ` since ${dtime(r.debit_deactivated_at)}` : ""}{r.debit_deactivation_reason ? ` (${DEACTIVATION_REASONS[r.debit_deactivation_reason] ?? r.debit_deactivation_reason})` : ""}. {INACTIVE_ACCOUNT_NOTE[r.workflow_state]}
-        </div>
-      )}
-      {r.destination_review && r.workflow_state === "AUTHENTICATED" && (
-        <div role="alert" className="note bad mb-3">
-          <b>The payment details wait to be {r.destination_review === "REVERIFY" ? "verified by a Finance Manager" : "authorized by an Owner"}.</b> The payment cannot be sent until then; the debit stays as it is.
-          {r.destination_review === "REVERIFY" && !bad && !mine && hasPermission(me, "payment_request:verify", r.debtor_company_id) && (
-            <div className="mt-2"><ConfirmDialog title="Verify the new payment details?" description={`${payToText}. An Owner authorizes them next. Whoever chose them cannot verify them.`} confirmLabel="Verify" cancelLabel="Not yet" action={reverifyDestination} fields={{ id, version: String(r.version) }} trigger={<Button size="sm">Verify the new details</Button>} /></div>
-          )}
-          {r.destination_review === "REAUTHORIZE" && !bad && !mine && hasPermission(me, "payment_request:authenticate", r.debtor_company_id) && (
-            <div className="mt-2"><ConfirmDialog title="Authorize the payment details?" description={`${payToText}. The payment can then be sent to them.`} confirmLabel="Authorize" cancelLabel="Not yet" action={reauthorizeDestination} fields={{ id, version: String(r.version) }} trigger={<Button size="sm">Authorize the details</Button>} /></div>
-          )}
-        </div>
-      )}
-      {bad && open && !sent && (
-        <div role="alert" className="note bad mb-3">
-          <b>{DESTINATION_WARNING[r.destination_state!]} ({payToText}).</b>{r.destination_state === "DEACTIVATED" && r.bank_deactivation_reason ? ` ${r.bank_deactivation_reason}.` : ""} They stay on the request and in its history. {everSent ? "This payment was recorded or ticked as sent before, so where it goes cannot be changed, even if that was a mistake. It needs a correction or reversal by Finance." : DETAILS_NOTE[r.workflow_state]}
-          {r.destination_state === "OUTDATED" && r.workflow_state !== "DRAFT" && r.workflow_state !== "SCHEDULED" && " Or a Finance Manager confirms them, and an Owner authorizes."}
-          {d.destinations.length > 0 ? <div className="mt-1">Current details: {d.destinations.map((o) => optionText(o)).join("; ")}.</div> : <div className="mt-1">The payee has no current payment details. An Accountant can enter them on the {r.supplier_id ? "Suppliers" : "People"} page.</div>}
-          <div className="mt-2 flex flex-wrap gap-2">
-            {change}
-            {mayConfirm && <ConfirmDialog title="Confirm the earlier details?" description={`${payToText}. They are no longer the payee's current ones. Confirming them is your verification of this payment to them; an Owner authorizes next.`} confirmLabel="Confirm them" cancelLabel="Not now" action={confirmDestination} fields={{ id, version: String(r.version) }} trigger={<Button size="sm" variant="outline">Confirm the earlier details</Button>} />}
-          </div>
-        </div>
-      )}
-      {r.destination_state === "CONFIRMED" && open && <div role="status" className="note mb-3">The payment details on this request are no longer the payee&apos;s current ones; they were confirmed for this payment.</div>}
-      {((!bad && change) || correct) && <div className="mb-3 flex flex-wrap gap-2">{!bad && change}{correct}</div>}
-      {r.ot_shared && open && <div role="note" className="note mb-3">This payee&apos;s short code or mobile number is already recorded for a registered payee or an account. Check it before paying.</div>}
-      {r.supplier_changed_at && open && <div role="alert" className="note mb-3">{["PENDING", "REJECTED"].includes(r.bank_status ?? "") ? <b>This request pays to details that nobody accepted in the earlier application.</b> : <><b>This supplier&apos;s payment details changed on {dtime(r.supplier_changed_at)}</b>, after your company&apos;s last payment to it.</>} Check where this payment goes.{d.destinations.length > 0 ? ` Current details: ${d.destinations.map((o) => optionText(o)).join("; ")}.` : ""}</div>}
-      {r.workflow_state === "SCHEDULED" && (
-        <div role={r.schedule_error ? "alert" : "status"} className={`note mb-3 ${r.schedule_error ? "bad" : ""}`}>
-          <b>Scheduled for {dstr(r.scheduled_for)}.</b> It is submitted for verification automatically on that date, and the amount is reserved then. Nothing is reserved now.
-          {r.schedule_error && <div className="mt-1">Not submitted yet{r.schedule_error_at ? ` (last tried ${dtime(r.schedule_error_at)})` : ""}: {r.schedule_error} It is tried again automatically; its creator can change it or cancel it.</div>}
-        </div>
-      )}
-      {mine && r.workflow_state === "RESERVED" && <p className="mute">The funds are reserved and it is waiting for a Finance Manager. You cannot approve your own request.</p>}
+        </aside>}
+        <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
+          <Card title="Details">
+            <dl className="m-0 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <Fact label={r.amount_input_mode ? "Net payment" : "Total"}><b>{etb(r.total_amount)}</b>{r.amount_is_estimate && <Badge variant={r.amount_confirmed_at ? "outline" : "warning"} className="ml-2">{r.amount_confirmed_at ? "Estimate confirmed" : "Estimate"}</Badge>}</Fact>
+              {r.recurring_occurrence && <Fact label="Recurring payment">{r.recurring_name ? <Link href="/recurring">{r.recurring_name}</Link> : "A recurring payment"}<div className="text-xs text-muted-foreground">Created for {dstr(r.recurring_occurrence)}</div></Fact>}
+              {d.restricted ? null : r.supplier_id ? <Fact label="Supplier">{r.payee}{(r.tin || r.supplier_phone) && <div className="text-xs text-muted-foreground">{[r.tin && `TIN ${r.tin}`, r.supplier_phone].filter(Boolean).join(", ")}</div>}</Fact>
+                : oneTime ? <Fact label="One-time payee">{r.payee} <Badge variant="outline">Not registered</Badge><div className="text-xs text-muted-foreground">{r.ot_phone ?? "No phone recorded"}. {r.ot_class ? `${ONE_TIME_CLASSES[r.ot_class]}. ` : "Not classified (entered before this was asked). "}Entered on this request; no supplier or person record.</div></Fact>
+                : <Fact label="Person">{r.payee}<div className="text-xs text-muted-foreground">{r.person_phone ? `${r.person_phone}, ` : ""}ID {d.fullId ?? maskId(r.id_last4 ?? "")}</div></Fact>}
+              {!d.restricted && <Fact label="Pays to">{payTo}{r.branch_en || r.branch_am ? <div className="text-xs text-muted-foreground">Branch: {[r.branch_en, r.branch_am].filter(Boolean).join(" · ")}</div> : null} <DetailStatus status={r.bank_status ?? r.person_detail_status} /></Fact>}
+              {r.destination_type && !d.restricted && <Fact label="Kind of destination">{DESTINATION_LABEL[r.destination_type]}</Fact>}
+              <Fact label="Debit account">{r.debit_label && r.debit_account_id ? <>{r.debit_label} · <AccountPlaceNumber a={{ id: r.debit_account_id, account_kind: r.account_kind ?? undefined, bank_name: r.debit_bank, account_last4: r.debit_last4, wallet_phone: r.wallet_phone, wallet_short_code: r.wallet_short_code, number_state: r.debit_number_state }} /></> : "Not chosen"} {holds && <Badge variant="secondary">Funds reserved</Badge>}</Fact>
+              <Fact label="Payment method">{PAYMENT_METHODS[r.payment_method] ?? r.payment_method}</Fact>
+              <Fact label="Priority">{r.priority.toLowerCase()}</Fact>
+              {!d.restricted && <Fact label="Invoice">{r.invoice_ref ?? "None"}{r.invoice_date ? `, ${dstr(r.invoice_date)}` : ""} {d.files.length === 0 && <Badge variant="warning">No document</Badge>}</Fact>}
+              {r.cheque_no && <Fact label="Cheque number">{r.cheque_no}</Fact>}
+              {r.bank_reference && <Fact label="Bank reference">{r.bank_reference}</Fact>}
+              {r.paid_at && <Fact label="Paid">{dtime(r.paid_at)}</Fact>}
+              {r.description && <Fact label="Notes">{r.description}</Fact>}
+            </dl>
+          </Card>
 
-      {d.restricted && <p className="mute">With group reporting you see this request's amount, account, dates and status. Who is paid, the invoice and its documents, and who handled it show only to the company's members.</p>}
-      <Card title="Details">
-        <dl className="m-0 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Fact label={r.amount_input_mode ? "Net payment" : "Total"}><b>{etb(r.total_amount)}</b>{r.amount_is_estimate && <Badge variant={r.amount_confirmed_at ? "outline" : "warning"} className="ml-2">{r.amount_confirmed_at ? "Estimate confirmed" : "Estimate"}</Badge>}</Fact>
-          {r.recurring_occurrence && <Fact label="Recurring payment">{r.recurring_name ? <Link href="/recurring">{r.recurring_name}</Link> : "A recurring payment"}<div className="text-xs text-muted-foreground">Created for {dstr(r.recurring_occurrence)}</div></Fact>}
-          {d.restricted ? null : r.supplier_id ? <Fact label="Supplier">{r.payee}{(r.tin || r.supplier_phone) && <div className="text-xs text-muted-foreground">{[r.tin && `TIN ${r.tin}`, r.supplier_phone].filter(Boolean).join(", ")}</div>}</Fact>
-            : oneTime ? <Fact label="One-time payee">{r.payee} <Badge variant="outline">Not registered</Badge><div className="text-xs text-muted-foreground">{r.ot_phone ?? "No phone recorded"}. {r.ot_class ? `${ONE_TIME_CLASSES[r.ot_class]}. ` : "Not classified (entered before this was asked). "}Entered on this request; no supplier or person record.</div></Fact>
-            : <Fact label="Person">{r.payee}<div className="text-xs text-muted-foreground">{r.person_phone ? `${r.person_phone}, ` : ""}ID {d.fullId ?? maskId(r.id_last4 ?? "")}</div></Fact>}
-          {!d.restricted && <Fact label="Pays to">{payTo}{r.branch_en || r.branch_am ? <div className="text-xs text-muted-foreground">Branch: {[r.branch_en, r.branch_am].filter(Boolean).join(" · ")}</div> : null} <DetailStatus status={r.bank_status ?? r.person_detail_status} /></Fact>}
-          {r.destination_type && !d.restricted && <Fact label="Kind of destination">{DESTINATION_LABEL[r.destination_type]}</Fact>}
-          <Fact label="Debit account">{r.debit_label && r.debit_account_id ? <>{r.debit_label} · <AccountPlaceNumber a={{ id: r.debit_account_id, account_kind: r.account_kind ?? undefined, bank_name: r.debit_bank, account_last4: r.debit_last4, wallet_phone: r.wallet_phone, wallet_short_code: r.wallet_short_code, number_state: r.debit_number_state }} /></> : "Not chosen"} {holds && <Badge variant="secondary">Funds reserved</Badge>}</Fact>
-          <Fact label="Payment method">{PAYMENT_METHODS[r.payment_method] ?? r.payment_method}</Fact>
-          <Fact label="Priority">{r.priority.toLowerCase()}</Fact>
-          {!d.restricted && <Fact label="Invoice">{r.invoice_ref ?? "None"}{r.invoice_date ? `, ${dstr(r.invoice_date)}` : ""} {d.files.length === 0 && <Badge variant="warning">No document</Badge>}</Fact>}
-          {r.cheque_no && <Fact label="Cheque number">{r.cheque_no}</Fact>}
-          {r.bank_reference && <Fact label="Bank reference">{r.bank_reference}</Fact>}
-          {r.paid_at && <Fact label="Paid">{dtime(r.paid_at)}</Fact>}
-          {r.description && <Fact label="Notes">{r.description}</Fact>}
-        </dl>
-      </Card>
-
-      <Card title="Amount and tax">
-        {r.amount_input_mode ? <div className="max-w-md"><TaxBreakdown lines={taxLines(r)} />
-          <p className="mb-0 mt-2 text-xs text-muted-foreground">Recorded on the request ({r.amount_input_mode === "BEFORE_VAT" ? "entered as the amount before VAT" : "entered as the total including VAT"}). Later changes to the tax settings do not change it. The net payment is what is reserved and paid; VAT and withholding are recorded for reporting.</p></div>
-          : <p className="m-0 text-sm text-muted-foreground">No tax breakdown recorded: this request was created before tax configuration{r.recurring_template_id ? ", or by a recurring payment" : ""}. Its total is the amount paid.</p>}
-      </Card>
-      <Card title="Installments"><DataTable caption="Installments" columns={INSTALLMENTS} rows={instRows} /></Card>
-      {!d.restricted && r.payment_method === "TRANSFER" && (r.destination_type === "BANK_ACCOUNT" || r.destination_type === "TELEBIRR_SHORT_CODE") && (
-        <Card title="Bank transfer letters">
-          <p className="mt-0 text-sm text-muted-foreground">One letter per installment, issued by the owner of the source account, once the payment is authorized. Wallet payments use their voucher instead.</p>
-          <ul className="m-0 list-none p-0 text-sm">{d.installments.map((i) => { const l = d.letters.find((x) => x.installment_id === i.id && !x.superseded_at); return (
-            <li key={i.id} className="mb-1">Installment {i.seq}, {etb(i.amount)}: {l ? <><b>{l.number_text}</b> ({l.ethiopian_date}) · <a className="underline" href={`/requests/${id}/letters/file/${l.id}`}>Download</a> · </> : "no letter yet · "}
-              <Link className="underline" href={`/requests/${id}/letters/${i.id}`}>{l ? "Details" : "Preview"}</Link></li>); })}</ul>
-        </Card>
-      )}
-      {!d.restricted && (
-        <Card title="Documents">
-          {d.files.length === 0 ? <p className="m-0 text-sm text-muted-foreground">No files.</p> : <ul className="m-0 list-none p-0">{d.files.map((f) => <li key={f.id} className="text-sm"><a href={`/api/attachments/${f.id}`}>{f.filename}</a> <span className="text-muted-foreground">{f.kind.toLowerCase()}, {dtime(f.uploaded_at)}{f.replaced ? ", replaced" : ""}</span></li>)}</ul>}
-        </Card>
-      )}
-      <Card title="History"><Timeline entries={requestHistory(d.approvals, d.adjustments)} /></Card>
+          <Card title="Amount and tax">
+            {r.amount_input_mode ? <div className="max-w-md"><TaxBreakdown lines={taxLines(r)} />
+              <p className="mb-0 mt-2 text-xs text-muted-foreground">Recorded on the request ({r.amount_input_mode === "BEFORE_VAT" ? "entered as the amount before VAT" : "entered as the total including VAT"}). Later changes to the tax settings do not change it. The net payment is what is reserved and paid; VAT and withholding are recorded for reporting.</p></div>
+              : <p className="m-0 text-sm text-muted-foreground">No tax breakdown recorded: this request was created before tax configuration{r.recurring_template_id ? ", or by a recurring payment" : ""}. Its total is the amount paid.</p>}
+          </Card>
+          <Card title="Installments"><DataTable caption="Installments" columns={INSTALLMENTS} rows={instRows} /></Card>
+          {!d.restricted && r.payment_method === "TRANSFER" && (r.destination_type === "BANK_ACCOUNT" || r.destination_type === "TELEBIRR_SHORT_CODE") && (
+            <Card title="Bank transfer letters">
+              <p className="mt-0 text-sm text-muted-foreground">One letter per installment, issued by the owner of the source account, once the payment is authorized. Wallet payments use their voucher instead.</p>
+              <ul className="m-0 list-none p-0 text-sm">{d.installments.map((i) => { const l = d.letters.find((x) => x.installment_id === i.id && !x.superseded_at); return (
+                <li key={i.id} className="mb-1">Installment {i.seq}, {etb(i.amount)}: {l ? <><b>{l.number_text}</b> ({l.ethiopian_date}) · <a className="underline" href={`/requests/${id}/letters/file/${l.id}`}>Download</a> · </> : "no letter yet · "}
+                  <Link className="underline" href={`/requests/${id}/letters/${i.id}`}>{l ? "Details" : "Preview"}</Link></li>); })}</ul>
+            </Card>
+          )}
+          {!d.restricted && (
+            <Card title="Documents">
+              {d.files.length === 0 ? <p className="m-0 text-sm text-muted-foreground">No files.</p> : <ul className="m-0 list-none p-0">{d.files.map((f) => <li key={f.id} className="text-sm"><a href={`/api/attachments/${f.id}`}>{f.filename}</a> <span className="text-muted-foreground">{f.kind.toLowerCase()}, {dtime(f.uploaded_at)}{f.replaced ? ", replaced" : ""}</span></li>)}</ul>}
+            </Card>
+          )}
+          <Card title="History"><Timeline entries={requestHistory(d.approvals, d.adjustments)} /></Card>
+        </div>
+      </div>
     </>
   );
 }

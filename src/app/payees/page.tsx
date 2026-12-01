@@ -26,8 +26,8 @@ const Line = ({ label, value }: { label: string; value: React.ReactNode }) => <d
 
 function PersonPanel({ p, userId, canManage, canVerify, banks }: { p: PersonRow; userId: string; canManage: boolean; canVerify: boolean; banks: BankOption[] }) {
   return (
-    <SidePanel title={p.full_name} description={p.company} trigger={<Button variant="outline" size="sm">Details</Button>}>
-      <dl className="m-0 mt-3">
+    <SidePanel wide title={p.full_name} description={p.company} badges={!p.is_active ? <Badge variant="destructive">Inactive</Badge> : undefined} trigger={<Button variant="outline" size="sm">Details</Button>}>
+      <dl className="m-0 rounded-lg border bg-muted/40 px-3 py-2">
         <Line label="Phone" value={p.phone ?? "None"} /><Line label="ID number" value={maskId(p.id_last4)} /><Line label="Usually paid by" value={PAYMENT_METHODS[p.preferred_method]} /><Line label="Can be paid by" value={<MethodList methods={readyMethods(p.versions)} />} />
       </dl>
       <Section title="Bank accounts">
@@ -76,11 +76,11 @@ export default async function Payees({ searchParams }: { searchParams: Promise<R
   }));
   return (
     <>
-      <PageHeader title="People" description="People a company pays, including one-time payees. They need no supplier registration. ID numbers are encrypted and masked here. A change of how someone is paid counts at once, and is recorded."
+      <PageHeader title="Individuals" description="Individuals a company pays, including one-time payees. They need no supplier registration. ID numbers are encrypted and masked here. A change of how someone is paid counts at once, and is recorded."
         action={entering.length > 0 ? <SidePanel title="Add a person" description="For a one-off payment or a regular one." trigger={<Button>Add a person</Button>}><div className="mt-3"><AddPersonForm companies={entering} /></div></SidePanel> : undefined} />
       <PayeeTabs active="people" suppliers={canAccess(me, "/suppliers")} people />
       <Flash sp={sp} />
-      <div className="rounded-xl border bg-card p-4"><DataTable caption="People" columns={COLUMNS} rows={rows} filters={LIST_FILTERS} searchable pageSize={25} emptyMessage="No people yet." /></div>
+      <div className="rounded-xl border bg-card p-4"><DataTable caption="Individuals" columns={COLUMNS} rows={rows} filters={LIST_FILTERS} searchable searchPlaceholder="Name, phone or company" pageSize={25} emptyMessage="No individuals yet." /></div>
     </>
   );
 }

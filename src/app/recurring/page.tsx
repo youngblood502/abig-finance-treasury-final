@@ -121,7 +121,7 @@ export default async function Recurring({ searchParams }: { searchParams: Promis
         action={manages ? <SidePanel title="Add a recurring payment" description="A Draft is created on each date, in your name." trigger={<Button>Add a recurring payment</Button>}><TemplateForm payees={d.options.payees} accounts={d.options.accounts} /></SidePanel> : undefined} />
       <Flash sp={sp} />
       <div className="rounded-xl border bg-card p-4">
-        <DataTable caption="Recurring payments" columns={COLUMNS} rows={rows} searchable={rows.length > 8} pageSize={25} emptyMessage="No recurring payments yet."
+        <DataTable caption="Recurring payments" columns={COLUMNS} rows={rows} searchable={rows.length > 8} searchPlaceholder="Name, payee or company" pageSize={25} emptyMessage="No recurring payments yet."
           filters={[{ key: "status", label: "Status", options: [{ value: "active", label: "Active" }, { value: "attention", label: "Needs attention" }, { value: "off", label: "Inactive or ended" }] }]} />
       </div>
     </>

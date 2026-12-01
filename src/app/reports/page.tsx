@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ExportButton } from "@/components/ui/export-button";
 import { Flash, ShortfallChip } from "@/components";
 import { TabLinks } from "@/components/layout/tab-links";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
@@ -18,7 +19,7 @@ import { requireMe } from "@/lib/session";
 
 const hidden = <span className="text-muted-foreground">Not shown</span>;
 const Totals = ({ title, rows }: { title: string; rows: { label: string; total: number }[] }) => (
-  <section className="rounded-xl border bg-card p-4"><h3 className="m-0 mb-2 text-base">{title}</h3>
+  <section className="rounded-xl border bg-card p-4"><h3 className="m-0 mb-2 text-base font-semibold">{title}</h3>
     {rows.length === 0 ? <p className="m-0 text-sm text-muted-foreground">Nothing yet.</p> : <dl className="m-0">{rows.slice(0, 10).map((r) => <div key={r.label} className="flex justify-between gap-3 py-0.5 text-sm"><dt className="min-w-0 text-muted-foreground">{r.label}</dt><dd className="m-0 tabular-nums">{etb(r.total)}</dd></div>)}</dl>}
   </section>
 );
@@ -27,7 +28,7 @@ const Panel = ({ children }: { children: React.ReactNode }) => <div className="m
 const Download = ({ kind, query }: { kind: string; query?: string }) => <ExportButton href={`/reports/export/${kind}${query ? `?${query}` : ""}`} />;
 function FilterBar({ tab, f, kind, search, payments }: { tab: string; f: ReportFilters; kind: string; search?: string; payments?: boolean }) {
   return (
-    <form method="get" action="/reports" className="mb-3 grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Filter this report">
+    <form method="get" action="/reports" className="form-modern mb-3 grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Filter this report">
       <input type="hidden" name="r" value={tab} />
       <label className="f">From<input type="date" name="from" defaultValue={f.from} /></label>
       <label className="f">To<input type="date" name="to" defaultValue={f.to} /></label>
@@ -82,8 +83,8 @@ function Tax({ rows, f }: { rows: TaxRow[]; f: ReportFilters }) {
       <StatTile label="Withholding tax" value={etb(sumText(rec.map((r) => r.withholding_amount)))} />
       <StatTile label="Net payments" value={etb(sumText(rows.map((r) => r.net_amount)))} hint={rows.length > rec.length ? `Includes ${rows.length - rec.length} without a tax breakdown` : undefined} />
     </StatGrid>
-    <p className="mute">Each request&apos;s recorded rates and figures, never today&apos;s settings. Withholding is recorded for reporting; the net payment is what was debited. Requests created before tax configuration show &quot;Not recorded&quot;.</p>
-    {byCompany.length > 1 && <Panel><h3 className="m-0 mb-2 text-base">By company</h3><dl className="m-0">{byCompany.map((b) => <div key={b.c} className="flex justify-between gap-3 py-0.5 text-sm"><dt className="text-muted-foreground">{b.c}</dt><dd className="m-0 tabular-nums">VAT {etb(b.vat)} · Withholding {etb(b.wht)}</dd></div>)}</dl></Panel>}
+    <p className="m-0 mb-3 text-sm text-muted-foreground">Each request&apos;s recorded rates and figures, never today&apos;s settings. Withholding is recorded for reporting; the net payment is what was debited. Requests created before tax configuration show &quot;Not recorded&quot;.</p>
+    {byCompany.length > 1 && <Panel><h3 className="m-0 mb-2 text-base font-semibold">By company</h3><dl className="m-0">{byCompany.map((b) => <div key={b.c} className="flex justify-between gap-3 py-0.5 text-sm"><dt className="text-muted-foreground">{b.c}</dt><dd className="m-0 tabular-nums">VAT {etb(b.vat)} · Withholding {etb(b.wht)}</dd></div>)}</dl></Panel>}
     <Panel><DataTable caption="VAT and withholding" columns={columns} rows={table} emptyMessage="No payments in this period." /></Panel>
   </>);
 }
@@ -94,7 +95,7 @@ function Outstanding({ rows }: { rows: OutstandingRow[] }) {
     cells: { request: <>{r.request_no}{r.ticked && <Badge variant="outline" className="ml-2">Ticked</Badge>}</>, company: r.company_name, payee: r.payee_name ?? hidden, account: r.account_label, method: PAYMENT_METHODS[r.payment_method], age: <>{r.age_days} days{r.overdue && <Badge variant="destructive" className="ml-2">Overdue</Badge>}</>, amount: etb(r.amount) } }));
   return (<>
     <StatGrid>{AGE_BUCKETS.map((b, i) => { const inBucket = rows.filter((r) => ageBucket(r.age_days) === b); return <StatTile key={b} label={b} value={etb(totalOf(inBucket, (r) => r.amount))} hint={`${inBucket.length} payment${inBucket.length === 1 ? "" : "s"}`} tone={i >= 2 && inBucket.length > 0 ? "destructive" : "default"} />; })}</StatGrid>
-    <p className="mute">The payments you may see. On a shared account that can be fewer than the account holds.</p>
+    <p className="m-0 mb-3 text-sm text-muted-foreground">The payments you may see. On a shared account that can be fewer than the account holds.</p>
     <Panel><div className="mb-2 flex justify-end"><Download kind="outstanding" /></div>
       <DataTable caption="Outstanding by age" columns={columns} rows={table} searchable filters={[{ key: "age", label: "Age", options: AGE_BUCKETS.map((b) => ({ value: b, label: b })) }]} totals={{ request: "Total" }} sumColumns={["amount"]} emptyMessage="No payments are outstanding." /></Panel>
   </>);
@@ -106,7 +107,7 @@ function Weeks({ rows, f, openWeek }: { rows: WeekRow[]; f: ReportFilters; openW
     cells: { week: openWeek ? <Link href={`/treasury/week/${r.week_id}`}>{dstr(r.week_start)}</Link> : dstr(r.week_start), account: r.account_label, status: WEEK_STATUS[r.status], deposits: r.access === "FULL" ? etbOrBlank(r.deposits) : hidden, implied: r.access === "FULL" ? etbOrBlank(r.implied_total) : hidden, difference: r.access === "FULL" ? etbOrBlank(r.deposit_difference) : hidden, adjust: r.access === "FULL" ? etbOrBlank(r.adjust_total) : hidden, locked: r.access === "FULL" ? r.locked_by_name ?? "" : hidden } }));
   return (<>
     <FilterBar tab="weeks" kind="weeks" f={f} />
-    <p className="mute">Statement figures are for the company that owns each account. Others see each week&apos;s status.</p>
+    <p className="m-0 mb-3 text-sm text-muted-foreground">Statement figures are for the company that owns each account. Others see each week&apos;s status.</p>
     <Panel><DataTable caption="Reconciliation and deposits" columns={columns} rows={table} filters={[{ key: "status", label: "Status", options: Object.entries(WEEK_STATUS).map(([value, label]) => ({ value, label })) }]} emptyMessage="No weeks in this period." /></Panel>
   </>);
 }
@@ -126,7 +127,7 @@ function Audit({ rows, f }: { rows: AuditRow[]; f: ReportFilters }) {
   const table: DataRow[] = rows.map((e, i) => ({ id: String(i), cells: { when: dtime(e.occurred_at), who: e.actor ?? hidden, company: e.company ?? "", what: e.action.replace(/_/g, " ").toLowerCase(), details: e.metadata === null ? hidden : <span className="text-xs break-all text-muted-foreground">{JSON.stringify(e.metadata)}</span> } }));
   return (<>
     <FilterBar tab="audit" kind="audit" f={f} search="Action contains" />
-    <Panel><DataTable caption="Audit trail" columns={columns} rows={table} pageSize={25} emptyMessage="No entries match." />{rows.length >= AUDIT_LIMIT && <p className="mute mt-2 mb-0">Showing the latest {AUDIT_LIMIT} entries. The download goes further.</p>}</Panel>
+    <Panel><DataTable caption="Audit trail" columns={columns} rows={table} pageSize={25} emptyMessage="No entries match." />{rows.length >= AUDIT_LIMIT && <p className="m-0 mt-2 text-sm text-muted-foreground">Showing the latest {AUDIT_LIMIT} entries. The download goes further.</p>}</Panel>
   </>);
 }
 
@@ -149,7 +150,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
       <PageHeader title="Reports" description="Everything here follows the same visibility rules as the rest of the app. Amounts are in ETB." />
       <Flash sp={sp} />
       <TabLinks label="Reports" active={tab} tabs={REPORT_TABS.map(([key, title]) => ({ key, title, href: `/reports?r=${key}` }))} />
-      {me.groupReport && <p className="mute">With group reporting you see amounts, dates and status. Payees, approvers and audit details show only to members of each company.</p>}
+      {me.groupReport && <Alert variant="neutral" role="note" className="mb-4">With group reporting you see amounts, dates and status. Payees, approvers and audit details show only to members of each company.</Alert>}
       {body}
     </>
   );

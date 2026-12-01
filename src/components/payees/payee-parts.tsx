@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { TabLinks } from "@/components/layout/tab-links";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -6,15 +8,17 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { dtime, etb, PAYMENT_METHODS } from "@/lib/format";
 import { VERSION_STATUS, type PaymentLine } from "@/lib/payee-screens";
 
-/** Suppliers and people are two lists of one thing. Each tab appears only for those who may open it. */
+/**
+ * Vendors: suppliers and individuals are two lists of one thing, each on its own page (/suppliers, /payees) with its own permission.
+ * Each tab appears only for those who may open it; the pages check access again.
+ */
 export function PayeeTabs({ active, suppliers, people }: { active: "suppliers" | "people"; suppliers: boolean; people: boolean }) {
-  const tab = (key: "suppliers" | "people", href: string, label: string) => (
-    <Button asChild size="sm" variant={active === key ? "default" : "outline"}><Link href={href} aria-current={active === key ? "page" : undefined}>{label}</Link></Button>
-  );
-  return <nav aria-label="Payees" className="mb-3 flex gap-2">{suppliers && tab("suppliers", "/suppliers", "Suppliers")}{people && tab("people", "/payees", "People")}</nav>;
+  const tabs = [...(suppliers ? [{ key: "suppliers", href: "/suppliers", title: "Suppliers" }] : []), ...(people ? [{ key: "people", href: "/payees", title: "Individuals" }] : [])];
+  return <TabLinks label="Vendors" active={active} tabs={tabs} />;
 }
 
-export const Section = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="mt-4"><h3 className="m-0 mb-2 text-base">{title}</h3>{children}</section>;
+/** One part of a record panel, under a clear heading. Sections are separated by a line. */
+export const Section = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="border-t pt-4"><h3 className="m-0 mb-3 text-base font-semibold">{title}</h3>{children}</section>;
 
 /** label is plain text for dialogs; display, when given, is what the list shows instead (for example the account number with its eye button). */
 export interface VersionItem { id: string; version: number; label: string; display?: React.ReactNode; status: string | null; is_current: boolean; shared?: boolean | null; branch?: string | null; created_by: string; entered_by?: string | null; created_at?: Date; rejection_reason: string | null; is_active?: boolean; deactivation_reason?: string | null; /** Bank account versions: deactivated and reactivated as a whole account, under Bank accounts. */ noActivation?: boolean }
@@ -34,7 +38,7 @@ export function VersionList({ versions, userId, activation }: { versions: Versio
             <span className="flex flex-wrap gap-1">{v.is_current ? <Badge>Current</Badge> : <Badge variant="outline">Earlier</Badge>}{v.status && <Badge variant={v.status === "REJECTED" ? "destructive" : v.status === "PENDING" ? "warning" : "outline"}>{VERSION_STATUS[v.status] ?? v.status}</Badge>}{v.is_active === false && <Badge variant="destructive">Deactivated</Badge>}</span></div>
           {v.branch && <p className="m-0 mt-1 text-muted-foreground">Branch: {v.branch}</p>}
           {v.created_at && <p className="m-0 mt-1 text-muted-foreground">Entered by {v.entered_by ?? "someone at another company"}, {dtime(v.created_at)}</p>}
-          {v.shared && v.is_current && <p role="note" className="note m-0 mt-1">This number is already recorded for another payee or account.</p>}
+          {v.shared && v.is_current && <Alert variant="warning" role="note" className="mt-2">This number is already recorded for another payee or account.</Alert>}
           {v.rejection_reason && <p className="m-0 mt-1 text-muted-foreground">Rejected: {v.rejection_reason}</p>}
           {v.is_active === false && <p className="m-0 mt-1 text-muted-foreground">Deactivated: {v.deactivation_reason}. No new payment can use these details; requests that already name them keep them and need active details before they are paid.</p>}
           {activation && !v.noActivation && (v.is_current || (v.status !== "REJECTED" && v.status !== "SUPERSEDED")) && v.is_active !== false && activation.canDeactivate && (

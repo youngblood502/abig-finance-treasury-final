@@ -1,9 +1,15 @@
 import Link from "next/link";
 import { Flash } from "@/components";
+import { TreasuryTabs } from "@/components/treasury/treasury-tabs";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { Button } from "@/components/ui/button";
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { controlClass } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
+import { cn } from "@/lib/utils";
 import { companyScope } from "@/lib/company-scope";
 import { withUser } from "@/lib/db";
 import { addisDate, dstr, etb, etbOrBlank } from "@/lib/format";
@@ -42,21 +48,22 @@ export default async function WeekOverview({ searchParams }: { searchParams: Pro
   const anyLimited = d.rows.some((r) => r.access === "NONE"), anyPartial = d.rows.some((r) => r.truncated);
   return (
     <>
-      <p className="mute mb-2"><Link href="/treasury">Weekly treasury</Link> / Week overview</p>
+      <Breadcrumbs items={[{ label: "Weekly treasury", href: "/treasury" }, { label: "Week overview" }]} />
       <PageHeader title="Week overview" description={`Week of ${dstr(week)}, by the company that owns each account.`} />
+      <TreasuryTabs active="overview" />
       <Flash sp={sp} />
-      <form method="get" className="mb-3 flex flex-wrap items-end gap-2" aria-label="Choose a week">
-        <label className="f">Week of<select name="week" defaultValue={week}>{choices.map((w) => <option key={w} value={w}>{dstr(w)}</option>)}</select></label>
+      <form method="get" className="mb-4 flex flex-wrap items-end gap-2 rounded-xl border bg-card p-4" aria-label="Choose a week">
+        <label className="flex min-w-48 flex-col gap-1 text-xs font-medium text-muted-foreground">Week of<select name="week" defaultValue={week} className={cn(controlClass, "h-9 cursor-pointer pr-8")}>{choices.map((w) => <option key={w} value={w}>{dstr(w)}</option>)}</select></label>
         <Button type="submit" variant="outline">Show week</Button>
       </form>
-      {anyPartial && <p role="note" className="mb-3 rounded-md border bg-card p-3 text-sm"><Badge variant="warning" className="mr-2">Partial</Badge>This page reads only the latest 100 balance log entries for each account. Figures marked Partial may leave out earlier entries from this week, so they are not the week&apos;s totals.</p>}
-      {d.rows.length === 0 && <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">No accounts are available to you.</p>}
+      {anyPartial && <Alert variant="warning" role="note" className="mb-4"><Badge variant="warning" className="mr-2">Partial</Badge>This page reads only the latest 100 balance log entries for each account. Figures marked Partial may leave out earlier entries from this week, so they are not the week&apos;s totals.</Alert>}
+      {d.rows.length === 0 && <EmptyState title="No accounts are available to you." className="bg-card" />}
       {byOwner(d.rows).map((g) => (
-        <section key={g.owner} className="mb-3"><h2>{g.owner}</h2>
+        <section key={g.owner} className="mb-6"><h2 className="m-0 mb-3 text-lg font-semibold">{g.owner}</h2>
           <div className="rounded-xl border bg-card p-4"><DataTable caption={`${g.owner}: accounts this week`} columns={COLUMNS} rows={g.accounts.map((r): DataRow => ({ id: r.account_id, sort: { account: r.account_label, balance: Number(r.current_balance) }, cells: cells(r) }))} pageSize={25} /></div>
         </section>
       ))}
-      {anyLimited && <p className="mute">On an account your company shares, you see the balance, your own company&apos;s payments and the reconciliation&apos;s status.</p>}
+      {anyLimited && <Alert variant="neutral" role="note">On an account your company shares, you see the balance, your own company&apos;s payments and the reconciliation&apos;s status.</Alert>}
     </>
   );
 }

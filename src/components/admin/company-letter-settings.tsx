@@ -13,7 +13,7 @@ export function CompanyLetterSettings({ companyId, name, cfg }: { companyId: str
     { kind: "FOOTER", label: "Footer (optional)", noun: "footer", id: cfg?.footer_id, w: cfg?.footer_width, h: cfg?.footer_height, size: cfg?.footer_size, at: cfg?.footer_uploaded_at, none: "No footer." },
   ];
   return (
-    <section className="mt-4 border-t pt-3" aria-labelledby={`letters-${companyId}`}><h3 id={`letters-${companyId}`} className="m-0 mb-2 text-base">Bank transfer letters</h3>
+    <section className="mt-4 border-t pt-3" aria-labelledby={`letters-${companyId}`}><h3 id={`letters-${companyId}`} className="m-0 mb-2 text-base font-semibold">Bank transfer letters</h3>
       <p className="m-0 mb-3 text-sm text-muted-foreground">Used on every letter {name} issues. Templates hold only the wording.</p>
       <div className="mb-3">
         <p className="m-0 text-sm"><b>Letter abbreviation:</b> {cfg?.letter_abbrev ? <>{cfg.letter_abbrev} (numbers look like {cfg.letter_abbrev}-PMS-001/2019){cfg.letter_abbrev_locked_at && ". Locked: the company has issued letters with it."}</> : "not set, so this company cannot issue letters yet."}</p>

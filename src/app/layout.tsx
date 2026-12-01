@@ -9,8 +9,8 @@ import { SignedInFrame } from "@/components/layout/signed-in-frame";
 export const metadata: Metadata = { title: "ABIG Finance" };
 export const dynamic = "force-dynamic";
 
-// Runs before the first paint, so a saved dark theme does not flash white.
-const THEME_SCRIPT = `try{if(localStorage.getItem("abig-theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}`;
+// Runs before the first paint, so a saved dark theme does not flash white and a saved sidebar width does not jump.
+const THEME_SCRIPT = `try{var d=document.documentElement;if(localStorage.getItem("abig-theme")==="dark")d.dataset.theme="dark";var s=localStorage.getItem("abig-sidebar");if(s==="expanded"||s==="collapsed")d.dataset.sidebar=s}catch(e){}`;
 
 /**
  * The document is sent at once with the branded loading screen; the frame (who is signed in, their menu, companies and notifications) and
