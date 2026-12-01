@@ -27,7 +27,7 @@ describe("email delivery", () => {
     expect(inbox.filter((m) => /waiting for verification/.test(m.subject)).map((m) => m.to).sort()).toEqual(["dawit@abig.test", "yared@abig.test"]);
     expect((await rows(owner, "SELECT count(*)::int AS n FROM notification_outbox WHERE request_id=$1 AND delivered_at IS NULL", [a.id]))[0].n).toBe(0);
     await pool.end();
-  });
+  }, 15_000);   // real SMTP and database round trips: about 2 s alone, slower under the full suite's load
   it("keeps the event and backs off when the mail server is unreachable", async () => {
     await owner.query("BEGIN"); const a = await authorized(owner, { amounts: [1000] }); await owner.query("COMMIT");
     const pool = new Pool({ connectionString: workerUrl });
