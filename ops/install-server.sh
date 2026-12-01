@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Guided FIRST installation of the Payment Management System (PMS) on one Ubuntu server, with Docker Compose (docker-compose.yml). Safe to run again until the site is up.
 #
-#   cd abig-finance
+#   cd <application folder>   (the root of a clone of the app repository, or abig-finance/ in the parent working repository)
 #   sudo bash ops/install-server.sh
 #
 # It asks its questions first, then checks the server, creates .env.production with new random secrets (or uses the one that is there), builds the
@@ -48,7 +48,7 @@ SUDO=; [ "$(id -u)" = 0 ] && [ -n "${SUDO_USER:-}" ] && SUDO="sudo "   # how the
 # ---------------------------------------------------------------- 1. The server
 say "1/7 Checking the server"
 [ "$(uname -s)" = Linux ] || die "this installer is for a Linux server. On a developer PC use: node ops/setup-dev.mjs"
-[ -f docker-compose.yml ] && [ -f Dockerfile ] && [ -f Caddyfile ] && [ -d prisma/migrations ] || die "run it from the abig-finance folder of a full copy of the repository."
+[ -f docker-compose.yml ] && [ -f Dockerfile ] && [ -f Caddyfile ] && [ -d prisma/migrations ] || die "run it from the application folder (the root of a clone of the app repository, or abig-finance/ in the parent working repository): the folder with docker-compose.yml, Dockerfile, Caddyfile and prisma/migrations."
 [ -r /etc/os-release ] && . /etc/os-release && { [ "${ID:-}" = ubuntu ] && ok "${PRETTY_NAME:-Ubuntu}" || warn "this is ${PRETTY_NAME:-not Ubuntu}; the installer is written for Ubuntu Server LTS but only needs Docker."; }
 
 missing=()

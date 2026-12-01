@@ -1,0 +1,4 @@
+# Store every file byte-for-byte, on Windows and Linux clones alike. ops/migrate.mjs checksums the migration files, so any
+# line-ending conversion would make applied migrations look edited; shell scripts and the "#!/usr/bin/env node" scripts need LF.
+# The same rule as the parent working repository's root .gitattributes; this copy is carried to the app-only repository by git subtree split.
+* -text
