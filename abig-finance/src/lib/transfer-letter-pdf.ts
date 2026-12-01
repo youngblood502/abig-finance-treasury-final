@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import PDFDocument from "pdfkit";
+import { branding } from "./branding";
 
 // The bank transfer letter as an A4 PDF (01 §10, D1, D4), driven only by the template's layout and the letter's values. Amharic is set in Noto Serif
 // Ethiopic (SIL Open Font Licence, @fontsource/noto-serif-ethiopic), embedded; Latin letters, digits and punctuation in the same family's Latin subset,
@@ -54,7 +55,7 @@ export async function transferLetterPdf(l: LetterLayout, v: LetterValues, img: L
   const f = letterFonts();
   const M = l.page?.margin ?? 64, size = l.page?.fontSize ?? 12, lh = l.page?.lineHeight ?? 23;
   const doc = new PDFDocument({ autoFirstPage: false, margin: 0, pdfVersion: "1.7", lang: "am", displayTitle: true,
-    info: { Title: opt.title, Author: "ABIG-PMS", Subject: opt.draft ? "DRAFT — NOT ISSUED" : `Bank transfer letter ${v.number}`, CreationDate: new Date() } });
+    info: { Title: opt.title, Author: branding().shortLabel, Subject: opt.draft ? "DRAFT — NOT ISSUED" : `Bank transfer letter ${v.number}`, CreationDate: new Date() } });
   // pdfkit reuses a font with the same internal name, and both subsets are named NotoSerifEthiopic-Regular: each is loaded under its own key and the shared name
   // is forgotten after each load, so both are embedded.
   const anyDoc = doc as unknown as { _fontFamilies: Record<string, unknown> };

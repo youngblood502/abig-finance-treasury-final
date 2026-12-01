@@ -143,7 +143,7 @@ export function MonthlyActivityChart({ months }: { months: MonthActivity[] }) {
   const span = months.length > 0 ? `${monthLabel(months[0].month)} to ${monthLabel(months[months.length - 1].month)}` : "";
   return (
     <ChartCard title="Monthly payment activity" description={`Amounts by calendar month, ${span}. A submitted amount is a request, not money paid out.`} legend={ACTIVITY_LEGEND}
-      note="Authenticated means approved and debited from the system balance; Confirmed paid means matched on the bank statement during reconciliation. ABIG-PMS does not send payments itself."
+      note="Authenticated means approved and debited from the system balance; Confirmed paid means matched on the bank statement during reconciliation. The system does not send payments itself."
       table={!any ? undefined : <FigureTable caption="Monthly payment activity" head={["Month", "First submitted", "Authenticated", "Confirmed paid"]}
         rows={data.map((d) => [monthLabel(d.m.month), `${etb(d.v[0])} (${d.n[0]})`, `${etb(d.v[1])} (${d.n[1]})`, `${etb(d.v[2])} (${d.n[2]})`])} />}>
       {!any ? <EmptyState icon={BarChart3} title="No activity in these months" description="Submitted, authenticated and paid requests appear here by month." /> : (

@@ -6,16 +6,19 @@ import { Flash } from "@/components";
 import { disableMfaAction, enableMfaAction, startMfaAction } from "../../auth-actions";
 import { pendingTotp } from "@/lib/auth";
 import { withUser } from "@/lib/db";
-import { currentUserId, mfaRequired } from "@/lib/session";
+import { branding } from "@/lib/branding";
+import { currentUserId } from "@/lib/session";
 
 export default async function Security({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams; const uid = await currentUserId({ allowRestricted: true });
   const enabled = (await withUser(uid, (tx) => tx.q<{ totp_enabled: boolean }>("SELECT totp_enabled FROM users WHERE id = app_user_id()")))[0]?.totp_enabled;
   const pending = enabled ? null : await pendingTotp(uid);
-  const qr = pending ? await QRCode.toDataURL(`otpauth://totp/ABIG%20Finance:${encodeURIComponent(pending.email)}?secret=${pending.secret}&issuer=ABIG%20Finance`, { margin: 1, width: 200 }) : null;
+  // The name the authenticator app shows for this entry. Changing the branding later does not affect entries already set up: only the secret is checked.
+  const issuer = branding().shortLabel;
+  const qr = pending ? await QRCode.toDataURL(`otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(pending.email)}?secret=${pending.secret}&issuer=${encodeURIComponent(issuer)}`, { margin: 1, width: 200 }) : null;
   return (
     <div className="max-w-[560px]">
-      <PageHeader title="Two-step verification" description={`A code from an authenticator app on your phone, in addition to your password. ${mfaRequired() ? "It is required for finance roles." : ""}`} />
+      <PageHeader title="Two-step verification" description="Optional, and recommended. Once it is on, every sign-in asks for a code from an authenticator app on your phone as well as your password." />
       <Flash sp={sp} />
       {enabled ? (
         <form action={disableMfaAction} className="form-modern flex flex-col gap-4 rounded-xl border bg-card p-5">
@@ -33,7 +36,7 @@ export default async function Security({ searchParams }: { searchParams: Promise
           <form action={enableMfaAction} className="form-modern flex flex-wrap items-end gap-2 border-t pt-4"><label className="f">2. Enter the 6-digit code it shows<input name="code" inputMode="numeric" autoComplete="one-time-code" required /></label><SubmitButton pendingText="Turning on…">Turn on</SubmitButton></form>
         </div>
       ) : (
-        <form action={startMfaAction} className="flex flex-col items-start gap-3 rounded-xl border bg-card p-5"><p className="m-0 text-sm">Two-step verification is off.</p><SubmitButton>Set it up</SubmitButton></form>
+        <form action={startMfaAction} className="flex flex-col items-start gap-3 rounded-xl border bg-card p-5"><p className="m-0 text-sm">Two-step verification is off: you sign in with your password only. Turning it on protects your account if someone else ever learns your password.</p><SubmitButton>Set it up</SubmitButton></form>
       )}
     </div>
   );

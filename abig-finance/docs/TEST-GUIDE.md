@@ -8,7 +8,7 @@
 5. `npm run demo:passwords` (gives every demo person the password **demo-password-2026**).
 6. Remove the `DEV_USER_ID` line from `.env` so the real sign-in screen is used, then `npm run dev` and open http://localhost:3000.
 
-Finance roles are asked to set up two-step verification only in production mode. To see that too, use `npm run build` then `npm start` (it also needs `APP_ENCRYPTION_KEY`; see docs/OPERATIONS.md).
+Two-step verification is optional in every mode: nobody is asked to set it up. Whoever has turned it on is asked for a code at sign-in, in development as in production.
 
 ## The demo people (password: demo-password-2026)
 | Person | Email | Company and role |

@@ -12,9 +12,9 @@
     "semantic_hash": "3ac995fbf93552a991ecab9b63f776aa"
   },
   "abig-finance/docker-compose.yml": {
-    "mtime": 1794895238.6506386,
-    "seen": 1794896918.4268816,
-    "ast_hash": "5ae69210693c7262806d93f3ae9bb195",
+    "mtime": 1796109706.7767682,
+    "seen": 1796111135.0167572,
+    "ast_hash": "0791038649341d5ed62830f71daa4d57",
     "semantic_hash": ""
   },
   "abig-finance/next.config.ts": {
@@ -150,21 +150,21 @@
     "semantic_hash": ""
   },
   "abig-finance/src/app/account/password/page.tsx": {
-    "mtime": 1794298677.8670304,
-    "seen": 1794309277.748355,
-    "ast_hash": "bb4bd92ed24cb9ebae0f12851f28cb3f",
+    "mtime": 1796061093.2317963,
+    "seen": 1796067788.2530172,
+    "ast_hash": "35e2188163cee807be0ac4f106487597",
     "semantic_hash": ""
   },
   "abig-finance/src/app/account/security/page.tsx": {
-    "mtime": 1794298677.8670304,
-    "seen": 1794309277.748355,
-    "ast_hash": "c2e089eb95a4c9983e1fbfd886aaace4",
+    "mtime": 1796109684.8209689,
+    "seen": 1796111135.0167572,
+    "ast_hash": "cb11030b98f6179adedb407636ee7d15",
     "semantic_hash": ""
   },
   "abig-finance/src/app/accounts/page.tsx": {
-    "mtime": 1795589725.7786212,
-    "seen": 1795605166.5505955,
-    "ast_hash": "63f0c0efd566d0aa998395515c76c7e5",
+    "mtime": 1796025585.7827244,
+    "seen": 1796031375.5696342,
+    "ast_hash": "4546ca96400f53dbb326bda46784da65",
     "semantic_hash": ""
   },
   "abig-finance/src/app/actions.ts": {
@@ -180,9 +180,9 @@
     "semantic_hash": ""
   },
   "abig-finance/src/app/admin/page.tsx": {
-    "mtime": 1795775763.640828,
-    "seen": 1795775917.509212,
-    "ast_hash": "330266497ddeb5e577276c7e31c17d19",
+    "mtime": 1796109684.8209689,
+    "seen": 1796111135.0167572,
+    "ast_hash": "3ac0697d1b29d6c00f68cbe8a196e7d5",
     "semantic_hash": ""
   },
   "abig-finance/src/app/api/attachments/[id]/route.ts": {
@@ -198,9 +198,9 @@
     "semantic_hash": "2c2081c252a152dfad7fbe43a00187ce"
   },
   "abig-finance/src/app/approvals/page.tsx": {
-    "mtime": 1795610248.2576206,
-    "seen": 1795629757.3765645,
-    "ast_hash": "773542b8b3bf40c108029994ecf75f6d",
+    "mtime": 1796025586.2367105,
+    "seen": 1796031375.5706332,
+    "ast_hash": "d6aa70cce72d5337f3ff74969a8e2f4e",
     "semantic_hash": ""
   },
   "abig-finance/src/app/auth-actions.ts": {
@@ -210,21 +210,21 @@
     "semantic_hash": "aee6a66194251a5d04db0a597c59b190"
   },
   "abig-finance/src/app/layout.tsx": {
-    "mtime": 1794315491.0743876,
-    "seen": 1794317342.9118264,
-    "ast_hash": "19288073c8c6b916a5789791033b49c9",
+    "mtime": 1796109628.7550929,
+    "seen": 1796111135.0167572,
+    "ast_hash": "9d8c8666ef055df521edfe1f5fc06c75",
     "semantic_hash": ""
   },
   "abig-finance/src/app/login/page.tsx": {
-    "mtime": 1794298677.8670304,
-    "seen": 1794309277.748355,
-    "ast_hash": "d0201405069ae6b5ed6e53b33d7cabd4",
+    "mtime": 1796109628.7707236,
+    "seen": 1796111135.0167572,
+    "ast_hash": "b1de96155fe340a228fff07bbab49fd5",
     "semantic_hash": ""
   },
   "abig-finance/src/app/page.tsx": {
-    "mtime": 1793952224.4819126,
-    "seen": 1793952710.9383736,
-    "ast_hash": "c60a125c6bd6f5a0c0b473a3da2deab1",
+    "mtime": 1796060412.906653,
+    "seen": 1796067788.2530172,
+    "ast_hash": "05341e3b56d10eba4f786330be6ec53a",
     "semantic_hash": ""
   },
   "abig-finance/src/app/reports/export/[kind]/route.ts": {
@@ -234,45 +234,45 @@
     "semantic_hash": ""
   },
   "abig-finance/src/app/reports/page.tsx": {
-    "mtime": 1794918450.3334465,
-    "seen": 1794919652.6333103,
-    "ast_hash": "a93c61b25769358f9a50845ad0742949",
+    "mtime": 1796060443.0909507,
+    "seen": 1796067788.2530172,
+    "ast_hash": "154f31304a9a2df8504edd6634d08089",
     "semantic_hash": ""
   },
   "abig-finance/src/app/requests/[id]/edit/page.tsx": {
-    "mtime": 1795646925.8406458,
-    "seen": 1795683565.211533,
-    "ast_hash": "28e7cdfbfd5588505b5da30aa03c695b",
+    "mtime": 1796019315.112957,
+    "seen": 1796031375.5706332,
+    "ast_hash": "2af128e28a38f4c42464604dddbd549a",
     "semantic_hash": ""
   },
   "abig-finance/src/app/requests/[id]/page.tsx": {
-    "mtime": 1795682448.4541974,
-    "seen": 1795683565.211533,
-    "ast_hash": "e024b993c1ca7d7c7bf04c14cec71740",
+    "mtime": 1796025590.47981,
+    "seen": 1796031375.5706332,
+    "ast_hash": "1aae84d8c00f65aa4d682e1d5640d971",
     "semantic_hash": ""
   },
   "abig-finance/src/app/requests/new/form.tsx": {
-    "mtime": 1795594074.943324,
-    "seen": 1795605166.5505955,
-    "ast_hash": "35301b73671d89090c0a7500a4fc4137",
+    "mtime": 1796025590.7420855,
+    "seen": 1796031375.5706332,
+    "ast_hash": "4518ef6043154786df87d750475c20fb",
     "semantic_hash": ""
   },
   "abig-finance/src/app/requests/new/page.tsx": {
-    "mtime": 1794917890.6430967,
-    "seen": 1794919652.6333103,
-    "ast_hash": "97e2dc037b40c9f9d430ca73be9b5814",
+    "mtime": 1796019576.9600887,
+    "seen": 1796031375.5706332,
+    "ast_hash": "cd1fbbac6a279d4bc7694530b9df2cf8",
     "semantic_hash": ""
   },
   "abig-finance/src/app/requests/page.tsx": {
-    "mtime": 1795610903.658698,
-    "seen": 1795629757.3775647,
-    "ast_hash": "133b11e272faeb3fdbec0fea14d60f43",
+    "mtime": 1796025591.0271745,
+    "seen": 1796031375.5706332,
+    "ast_hash": "d2b307b3e0648f19dca41dab04547843",
     "semantic_hash": ""
   },
   "abig-finance/src/app/suppliers/page.tsx": {
-    "mtime": 1795813706.5071933,
-    "seen": 1795946067.9510045,
-    "ast_hash": "cbd2d0640e615a346646dc682c09bf0f",
+    "mtime": 1796040387.5008042,
+    "seen": 1796059361.4718947,
+    "ast_hash": "1f160b37bd4eda70e80dd54ddb8b59aa",
     "semantic_hash": ""
   },
   "abig-finance/src/lib/attachments.ts": {
@@ -318,9 +318,9 @@
     "semantic_hash": ""
   },
   "abig-finance/src/lib/rbac.ts": {
-    "mtime": 1795682516.3513584,
-    "seen": 1795683565.2125373,
-    "ast_hash": "4d5569194ef66e7a6c58b031978cf974",
+    "mtime": 1796025592.925576,
+    "seen": 1796031375.5743186,
+    "ast_hash": "90b8242102a0f0b739f1fa463558813c",
     "semantic_hash": ""
   },
   "abig-finance/src/lib/reports.ts": {
@@ -330,10 +330,10 @@
     "semantic_hash": ""
   },
   "abig-finance/src/lib/session.ts": {
-    "mtime": 1793769131.0,
-    "seen": 1793860867.2881856,
-    "ast_hash": "a13e2d096b405aba5ea5aaa8ae47db56",
-    "semantic_hash": "a13e2d096b405aba5ea5aaa8ae47db56"
+    "mtime": 1796109706.7452443,
+    "seen": 1796111135.0167572,
+    "ast_hash": "2d9ba5d8f106a91bce76337a7e583b8d",
+    "semantic_hash": ""
   },
   "abig-finance/src/lib/storage.ts": {
     "mtime": 1795091552.8032563,
@@ -456,21 +456,21 @@
     "semantic_hash": "67d88e9d0760c3ba54c75dfd9551c1c5"
   },
   "abig-finance/README.md": {
-    "mtime": 1795596448.736806,
-    "seen": 1795605166.5505955,
-    "ast_hash": "5ce88984e1c3166305a2beeabc116eb0",
+    "mtime": 1796110356.9401362,
+    "seen": 1796111135.0167572,
+    "ast_hash": "3e6041162285b3db0ec8f2cbb217b54f",
     "semantic_hash": ""
   },
   "abig-finance/docs/OPERATIONS.md": {
-    "mtime": 1795678653.3461692,
-    "seen": 1795683565.2152112,
-    "ast_hash": "4fb6648a7701c2ed2bad6c9571cd0f42",
+    "mtime": 1796110356.9362137,
+    "seen": 1796111135.0167572,
+    "ast_hash": "8d720d52dc62456b23ad1e97896a12f2",
     "semantic_hash": ""
   },
   "abig-finance/docs/TEST-GUIDE.md": {
-    "mtime": 1795596448.734807,
-    "seen": 1795605166.5505955,
-    "ast_hash": "63da18352ed8f0245bf572c7589400e1",
+    "mtime": 1796110356.933636,
+    "seen": 1796111135.0167572,
+    "ast_hash": "5b9705e62f5f1c6f333ec40def7c6733",
     "semantic_hash": ""
   },
   "abig-finance/docs/TREASURY-REFACTOR.md": {
@@ -522,9 +522,9 @@
     "semantic_hash": ""
   },
   "abig-finance/src/app/payees/page.tsx": {
-    "mtime": 1795813706.5082302,
-    "seen": 1795946067.9510045,
-    "ast_hash": "7510babd40a4c48763cc105b2c0c1609",
+    "mtime": 1796040387.5008042,
+    "seen": 1796059361.4718947,
+    "ast_hash": "b7face1eb4199b2d4d6220f0b9acce07",
     "semantic_hash": ""
   },
   "abig-finance/src/lib/payees.ts": {
@@ -558,21 +558,21 @@
     "semantic_hash": ""
   },
   "abig-finance/src/app/treasury/[account]/page.tsx": {
-    "mtime": 1795646925.8439,
-    "seen": 1795683565.211533,
-    "ast_hash": "7b6308c42a757e1a967df1bd189f4b3b",
+    "mtime": 1796031972.5578525,
+    "seen": 1796037940.7114422,
+    "ast_hash": "b0dcdcfc7ac328399c480834416c223c",
     "semantic_hash": ""
   },
   "abig-finance/src/app/treasury/page.tsx": {
-    "mtime": 1793969631.0746214,
-    "seen": 1793970635.7530568,
-    "ast_hash": "45e6fc15e348acadb8dd67dfc5a09ecd",
+    "mtime": 1796031936.275005,
+    "seen": 1796037940.7114422,
+    "ast_hash": "a6602e9d83da8eb5f076ef28aaf0f07e",
     "semantic_hash": ""
   },
   "abig-finance/src/app/treasury/week/[id]/page.tsx": {
-    "mtime": 1793969622.7334592,
-    "seen": 1793970635.7530568,
-    "ast_hash": "98abb24a8e4072d779093139cb51d292",
+    "mtime": 1796032019.1119306,
+    "seen": 1796037940.7114422,
+    "ast_hash": "792f3ba7775399370b4f239c2e637e80",
     "semantic_hash": ""
   },
   "abig-finance/tests/weekly-concurrency.test.ts": {
@@ -612,27 +612,27 @@
     "semantic_hash": ""
   },
   "abig-finance/src/app/gallery/page.tsx": {
-    "mtime": 1793953398.835554,
-    "seen": 1793954726.359162,
-    "ast_hash": "c1b3f7a38ec958aee2355af562519d94",
+    "mtime": 1796068772.8293312,
+    "seen": 1796069770.4030232,
+    "ast_hash": "a5ae663508b7809e446c47e3d5cd6f83",
     "semantic_hash": ""
   },
   "abig-finance/src/components/index.tsx": {
-    "mtime": 1795709926.1768045,
-    "seen": 1795710828.6844678,
-    "ast_hash": "2c5f58d61e456f3840089203fa8f5e2c",
+    "mtime": 1796068772.8273327,
+    "seen": 1796069770.4030232,
+    "ast_hash": "be34f6fc2e1ac9756134b2176c761765",
     "semantic_hash": ""
   },
   "abig-finance/src/components/layout/app-shell.tsx": {
-    "mtime": 1794291312.5807934,
-    "seen": 1794291926.7847035,
-    "ast_hash": "d5f9639d626190f4b66543040d5889a8",
+    "mtime": 1796068772.8263333,
+    "seen": 1796069770.4030232,
+    "ast_hash": "fe5e109c441e6544f28c3d268b8bedd0",
     "semantic_hash": ""
   },
   "abig-finance/src/components/layout/brand.tsx": {
-    "mtime": 1793886227.8046613,
-    "seen": 1793946796.7605455,
-    "ast_hash": "f931d95615bb67d85e70ffc22eea2f52",
+    "mtime": 1796109661.7199118,
+    "seen": 1796111135.0167572,
+    "ast_hash": "c69f7032fe5b5afd49f07c44bc75fd33",
     "semantic_hash": ""
   },
   "abig-finance/src/components/layout/company-switcher.tsx": {
@@ -648,33 +648,27 @@
     "semantic_hash": ""
   },
   "abig-finance/src/components/layout/header.tsx": {
-    "mtime": 1794291312.596422,
-    "seen": 1794291926.7847035,
-    "ast_hash": "855086920c1c7dfb1d6cc4b0ebac3caf",
+    "mtime": 1796109661.7199118,
+    "seen": 1796111135.0167572,
+    "ast_hash": "e7a12c8b8175cee24ea368f6a73c821c",
     "semantic_hash": ""
   },
   "abig-finance/src/components/layout/mobile-nav.tsx": {
-    "mtime": 1793886048.1977065,
-    "seen": 1793946796.7605455,
-    "ast_hash": "28cb3677f75ffa7405124ee0a4917b49",
+    "mtime": 1796109661.7199118,
+    "seen": 1796111135.0167572,
+    "ast_hash": "a6e655378c312cca1d843754357af903",
     "semantic_hash": ""
   },
   "abig-finance/src/components/layout/sidebar-nav.tsx": {
-    "mtime": 1794290024.9751494,
-    "seen": 1794290779.1857975,
-    "ast_hash": "5d8b4ceffa0aa9b8f12536a353b4f3c0",
+    "mtime": 1796025592.4878595,
+    "seen": 1796031375.5706332,
+    "ast_hash": "708ecdc45151643fd877df195f0d4498",
     "semantic_hash": ""
   },
   "abig-finance/src/components/layout/sidebar.tsx": {
-    "mtime": 1793886047.6445196,
-    "seen": 1793946796.7605455,
-    "ast_hash": "6e1b0e2f79347748573702da7eb1e84f",
-    "semantic_hash": ""
-  },
-  "abig-finance/src/components/layout/table-labels.tsx": {
-    "mtime": 1793945424.4232342,
-    "seen": 1793946796.7605455,
-    "ast_hash": "dc86b73f7ec0ccbe895d4a26aeebcc18",
+    "mtime": 1796109661.7199118,
+    "seen": 1796111135.0167572,
+    "ast_hash": "628af350993ac6f9793a279befc44df9",
     "semantic_hash": ""
   },
   "abig-finance/src/components/layout/theme-toggle.tsx": {
@@ -696,9 +690,9 @@
     "semantic_hash": ""
   },
   "abig-finance/src/components/ui/button.tsx": {
-    "mtime": 1793886187.868076,
-    "seen": 1793946796.7605455,
-    "ast_hash": "f578a30881a8d8c4ec2424f3a0326612",
+    "mtime": 1795962204.4509814,
+    "seen": 1795963390.197113,
+    "ast_hash": "2fcfcc230367cd7c6207ad79d72cbf4b",
     "semantic_hash": ""
   },
   "abig-finance/src/components/ui/confirm-dialog.tsx": {
@@ -708,9 +702,9 @@
     "semantic_hash": ""
   },
   "abig-finance/src/components/ui/data-table.tsx": {
-    "mtime": 1793966655.1015203,
-    "seen": 1793967432.2034972,
-    "ast_hash": "d8e9e70b5a342ae184883a6a9b437a17",
+    "mtime": 1795973874.9269547,
+    "seen": 1795978642.5344245,
+    "ast_hash": "d672a3e1c2feb0cee8ceb9fbb196d7cc",
     "semantic_hash": ""
   },
   "abig-finance/src/components/ui/dropdown-menu.tsx": {
@@ -720,9 +714,9 @@
     "semantic_hash": ""
   },
   "abig-finance/src/components/ui/sheet.tsx": {
-    "mtime": 1793886187.9149504,
-    "seen": 1793946796.7605455,
-    "ast_hash": "167edb4e3c7602dab00231202987160c",
+    "mtime": 1795962204.5808935,
+    "seen": 1795963390.197113,
+    "ast_hash": "1bbb078ca2e69f989f6a37115cd3ddd6",
     "semantic_hash": ""
   },
   "abig-finance/src/components/ui/status-tracker.tsx": {
@@ -744,9 +738,9 @@
     "semantic_hash": ""
   },
   "abig-finance/src/lib/nav.ts": {
-    "mtime": 1793886046.681082,
-    "seen": 1793946796.7605455,
-    "ast_hash": "97067b04e3d324f178479b1acfe99e2e",
+    "mtime": 1795962427.1225064,
+    "seen": 1795963390.197113,
+    "ast_hash": "f7944a959a55849cfce28d9251937331",
     "semantic_hash": ""
   },
   "abig-finance/src/lib/table.ts": {
@@ -768,9 +762,9 @@
     "semantic_hash": ""
   },
   "abig-finance/tests/theme.test.ts": {
-    "mtime": 1793886051.626308,
-    "seen": 1793946796.7605455,
-    "ast_hash": "ed6a84c7b20376d292e0eccc4f70fb24",
+    "mtime": 1796025593.1936967,
+    "seen": 1796031375.5751238,
+    "ast_hash": "4974bccc147303c02eef1bb3d8f22c81",
     "semantic_hash": ""
   },
   "abig-finance/tests/ui-foundation.test.ts": {
@@ -810,9 +804,9 @@
     "semantic_hash": ""
   },
   "abig-finance/src/lib/dashboard.ts": {
-    "mtime": 1795646925.8362992,
-    "seen": 1795683565.2125373,
-    "ast_hash": "bdcf89e2c7f3af0ab14a56d555a19722",
+    "mtime": 1795965147.1601682,
+    "seen": 1795966962.1909997,
+    "ast_hash": "417d42029c5eea6437287165965cb106",
     "semantic_hash": ""
   },
   "abig-finance/tests/dashboard.test.ts": {
@@ -852,9 +846,9 @@
     "semantic_hash": ""
   },
   "abig-finance/src/components/ui/side-panel.tsx": {
-    "mtime": 1793953383.6747377,
-    "seen": 1793954726.359162,
-    "ast_hash": "dab084e320905204ade2fe828294986e",
+    "mtime": 1796040374.5055332,
+    "seen": 1796059361.4718947,
+    "ast_hash": "229129e9f7e7fdcc35bbe901bdf51ca6",
     "semantic_hash": ""
   },
   "abig-finance/src/components/ui/status-badge.tsx": {
@@ -894,15 +888,15 @@
     "semantic_hash": ""
   },
   "abig-finance/src/components/treasury/balance-check-form.tsx": {
-    "mtime": 1795646925.8439,
-    "seen": 1795683565.211533,
-    "ast_hash": "716afdfb169b4522832d6e8f8db95852",
+    "mtime": 1796032001.131338,
+    "seen": 1796037940.7114422,
+    "ast_hash": "25a9ed16cc7f28d92ce02d0bbdcfa8a5",
     "semantic_hash": ""
   },
   "abig-finance/src/components/treasury/balance-log.tsx": {
-    "mtime": 1793970978.7058856,
-    "seen": 1793972810.5562706,
-    "ast_hash": "2c1093eb48e8762784fbbc91c8f14f6a",
+    "mtime": 1796032034.2215536,
+    "seen": 1796037940.7114422,
+    "ast_hash": "6bf33da0685c5791a52d61cb7daf8bfc",
     "semantic_hash": ""
   },
   "abig-finance/src/lib/treasury-screens.ts": {
@@ -924,21 +918,21 @@
     "semantic_hash": ""
   },
   "abig-finance/src/app/treasury/overview/page.tsx": {
-    "mtime": 1793971827.9716344,
-    "seen": 1793972810.5562706,
-    "ast_hash": "e491291522d2e142a0d66adad433c70d",
+    "mtime": 1796031956.6150358,
+    "seen": 1796037940.7114422,
+    "ast_hash": "1571ce82dbfe9e6f1c3b48949c9ec4ca",
     "semantic_hash": ""
   },
   "abig-finance/src/components/treasury/recon-actions.tsx": {
-    "mtime": 1793970978.7038827,
-    "seen": 1793972810.5562706,
-    "ast_hash": "c76fe504932f9ffca0fa99344f44c83c",
+    "mtime": 1796032034.2205539,
+    "seen": 1796037940.7114422,
+    "ast_hash": "7e84856b9da257de7713eea6bd275d7d",
     "semantic_hash": ""
   },
   "abig-finance/src/components/treasury/recon-parts.tsx": {
-    "mtime": 1793969631.0726237,
-    "seen": 1793970635.7530568,
-    "ast_hash": "a1c6b225ac817c78fbb8433f521f2d0d",
+    "mtime": 1796032034.2185555,
+    "seen": 1796037940.7114422,
+    "ast_hash": "6b9b653ebb22831ea5c1c23879c8b18d",
     "semantic_hash": ""
   },
   "abig-finance/src/lib/reconciliation.ts": {
@@ -966,15 +960,15 @@
     "semantic_hash": ""
   },
   "abig-finance/src/components/payees/payee-parts.tsx": {
-    "mtime": 1795806887.716647,
-    "seen": 1795809082.925884,
-    "ast_hash": "2dfb0ae1d2d45a49ef149354cf86f8c6",
+    "mtime": 1796040374.5055332,
+    "seen": 1796059361.4718947,
+    "ast_hash": "1cdeab59dac33ef1d995d21fa5aef3d8",
     "semantic_hash": ""
   },
   "abig-finance/src/components/payees/person-forms.tsx": {
-    "mtime": 1795813706.5082302,
-    "seen": 1795946067.9510045,
-    "ast_hash": "250e195c244697dc0b973dc8f36a7e16",
+    "mtime": 1796040430.406399,
+    "seen": 1796059361.4718947,
+    "ast_hash": "8ba0beeb60be5ac53194faefd60193a6",
     "semantic_hash": ""
   },
   "abig-finance/src/lib/payee-screens.ts": {
@@ -1038,27 +1032,27 @@
     "semantic_hash": ""
   },
   "abig-finance/src/app/admin/people/[id]/page.tsx": {
-    "mtime": 1795522445.231022,
-    "seen": 1795524428.3964524,
-    "ast_hash": "5165c3135fb33dffbe5fcb9b2410dab5",
+    "mtime": 1796109715.3637164,
+    "seen": 1796111135.0167572,
+    "ast_hash": "b5225b097f870c951904be41cfe03039",
     "semantic_hash": ""
   },
   "abig-finance/src/components/admin/admin-parts.tsx": {
-    "mtime": 1795775764.2951899,
-    "seen": 1795775917.509212,
-    "ast_hash": "ac6af5549ba76f23d5e85cf65ce2e4ef",
+    "mtime": 1796061137.3222528,
+    "seen": 1796067788.2530172,
+    "ast_hash": "6437b82517e0057cb2073a35a4c1ff69",
     "semantic_hash": ""
   },
   "abig-finance/src/components/layout/tab-links.tsx": {
-    "mtime": 1794036583.8622844,
-    "seen": 1794039461.0546732,
-    "ast_hash": "aa5626e6a8b54882788e98624b118206",
+    "mtime": 1795963262.1875255,
+    "seen": 1795963390.197113,
+    "ast_hash": "118c6a7423e9b828678a7306b0c4e86b",
     "semantic_hash": ""
   },
   "abig-finance/src/lib/admin.ts": {
-    "mtime": 1795942593.034293,
-    "seen": 1795946067.9510045,
-    "ast_hash": "19fda1145b5cbe8ce7fa8fa861f1ef3f",
+    "mtime": 1796109684.8209689,
+    "seen": 1796111135.0167572,
+    "ast_hash": "e296449b3ce3c4c67098b8b72de50e31",
     "semantic_hash": ""
   },
   "abig-finance/tests/reports-admin.test.ts": {
@@ -1140,9 +1134,9 @@
     "semantic_hash": ""
   },
   "abig-finance/tests/notification-events.test.ts": {
-    "mtime": 1795590307.5888333,
-    "seen": 1795605166.5505955,
-    "ast_hash": "cfd03708e0d53d67cba2a0ea8199ebd4",
+    "mtime": 1796110267.6665237,
+    "seen": 1796111135.0167572,
+    "ast_hash": "9001c7d6fe6cbf9943c6053c9b23094a",
     "semantic_hash": ""
   },
   "abig-finance/prisma/migrations/20261109000900_admin_notifications/migration.sql": {
@@ -1152,9 +1146,9 @@
     "semantic_hash": ""
   },
   "abig-finance/src/components/admin/notifications.tsx": {
-    "mtime": 1794227314.9706523,
-    "seen": 1794227411.6519132,
-    "ast_hash": "46b36ce3e4303eb72279180b2ec5872d",
+    "mtime": 1796061137.3252375,
+    "seen": 1796067788.2530172,
+    "ast_hash": "bc1e91464138bb0d28e1a14ad1e342e5",
     "semantic_hash": ""
   },
   "abig-finance/tests/admin-notifications.test.ts": {
@@ -1200,9 +1194,9 @@
     "semantic_hash": ""
   },
   "abig-finance/src/app/recurring/page.tsx": {
-    "mtime": 1795942647.2393467,
-    "seen": 1795946067.9510045,
-    "ast_hash": "33d29d742da6a05c04d8d0f477680f72",
+    "mtime": 1796025590.0898957,
+    "seen": 1796031375.5706332,
+    "ast_hash": "a846663c89824ce050f88dacdebf4383",
     "semantic_hash": ""
   },
   "abig-finance/src/lib/recurring.ts": {
@@ -1230,9 +1224,9 @@
     "semantic_hash": ""
   },
   "abig-finance/src/lib/notification-text.ts": {
-    "mtime": 1795942593.0329077,
-    "seen": 1795946067.9510045,
-    "ast_hash": "0fba45d806ec99522dbd1fd51495dcf4",
+    "mtime": 1796109684.8053472,
+    "seen": 1796111135.0167572,
+    "ast_hash": "ae52b7cfe28af1594d72395bc344f584",
     "semantic_hash": ""
   },
   "abig-finance/src/lib/notifications.ts": {
@@ -1260,9 +1254,9 @@
     "semantic_hash": ""
   },
   "abig-finance/docs/LEGACY-CLEANUP.md": {
-    "mtime": 1794294645.1486528,
-    "seen": 1794295201.0046985,
-    "ast_hash": "3a1ea72a379eed0f91cab0a9bd32c5f6",
+    "mtime": 1796110356.9378924,
+    "seen": 1796111135.0167572,
+    "ast_hash": "6cc56d720f370e0b6af3ad684519e4bd",
     "semantic_hash": ""
   },
   "abig-finance/prisma/migrations/20261110000400_remove_legacy_engine/migration.sql": {
@@ -1272,9 +1266,9 @@
     "semantic_hash": ""
   },
   "abig-finance/tests/legacy-removal.test.ts": {
-    "mtime": 1795590307.58483,
-    "seen": 1795605166.5505955,
-    "ast_hash": "2d139e6111325cf20b932428d149d30d",
+    "mtime": 1795948619.6953075,
+    "seen": 1795963390.197113,
+    "ast_hash": "462897829052ea136e8017f952ed8ae3",
     "semantic_hash": ""
   },
   "abig-finance/src/components/ui/export-button.tsx": {
@@ -1344,9 +1338,9 @@
     "semantic_hash": ""
   },
   "abig-finance/src/components/layout/page-loading.tsx": {
-    "mtime": 1794315444.5412662,
-    "seen": 1794317342.9118264,
-    "ast_hash": "2c4db69b86ebbacca4ab8578bf1683ef",
+    "mtime": 1796109628.7707236,
+    "seen": 1796111135.0167572,
+    "ast_hash": "59907734ba624b93fc5571cb516807c6",
     "semantic_hash": ""
   },
   "abig-finance/src/components/layout/signed-in-frame.tsx": {
@@ -1362,15 +1356,15 @@
     "semantic_hash": ""
   },
   "abig-finance/tests/page-loading.test.ts": {
-    "mtime": 1794315652.0703137,
-    "seen": 1794317342.9118264,
-    "ast_hash": "a632bed790f304497acdc88e2f6ea265",
+    "mtime": 1796110065.0112903,
+    "seen": 1796111135.0167572,
+    "ast_hash": "47dc0e885340e755c8bbf2fdf1f9f5e6",
     "semantic_hash": ""
   },
   "abig-finance/tests/signed-in-frame.test.ts": {
-    "mtime": 1794315757.2049758,
-    "seen": 1794317342.9118264,
-    "ast_hash": "81ab8ebf6cbae7d2c549066584944cf1",
+    "mtime": 1796109721.7958336,
+    "seen": 1796111135.0167572,
+    "ast_hash": "eac924bce28d370a3b25a94c32042339",
     "semantic_hash": ""
   },
   "abig-finance/prisma/migrations/20261111000000_account_activation/migration.sql": {
@@ -1464,15 +1458,15 @@
     "semantic_hash": ""
   },
   "abig-finance/src/lib/mail-settings.ts": {
-    "mtime": 1794895213.447626,
-    "seen": 1794896918.4268816,
-    "ast_hash": "c0d65bed5795c5d41fded89df7732522",
+    "mtime": 1796109684.8053472,
+    "seen": 1796111135.0167572,
+    "ast_hash": "090d44de0cb569f82ba61345df0a1df2",
     "semantic_hash": ""
   },
   "abig-finance/tests/email-settings.test.ts": {
-    "mtime": 1794895210.1848836,
-    "seen": 1794896918.4268816,
-    "ast_hash": "599efed476c4325be62dd64b3efcaa46",
+    "mtime": 1796109729.6174538,
+    "seen": 1796111135.0167572,
+    "ast_hash": "f525e3fc87076b881ef274e417481112",
     "semantic_hash": ""
   },
   "abig-finance/tests/user-identity.test.ts": {
@@ -1872,9 +1866,9 @@
     "semantic_hash": ""
   },
   "abig-finance/tests/e2e/company-onboarding.e2e.ts": {
-    "mtime": 1795710073.0811136,
-    "seen": 1795710828.6844678,
-    "ast_hash": "26adbfc449445efd59cc46747401a977",
+    "mtime": 1796109706.7767682,
+    "seen": 1796111135.0167572,
+    "ast_hash": "0ce8bc6543b80ee9a320feebab807cef",
     "semantic_hash": ""
   },
   "abig-finance/tests/prisma-schema.test.ts": {
@@ -2034,9 +2028,9 @@
     "semantic_hash": ""
   },
   "abig-finance/tests/e2e/app.ts": {
-    "mtime": 1795775764.7932155,
-    "seen": 1795775917.5112128,
-    "ast_hash": "951ec8a7df4ebacf467278aa1157659e",
+    "mtime": 1796109706.7767682,
+    "seen": 1796111135.0167572,
+    "ast_hash": "f78bfccccec5a3a3124526c78e3b1c28",
     "semantic_hash": ""
   },
   "abig-finance/tests/e2e/destinations.e2e.ts": {
@@ -2106,15 +2100,15 @@
     "semantic_hash": ""
   },
   "abig-finance/src/app/letters/page.tsx": {
-    "mtime": 1795783606.852722,
-    "seen": 1795787114.540292,
-    "ast_hash": "dd73562530fe4228efc1d842475c3245",
+    "mtime": 1796025589.4132783,
+    "seen": 1796031375.5706332,
+    "ast_hash": "b820997c16aa5c5f069e389682b48fe0",
     "semantic_hash": ""
   },
   "abig-finance/src/app/requests/[id]/letters/[inst]/page.tsx": {
-    "mtime": 1795780856.835285,
-    "seen": 1795782561.291837,
-    "ast_hash": "18569abbc09f51f2ce96e08f8fc8b3a0",
+    "mtime": 1796019315.0007458,
+    "seen": 1796031375.5706332,
+    "ast_hash": "834097aa75ba3285a131fb910b13096e",
     "semantic_hash": ""
   },
   "abig-finance/src/app/requests/[id]/letters/[inst]/pdf/route.ts": {
@@ -2142,9 +2136,9 @@
     "semantic_hash": ""
   },
   "abig-finance/src/lib/transfer-letter-pdf.ts": {
-    "mtime": 1795775764.5249166,
-    "seen": 1795775917.5102122,
-    "ast_hash": "11a5a05545da56b971363dd6b9bce617",
+    "mtime": 1796109684.8209689,
+    "seen": 1796111135.0167572,
+    "ast_hash": "dcc24cf1a661ae8d3755f34b541ca4ca",
     "semantic_hash": ""
   },
   "abig-finance/src/lib/transfer-letter.ts": {
@@ -2184,9 +2178,9 @@
     "semantic_hash": ""
   },
   "abig-finance/docs/DEPLOYMENT-RUNBOOK.md": {
-    "mtime": 1795697324.4244359,
-    "seen": 1795697387.168633,
-    "ast_hash": "324084692e68809d62e3adccb4e124f6",
+    "mtime": 1796110356.9300566,
+    "seen": 1796111135.0167572,
+    "ast_hash": "b83c57dd78f5a3df2a8cbe4567cb84f5",
     "semantic_hash": ""
   },
   "abig-finance/prisma/migrations/20261126000100_last_system_admin/migration.sql": {
@@ -2274,9 +2268,9 @@
     "semantic_hash": ""
   },
   "abig-finance/src/components/admin/company-letter-settings.tsx": {
-    "mtime": 1795775765.765807,
-    "seen": 1795775917.509212,
-    "ast_hash": "1ec713320dd67f2ac7ca9c704cf89a0e",
+    "mtime": 1796061137.3242383,
+    "seen": 1796067788.2530172,
+    "ast_hash": "48959c77ca248359c4f052dbaa5ed735",
     "semantic_hash": ""
   },
   "abig-finance/src/lib/letter-templates.ts": {
@@ -2382,9 +2376,9 @@
     "semantic_hash": ""
   },
   "abig-finance/src/components/payees/bank-accounts.tsx": {
-    "mtime": 1795808938.2905838,
-    "seen": 1795809082.925884,
-    "ast_hash": "db17301016461c72f03c20eb073728ec",
+    "mtime": 1796040362.82475,
+    "seen": 1796059361.4718947,
+    "ast_hash": "13905c5fd9e5d46717eeeabf34e041d8",
     "semantic_hash": ""
   },
   "abig-finance/src/lib/bank-accounts.ts": {
@@ -2448,9 +2442,345 @@
     "semantic_hash": ""
   },
   "abig-finance/docs/REQUEST-BANK-ACCOUNTS.md": {
-    "mtime": 1795946024.1127656,
-    "seen": 1795946067.9510045,
-    "ast_hash": "1c363e95107b7e9e59738abdab2e7963",
+    "mtime": 1795950947.6906402,
+    "seen": 1795963390.2083387,
+    "ast_hash": "0902ec0bf8945357598804ef1c345dd1",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/app/error.tsx": {
+    "mtime": 1795962292.9875915,
+    "seen": 1795963390.197113,
+    "ast_hash": "87f160791753fd31e8402a60381552c2",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/app/global-error.tsx": {
+    "mtime": 1796109628.786343,
+    "seen": 1796111135.0167572,
+    "ast_hash": "d3ca6b4adb54a65b0b9d31635f8203d1",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/app/not-found.tsx": {
+    "mtime": 1796109661.7199118,
+    "seen": 1796111135.0167572,
+    "ast_hash": "0ce4cbad8d6751d0a82809031be013ad",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/components/layout/scope-indicator.tsx": {
+    "mtime": 1795962427.2611744,
+    "seen": 1795963390.197113,
+    "ast_hash": "ca944a2932a351f64b04b1b692db6f1d",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/components/layout/status-page.tsx": {
+    "mtime": 1795962292.7519107,
+    "seen": 1795963390.197113,
+    "ast_hash": "c071b2a92945ce80936f697fcd72a1d6",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/components/ui/alert.tsx": {
+    "mtime": 1795962230.3721366,
+    "seen": 1795963390.197113,
+    "ast_hash": "4d098caa6d816baa3a0e8e735fca6e04",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/components/ui/breadcrumbs.tsx": {
+    "mtime": 1795962240.9692857,
+    "seen": 1795963390.197113,
+    "ast_hash": "21ede36f701bf89d3682f2c28b4d6ac8",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/components/ui/description-list.tsx": {
+    "mtime": 1795962237.602807,
+    "seen": 1795963390.197113,
+    "ast_hash": "12a0c9a168bdae208498226895cba30d",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/components/ui/empty-state.tsx": {
+    "mtime": 1795962234.3035862,
+    "seen": 1795963390.197113,
+    "ast_hash": "bbf5780d54ff65031c953b0bcdc83805",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/components/ui/field.tsx": {
+    "mtime": 1795962268.391042,
+    "seen": 1795963390.197113,
+    "ast_hash": "b42be46ef7f60718524106b2491dcd16",
+    "semantic_hash": ""
+  },
+  "abig-finance/tests/nav.test.ts": {
+    "mtime": 1795962565.7073922,
+    "seen": 1795963390.197113,
+    "ast_hash": "03879dd9596b368d682574530f96d8be",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/components/dashboard/charts.tsx": {
+    "mtime": 1796109684.8209689,
+    "seen": 1796111135.0167572,
+    "ast_hash": "b8ae7e39340e4becc6acd4f19134d2be",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/components/dashboard/hover-tips.tsx": {
+    "mtime": 1795965654.8196568,
+    "seen": 1795966962.1900039,
+    "ast_hash": "f891a17a3b2258c6ee194a90feb0af2b",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/components/dashboard/kpi-card.tsx": {
+    "mtime": 1795965851.5497365,
+    "seen": 1795966962.1900039,
+    "ast_hash": "84a9616516f46482f775c4999922d3d2",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/components/layout/rail-tooltips.tsx": {
+    "mtime": 1795965338.8395553,
+    "seen": 1795966962.1909997,
+    "ast_hash": "2963fa944a3ec2426382129533d057af",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/components/layout/sidebar-state.ts": {
+    "mtime": 1795965328.221338,
+    "seen": 1795966962.1909997,
+    "ast_hash": "e4989a1ac6a9a0f1a5d98c514467adfa",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/components/layout/sidebar-toggle.tsx": {
+    "mtime": 1795965334.4569187,
+    "seen": 1795966962.1909997,
+    "ast_hash": "4291704723d0b68bfb80021c33b1e93a",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/lib/chart.ts": {
+    "mtime": 1795966060.9487226,
+    "seen": 1795966962.1909997,
+    "ast_hash": "da9f8356342ea4d09cc2e427e33686c2",
+    "semantic_hash": ""
+  },
+  "abig-finance/tests/dashboard-overview.test.ts": {
+    "mtime": 1795971448.8539164,
+    "seen": 1795971963.763008,
+    "ast_hash": "691050052345415f745fcc5680515605",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/components/ui/filter-bar.tsx": {
+    "mtime": 1795973880.3650143,
+    "seen": 1795978642.5344245,
+    "ast_hash": "4d2edf5fa950cbfe380181cf0e0459ce",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/components/treasury/treasury-tabs.tsx": {
+    "mtime": 1796031930.852229,
+    "seen": 1796037940.7114422,
+    "ast_hash": "281e4ad2fa0f7ae0e753b93d49964c45",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/INSTALLATION-AND-DEPLOYMENT-MANUAL.md": {
+    "mtime": 1796110356.9300566,
+    "seen": 1796111135.0167572,
+    "ast_hash": "8827f741616f7a7ace8fd07a9a60fe37",
+    "semantic_hash": ""
+  },
+  "abig-finance/ops/install-server.sh": {
+    "mtime": 1796110356.9460518,
+    "seen": 1796111135.0167572,
+    "ast_hash": "179c3ef7fa0d4631da0f686eefb73754",
+    "semantic_hash": ""
+  },
+  "abig-finance/ops/setup-dev.mjs": {
+    "mtime": 1796110356.9471476,
+    "seen": 1796111135.0167572,
+    "ast_hash": "a3792330cb953846553d0c5091808fea",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/app/branding/logo/route.ts": {
+    "mtime": 1796109602.7021027,
+    "seen": 1796111135.0167572,
+    "ast_hash": "0ced48a9588f5b99d2b0a8f75fc7f823",
+    "semantic_hash": ""
+  },
+  "abig-finance/src/lib/branding.ts": {
+    "mtime": 1796109600.3996994,
+    "seen": 1796111135.0167572,
+    "ast_hash": "e7f5ec0a52e067b60be45939b792eb15",
+    "semantic_hash": ""
+  },
+  "abig-finance/tests/branding.test.ts": {
+    "mtime": 1796109806.8833137,
+    "seen": 1796111135.0167572,
+    "ast_hash": "ceb92a5a6666dace39e16ce93705acc3",
+    "semantic_hash": ""
+  },
+  "abig-finance/tests/optional-mfa.test.ts": {
+    "mtime": 1796110049.9078968,
+    "seen": 1796111135.0167572,
+    "ast_hash": "1f82b7bea9dbcd49fded01165826d9e5",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/USER-MANUAL.md": {
+    "mtime": 1796110417.0407743,
+    "seen": 1796111135.0167572,
+    "ast_hash": "e123df3bb484cc441482a143bec95fa5",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/SHOTLIST.md": {
+    "mtime": 1796108655.4772954,
+    "seen": 1796111135.0167572,
+    "ast_hash": "f89efbe85549f8966d08afca6387f9de",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/USER-MANUAL.pdf": {
+    "mtime": 1796108800.8947282,
+    "seen": 1796111135.0167572,
+    "ast_hash": "97d38ae95d3a2211c818c01aa30ce452",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s01-sign-in.png": {
+    "mtime": 1796107175.1625528,
+    "seen": 1796111135.0167572,
+    "ast_hash": "0245f311387b5bf06477ca8b54e28d9b",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s02-account-menu.png": {
+    "mtime": 1796107206.4932542,
+    "seen": 1796111135.0167572,
+    "ast_hash": "7b5ce77ea5ff4f915bf0355b6dbb3b60",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s03-two-step-setup.png": {
+    "mtime": 1796108349.5159607,
+    "seen": 1796111135.0167572,
+    "ast_hash": "63821b04fc45c69b73d130878ecee277",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s04-main-layout.png": {
+    "mtime": 1796108560.9573376,
+    "seen": 1796111135.0167572,
+    "ast_hash": "872cc58332500de26de711c1a3c76086",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s05-dashboard-accountant.png": {
+    "mtime": 1796107223.4279735,
+    "seen": 1796111135.0167572,
+    "ast_hash": "bc5b13c1a5045f1a9d625a57d3dc3f80",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s06-status-tracker.png": {
+    "mtime": 1796107262.1517901,
+    "seen": 1796111135.0167572,
+    "ast_hash": "a0f4707b46ecda93b893cfc3a9a256ec",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s07-companies.png": {
+    "mtime": 1796108298.3975952,
+    "seen": 1796111135.0167572,
+    "ast_hash": "a4201fd54f58b00e7389ab9277d4bc29",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s08-people.png": {
+    "mtime": 1796108310.4231293,
+    "seen": 1796111135.0167572,
+    "ast_hash": "0aacbbafc0cb94738aacaec2c3f6a125",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s09-roles.png": {
+    "mtime": 1796108328.6240895,
+    "seen": 1796111135.0167572,
+    "ast_hash": "e5e8dbac500ef75e22434dfbac367dea",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s10-suppliers.png": {
+    "mtime": 1796107279.926988,
+    "seen": 1796111135.0167572,
+    "ast_hash": "84c9c8e959092437aed202b2b2e689e8",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s11-supplier-bank-accounts.png": {
+    "mtime": 1796107949.6665337,
+    "seen": 1796111135.0167572,
+    "ast_hash": "299b930824882a8a0b7d8a6561621bb4",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s12-accounts.png": {
+    "mtime": 1796108074.989993,
+    "seen": 1796111135.0167572,
+    "ast_hash": "2c89e9865ab11c42c4f493b931cf31c7",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s13-new-request.png": {
+    "mtime": 1796107896.861946,
+    "seen": 1796111135.0167572,
+    "ast_hash": "5d6e463403e1ff7f995ffc38ec1cffa3",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s14-request-list.png": {
+    "mtime": 1796107307.7758458,
+    "seen": 1796111135.0167572,
+    "ast_hash": "995602d3fe8c358a9b8b9020817dc8ea",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s15-request-detail.png": {
+    "mtime": 1796107322.817852,
+    "seen": 1796111135.0167572,
+    "ast_hash": "64ebe98a060b7f1ec482e458a3ddbdf6",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s16-approvals.png": {
+    "mtime": 1796107972.9880593,
+    "seen": 1796111135.0167572,
+    "ast_hash": "c8afd69f0ac51e806d3d45f1a982515b",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s17-recurring.png": {
+    "mtime": 1796107430.1839476,
+    "seen": 1796111135.0167572,
+    "ast_hash": "dc953092b5fb9f6ec3832b5265545a82",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s18-letter-templates.png": {
+    "mtime": 1796107992.7606978,
+    "seen": 1796111135.0167572,
+    "ast_hash": "975fbb0526d91c76bc87c2b16c50ac40",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s19-letter-preview.png": {
+    "mtime": 1796107099.6704142,
+    "seen": 1796111135.0167572,
+    "ast_hash": "de43b72b62c6244f046a97aa991b8cd3",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s20-weekly-treasury.png": {
+    "mtime": 1796107908.2675068,
+    "seen": 1796111135.0167572,
+    "ast_hash": "fad2f6dd88e0dfbcd61c8f08cdfbf12d",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s21-balance-check.png": {
+    "mtime": 1796106907.683042,
+    "seen": 1796111135.0167572,
+    "ast_hash": "2e020b4dcb6b5e5dc3ae41cd264a2634",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s22-reconciliation.png": {
+    "mtime": 1796107133.9381294,
+    "seen": 1796111135.0167572,
+    "ast_hash": "b5daf0e93d31f44b1874813eaa41fdee",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s23-reports.png": {
+    "mtime": 1796108014.636689,
+    "seen": 1796111135.0167572,
+    "ast_hash": "a60a44ee55fa0643f3d82e0237c3ca0e",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s24-notifications.png": {
+    "mtime": 1796108480.5553863,
+    "seen": 1796111135.0167572,
+    "ast_hash": "751608e97d28a88dc7fada9412b6357a",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/images/user-manual/s25-authenticate-confirm.png": {
+    "mtime": 1796106808.1553245,
+    "seen": 1796111135.0167572,
+    "ast_hash": "b13652887ccc14aaeba65382f0c059a6",
     "semantic_hash": ""
   },
   "abig-finance/package-lock.json": {

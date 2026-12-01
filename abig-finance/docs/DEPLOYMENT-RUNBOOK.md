@@ -1,4 +1,4 @@
-# Deployment runbook: ABIG-PMS (Phase 1, Phase 2, bank transfer letters)
+# Deployment runbook: Payment Management System (PMS), ABIG deployment (Phase 1, Phase 2, bank transfer letters)
 
 Prepared 26 November 2026 from the working tree on branch `treasury-phase1` (HEAD `cdd5147`, uncommitted changes on top). **Not deployed. Not production-ready**
 while the Critical and High blockers at the end are open. Every command was written for the one-server Compose deployment of `docker-compose.yml`; `OPERATIONS.md`
@@ -36,7 +36,7 @@ chmod 600 .env.production
 Checklist:
 - [ ] `APP_DOMAIN` is the real name; Caddy obtains the certificate (needs 80/443 reachable). [needs server]
 - [ ] Every secret is new, long and random, and is in the vault. None is reused from development or tests. [needs server]
-- [ ] `REQUIRE_MFA` is `"true"` (set in `docker-compose.yml`). [verified in the file]
+- [ ] Two-step verification is optional for everyone (no `REQUIRE_MFA` setting any more); whoever turned it on must give a code at every sign-in. Branding variables (`BRAND_*`) set if this is not the ABIG deployment (INSTALLATION-AND-DEPLOYMENT-MANUAL.md §6.5).
 - [ ] `NODE_ENV=production` in both images (Dockerfile). It switches off the development sign-in shortcut (`abig_dev_user` cookie) and makes missing keys fatal. [verified in the code]
 - [ ] No seed, demo users or demo passwords: Compose never runs `prisma/seed.sql`; the tools image does not contain it; `ops/demo-passwords.mjs` refuses to run in production. [verified in the files]
 - [ ] `.env`, `.env.preview`, `.env.test` are not copied to the server; `npm run build` deletes `.next/standalone/.env*` (`build:isolated`). [verified by the build script's test]
@@ -87,7 +87,7 @@ Then, signed in as the administrator: companies, people, roles (OPERATIONS.md "F
 | Secrets generated, vaulted, file mode 600 | needs server |
 | Image tags pinned (`node:22-alpine`, `postgres:18-alpine`, `caddy:2-alpine` are floating) | **open** (Medium) |
 | HTTPS via Caddy, HSTS and CSP headers from the app | verified in config; certificate needs server |
-| MFA required | verified in config |
+| Two-step verification | optional; enforced at sign-in for users who enabled it (tests/optional-mfa.test.ts) |
 | Database not exposed; app role without RLS bypass | verified (Compose; integrity checks) |
 | Backups encrypted (GPG), signed manifest, 30-day retention | script verified; cron, key and off-server copy need server |
 | Restore drill on an isolated database | verified on the test server |

@@ -175,7 +175,7 @@ describe("the user's own account", () => {
       await c.query(failSql, [user.meron]);
       const ev = await events(c, "USER_LOCKED");
       expect(ev).toHaveLength(1); expect(await to(c, ev[0].id)).toEqual(["meron"]);
-      expect(compose(ev[0], "https://x.test")).toMatchObject({ subject: "Your ABIG Finance account is locked after repeated failed sign-ins", text: expect.stringContaining("tell a system administrator") });
+      expect(compose(ev[0], "https://x.test")).toMatchObject({ subject: "Your ABIG PMS account is locked after repeated failed sign-ins", text: expect.stringContaining("tell a system administrator") });
       await c.query("UPDATE users SET locked_until = now() + interval '20 minutes' WHERE id = $1", [user.meron]);   // still locked: not a new lock
       expect(await events(c, "USER_LOCKED")).toHaveLength(1);
       await c.query("UPDATE users SET locked_until = now() - interval '1 minute' WHERE id = $1", [user.meron]);    // expired, then fails again

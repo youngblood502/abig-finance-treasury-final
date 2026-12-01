@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Guided FIRST installation of ABIG-PMS on one Ubuntu server, with Docker Compose (docker-compose.yml). Safe to run again until the site is up.
+# Guided FIRST installation of the Payment Management System (PMS) on one Ubuntu server, with Docker Compose (docker-compose.yml). Safe to run again until the site is up.
 #
 #   cd abig-finance
 #   sudo bash ops/install-server.sh
@@ -78,7 +78,7 @@ disk=$(df -Pm "$(docker info -f '{{.DockerRootDir}}' 2>/dev/null || echo /)" 2>/
 [ "${disk:-0}" -ge 5000 ] || warn "only ${disk:-?} MB free for Docker. The images need about 3 GB, plus room for the database and uploaded files."
 
 if [ -f "$ENV_FILE" ] && [ "$(health app)" = healthy ]; then
-  ok "ABIG-PMS is already installed and running here: nothing was changed."
+  ok "PMS is already installed and running here: nothing was changed."
   dc ps
   echo
   echo "    To update it, follow docs/INSTALLATION-AND-DEPLOYMENT-MANUAL.md §15 (a verified backup comes first)."
@@ -93,7 +93,7 @@ else
   # The database volume keeps the passwords it was created with: new ones in a new file would no longer open it.
   project=${COMPOSE_PROJECT_NAME:-$(basename "$PWD" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9_-')}
   if [ -n "$(docker volume ls -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.volume=dbdata)" ]; then
-    die "$ENV_FILE is missing, but this server already has an ABIG-PMS database (volume ${project}_dbdata). New passwords would not open it.
+    die "$ENV_FILE is missing, but this server already has a PMS database (volume ${project}_dbdata). New passwords would not open it.
     Put the original $ENV_FILE back from your password vault, then run this again. (The database is left untouched.)"
   fi
   ask APP_DOMAIN "Web address of the site, without https:// (e.g. finance.yourcompany.com)"
@@ -110,7 +110,7 @@ else
   fi
   SMTP_URL=${SMTP_URL:-}
   [ -z "$SMTP_URL" ] || [[ "$SMTP_URL" =~ ^smtps?:// ]] || die "SMTP_URL must start with smtp:// or smtps://."
-  ask MAIL_FROM "Sender of notification emails" "ABIG Finance <no-reply@$APP_DOMAIN>"
+  ask MAIL_FROM "Sender of notification emails" "${BRAND_ORG_ABBREVIATION:-${BRAND_ORG_NAME:-ABIG}} ${BRAND_SHORT_NAME:-PMS} <no-reply@$APP_DOMAIN>"
   [[ "$SMTP_URL$MAIL_FROM" != *"'"* ]] || die "SMTP_URL and MAIL_FROM must not contain a single quote."
   # Passwords in hex: they go into connection URLs, where / + @ : would break them. Keys: 32 random bytes, base64, as the application requires.
   # Single quotes keep Compose from reading $ or # in the mail values.
@@ -227,10 +227,11 @@ fi
 cat <<EOF
 
 =====================================================================
- ABIG-PMS is installed.
+ PMS is installed.
 
  Open:      https://$DOMAIN
- Sign in with the administrator's email and temporary password, choose a new password, and set up two-step verification.
+ Sign in with the administrator's email and temporary password and choose a new password. Two-step verification is optional
+ (account menu, Two-step sign-in); administrators are encouraged to turn it on.
 
  Still to do (manual: docs/INSTALLATION-AND-DEPLOYMENT-MANUAL.md):
   - Keep $ENV_FILE in your password vault.

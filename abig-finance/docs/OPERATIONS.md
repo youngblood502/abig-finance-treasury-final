@@ -1,7 +1,7 @@
 # Operations guide
 
 ## What you need
-ABIG Finance runs on PostgreSQL 18 everywhere: production, development and tests. `pg_dump` and `pg_restore` must be version 18 too.
+The Payment Management System (PMS) runs on PostgreSQL 18 everywhere: production, development and tests. `pg_dump` and `pg_restore` must be version 18 too.
 One Linux server (2 CPU, 4 GB is plenty for this load), a domain name pointing at it, an email account for notifications (SMTP), and Docker with the compose plugin. The database, website, worker and HTTPS proxy all run from `docker-compose.yml`.
 
 ## First deployment
@@ -9,7 +9,7 @@ One Linux server (2 CPU, 4 GB is plenty for this load), a domain name pointing a
 2. `docker compose --env-file .env.production up -d --build`. This builds the images, creates the database, applies every migration, gives the three application roles their passwords, and starts the site behind automatic HTTPS.
 3. Create the first administrator (the command prints a temporary password once):
    `docker compose --env-file .env.production run --rm migrate node ops/bootstrap-admin.mjs you@yourcompany.com "Your Name"`
-4. Open https://your-domain, sign in, choose a new password, set up two-step verification.
+4. Open https://your-domain, sign in and choose a new password. Two-step verification is optional; administrators are encouraged to turn it on.
 5. In Administration: add the companies, add people, give roles. Then, as the right people, enter suppliers, bank accounts and the first bank balances. Do not load demo data in production.
 
 ## Upgrading
@@ -91,7 +91,7 @@ Released together with Phase 1, in the steps above. In addition, with the same d
 `npm run build` on a machine with an `.env` file makes Next.js load it, and **copies it into `.next/standalone`**. Never copy that folder anywhere; releases are built by the Dockerfile, whose build context excludes every `.env*` file. For tests and checks use `npm run build:isolated`: it starts from an empty `.next` (on Windows, one left by the development server makes the build stop with `kill EPERM`), applies no value of `.env`, pins every database variable to an address nothing answers, and leaves no copy of `.env` behind.
 
 ## Security notes
-- Sign-in: passwords of 12+ characters (hashed with scrypt), lock for 15 minutes after 5 wrong tries, 8-hour sessions that end after 30 idle minutes, two-step verification (required in production for finance roles and administrators), temporary passwords that must be changed. Sessions are random values stored only as hashes.
+- Sign-in: passwords of 12+ characters (hashed with scrypt), lock for 15 minutes after 5 wrong tries, 8-hour sessions that end after 30 idle minutes, optional two-step verification in every environment (once a person turns it on, every sign-in needs a code), temporary passwords that must be changed. Sessions are random values stored only as hashes.
 - Credentials sit behind their own database role; the website's role cannot read password hashes, two-step secrets or sessions. Company data is separated by row-level security in the database, so a bug in a screen cannot show one company another's records.
 - History tables (approvals, adjustments, payments, ledger, audit, sign-in events) cannot be changed or deleted, even by the owner role without deliberately disabling safeguards.
 - Expose only the proxy (ports 80 and 443). The app trusts the proxy's X-Forwarded-For header for the sign-in log; never publish the app container directly.

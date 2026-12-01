@@ -18,6 +18,7 @@ import { SidePanel } from "@/components/ui/side-panel";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { activity, companyList, companyStatus, emailSettings, notificationFilters, notificationList, notificationSummary, peopleList, permissionList, roleLimit, roleList, signedInLocked, systemSettings, taxSettings } from "@/lib/admin";
 import { NotificationMonitor } from "@/components/admin/notifications";
+import { branding } from "@/lib/branding";
 import { EMAIL_SECURITY } from "@/lib/mail-settings";
 import { withUser } from "@/lib/db";
 import { dtime } from "@/lib/format";
@@ -149,7 +150,7 @@ async function Email({ uid }: { uid: string }) {
         <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" name="tls_verify" defaultChecked={s?.tls_verify ?? true} />Check the mail server&apos;s certificate (recommended)</label>
         <Field label="SMTP user name (empty if the server needs none)" name="username" defaultValue={s?.smtp_username ?? ""} maxLength={320} autoComplete="off" />
         <label className="f">{s?.password_set ? "SMTP password (saved; leave empty to keep it)" : "SMTP password"}<input name="password" type="password" autoComplete="new-password" maxLength={1000} placeholder={s?.password_set ? "A password is saved" : ""} /></label>
-        <Field label="Sender name" name="sender_name" defaultValue={s?.sender_name ?? "ABIG Finance"} required maxLength={100} />
+        <Field label="Sender name" name="sender_name" defaultValue={s?.sender_name ?? branding().shortLabel} required maxLength={100} />
         <Field label="Sender email address" name="sender_email" type="email" defaultValue={s?.sender_email ?? ""} required maxLength={254} placeholder="no-reply@example.com" />
         <p className="m-0 text-xs text-muted-foreground sm:col-span-2">The password is encrypted before it is stored and is never shown again, here or anywhere else. Changes are recorded on the Activity tab without the password.</p>
         <div className="flex flex-wrap gap-2 sm:col-span-2"><SubmitButton>Save email settings</SubmitButton></div>

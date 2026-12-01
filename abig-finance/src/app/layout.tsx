@@ -5,8 +5,10 @@ import "./globals.css";
 import { NavigationProgress } from "@/components/layout/navigation-progress";
 import { BrandSplash } from "@/components/layout/page-loading";
 import { SignedInFrame } from "@/components/layout/signed-in-frame";
+import { branding } from "@/lib/branding";
 
-export const metadata: Metadata = { title: "ABIG Finance" };
+/** The browser title comes from the deployment's branding (lib/branding.ts), read when the page is served. */
+export function generateMetadata(): Metadata { const b = branding(); return { title: b.fullName, applicationName: b.appName }; }
 export const dynamic = "force-dynamic";
 
 // Runs before the first paint, so a saved dark theme does not flash white and a saved sidebar width does not jump.

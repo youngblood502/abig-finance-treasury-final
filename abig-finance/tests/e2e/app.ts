@@ -25,7 +25,7 @@ export async function startApp(db: string, extra: Record<string, string> = {}): 
   // Every database variable names this test database or nothing that answers, and every other setting of .env is replaced, so none of its values is used.
   const env: Record<string, string> = isolatedNextEnv({ ...process.env }, { DATABASE_URL: urlFor(db, ["abig_app", "app"]), AUTH_DATABASE_URL: urlFor(db, ["abig_auth", "auth"]), WORKER_DATABASE_URL: urlFor(db, ["abig_worker", "w"]) });
   Object.assign(env, { NODE_ENV: "production", APP_URL: base, APP_ENCRYPTION_KEY: randomBytes(32).toString("base64"), MAIL_ENCRYPTION_KEY: randomBytes(32).toString("base64"), STORAGE_DIR: files,
-    SMTP_URL: "", MAIL_FROM: "", DEV_USER_ID: "", DEV_AUTO: "off", REQUIRE_MFA: "false", NEXT_TELEMETRY_DISABLED: "1", TEST_ADMIN_URL: "" }, extra);
+    SMTP_URL: "", MAIL_FROM: "", DEV_USER_ID: "", DEV_AUTO: "off", NEXT_TELEMETRY_DISABLED: "1", TEST_ADMIN_URL: "" }, extra);
   // The production build, made now from this code: the real sign-in (no development shortcut), secure cookies and the content security policy.
   const next = join(root, "node_modules/next/dist/bin/next"), built = buildIsolated({ worker: false });
   if (built.status !== 0) throw new Error("the application did not build:\n" + built.output.slice(-3000));
