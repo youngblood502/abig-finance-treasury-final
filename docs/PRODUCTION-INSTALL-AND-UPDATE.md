@@ -1,0 +1,463 @@
+# Production Guide: Installing, Running and Updating
+
+**Payment Management System (PMS), ABIG deployment**  
+Version: December 2026 · Audience: the system administrator or IT person who runs the server
+
+This guide covers everything needed to put the application on a production server, keep it running, back it up, and install updates safely.
+Developers setting up a laptop should read `DEVELOPMENT-SETUP.md` instead; how the code works is in `DEVELOPER-GUIDE.md`.
+
+---
+
+## Contents
+
+1. What gets installed
+2. Server requirements
+3. First installation
+4. Running without a domain (internal address)
+5. After installation: checks and first sign-in
+6. Day-to-day management
+7. Backups and restore
+8. Updating to a new version
+9. Moving to a real domain later
+10. Troubleshooting
+11. Security checklist
+12. Reference: settings in `.env.production`
+
+---
+
+## 1. What gets installed
+
+The application runs as five Docker containers on one server, started by Docker Compose from `docker-compose.yml`:
+
+| Container | What it does | Reachable from the network? |
+|---|---|---|
+| `proxy` (Caddy) | HTTPS: holds the certificate, redirects HTTP to HTTPS, forwards requests to the app | **Yes**: ports 80 and 443. The only public part |
+| `app` (Next.js) | The website | No (only through the proxy) |
+| `worker` | Background jobs: emails, overdue reminders, scheduled and recurring requests, in-app notifications, clean-up | No |
+| `db` (PostgreSQL 18) | The database | No (no port published) |
+| `migrate` | Runs once at start-up: applies database changes, then exits | No |
+
+Data lives in three Docker volumes. They survive restarts, rebuilds and updates:
+
+| Volume | Contents | Losing it means |
+|---|---|---|
+| `abig_dbdata` | The database | Losing every record: **back it up** |
+| `abig_storage` | Uploaded invoices, company logos, letterheads, letter PDFs | Losing every attached file: **back it up** |
+| `abig_caddydata` | HTTPS certificates (and, in internal mode, the root certificate PCs trust) | A new certificate is issued; in internal mode every PC must trust a new root |
+
+The application's rules that protect money (reservations, approvals, separation of duties, who sees what) are enforced **inside the database**,
+so they hold whatever happens in the web layer.
+
+---
+
+## 2. Server requirements
+
+| Item | Minimum | Notes |
+|---|---|---|
+| Operating system | Ubuntu Server 22.04 LTS or newer | Other Linux distributions work if Docker runs there |
+| CPU / memory | 2 CPU, 4 GB RAM | 4 GB+ recommended; the image build is the heaviest moment |
+| Disk | 20 GB free | Plus room for backups and growth of uploaded files |
+| Software | Docker Engine with the Compose plugin, `git`, `curl`, `openssl` | The installer offers to install what is missing |
+| Backups | `pg_dump`/`psql` **18** on the host, `gpg` | `sudo apt-get install postgresql-client-18 gnupg` |
+| Network | Ports 80 and 443 reachable by the users | For a public domain, also reachable from the internet (certificate issuance) |
+| Time | Correct clock (NTP) | Sessions, one-time codes and audit times depend on it |
+
+Install Docker on Ubuntu:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y docker.io docker-compose-v2 docker-buildx git
+sudo usermod -aG docker $USER          # use docker without sudo; log out and in again afterwards
+sudo systemctl enable --now docker     # start now and at every boot
+docker version && docker compose version
+```
+
+---
+
+## 3. First installation
+
+### 3.1 Get the code
+
+Choose a permanent folder. `/opt/abig-finance` is a good choice; any folder works, but do not move or delete it while the application runs.
+
+```bash
+sudo mkdir -p /opt/abig-finance && sudo chown $USER: /opt/abig-finance
+git clone https://github.com/youngblood502/abig-finance-treasury-final.git /opt/abig-finance
+cd /opt/abig-finance
+```
+
+Every command in the rest of this guide is run **inside this folder**.
+
+### 3.2 Option A: the guided installer (recommended)
+
+```bash
+sudo bash ops/install-server.sh
+```
+
+It asks a few questions first, then does everything:
+
+1. checks the server and installs Docker if it is missing;
+2. asks for the **web address** (a domain such as `finance.company.com`, or the server's IP address if there is no domain yet), the first
+   administrator's email and name, and optionally the mail server;
+3. creates `.env.production` with new random passwords and keys, readable only by its owner, and **pauses until you have saved a copy in a password vault**;
+4. builds the images, starts the database, applies all database migrations;
+5. creates the first administrator and prints a **temporary password once**;
+6. starts the website, worker and HTTPS proxy and checks that the site answers.
+
+Without questions (all answers from the environment):
+
+```bash
+sudo APP_DOMAIN=finance.company.com ADMIN_EMAIL=you@company.com ADMIN_NAME="Your Name" bash ops/install-server.sh --yes
+```
+
+If you give an IP address, the installer sets `TLS_MODE=internal` (section 4). The installer is for the **first** installation only; it refuses
+to touch a database that already has people in it. For updates, use section 8.
+
+### 3.3 Option B: step by step
+
+**1. Create the settings file.**
+
+```bash
+cp .env.production.example .env.production
+chmod 600 .env.production
+openssl rand -hex 24      # run 4 times: POSTGRES_PASSWORD, APP_DB_PASSWORD, AUTH_DB_PASSWORD, WORKER_DB_PASSWORD
+openssl rand -base64 32   # run 2 times: APP_ENCRYPTION_KEY, MAIL_ENCRYPTION_KEY (two different values)
+nano .env.production      # paste the values; set APP_DOMAIN and TLS_MODE (section 12)
+```
+
+> Use **hex** for the database passwords: they are placed inside connection addresses, where `/ + @ :` break them.
+> **Save `.env.production` in a password vault now.** If `APP_ENCRYPTION_KEY` is lost, encrypted ID numbers, account numbers and everyone's
+> two-step verification can never be read again, even from a backup.
+
+**2. Build and start.**
+
+```bash
+docker compose --env-file .env.production build
+docker compose --env-file .env.production up -d --wait
+docker compose --env-file .env.production logs migrate | tail -3      # must end with "Database is up to date."
+```
+
+**3. Create the first administrator.**
+
+```bash
+docker compose --env-file .env.production run --rm migrate node ops/bootstrap-admin.mjs you@company.com "Your Full Name"
+```
+
+It prints a temporary password **once**. Sign in with it; the application asks for a new password immediately.
+
+> Never load `prisma/seed.sql` or `prisma/demo.sql` on a production server: they contain demo companies and people.
+
+---
+
+## 4. Running without a domain (internal address)
+
+Without a public domain name the site runs on the server's internal IP address, for example `https://172.16.32.33`. HTTPS is still required:
+the sign-in cookie is marked `Secure`, so over plain HTTP nobody can stay signed in.
+
+In `.env.production`:
+
+```ini
+APP_DOMAIN=172.16.32.33
+TLS_MODE=internal
+```
+
+Caddy then issues the certificate from its own private certificate authority and renews it automatically. Browsers show a
+"connection not private" warning until each computer trusts Caddy's **root certificate**:
+
+```bash
+docker cp abig-proxy-1:/data/caddy/pki/authorities/local/root.crt ABIG-PMS-root-certificate.crt
+openssl x509 -in ABIG-PMS-root-certificate.crt -noout -fingerprint -sha256     # note the fingerprint
+```
+
+Install it on each computer as a trusted root (it is a public certificate, not a secret; compare the fingerprint before installing):
+
+| System | How |
+|---|---|
+| Windows (one PC) | Double-click the file → *Install Certificate* → *Local Machine* → *Place all certificates in the following store* → *Trusted Root Certification Authorities* |
+| Windows (all PCs) | Group Policy: *Computer Configuration → Policies → Windows Settings → Security Settings → Public Key Policies → Trusted Root Certification Authorities → Import* |
+| macOS | Open in Keychain Access → *System* keychain → double-click the certificate → *Trust* → *Always Trust* |
+| Firefox | *Settings → Privacy & Security → Certificates → View Certificates → Authorities → Import* (Firefox has its own store) |
+| Android / iOS | Copy the file to the device and install it as a CA certificate in the security settings |
+
+Notes:
+- The root certificate lives in the `abig_caddydata` volume. If that volume is deleted, Caddy creates a new root and every PC must trust the new one.
+  Keep the exported file with your backups.
+- Do **not** forward ports 80/443 from the internet to the server in this mode.
+
+---
+
+## 5. After installation: checks and first sign-in
+
+```bash
+docker compose --env-file .env.production ps        # db, app, worker, proxy: "healthy" (proxy: "running")
+curl -k https://<APP_DOMAIN>/api/health             # {"status":"ok"}
+curl -sI http://<APP_DOMAIN>/ | head -1             # 308: HTTP is redirected to HTTPS
+```
+
+Then, from a user's PC:
+
+1. Open `https://<APP_DOMAIN>` and sign in as the administrator with the temporary password; choose a new password.
+2. Recommended: turn on two-step verification for the administrator (*Account → Security*).
+3. *Administration*: create the companies (name, TIN and phone are required), the people, and their roles.
+4. *Administration → Email*: enter the mail server so notifications are sent. Until then they wait in a queue; nothing is lost.
+5. Set up backups (section 7) **before** entering real data.
+
+---
+
+## 6. Day-to-day management
+
+All commands are run in the application folder. To shorten them, add this alias once:
+
+```bash
+echo "alias dc='docker compose --env-file .env.production'" >> ~/.bashrc && source ~/.bashrc
+```
+
+| Task | Command |
+|---|---|
+| Status of every service | `dc ps` |
+| Is the site answering? | `curl -k https://<APP_DOMAIN>/api/health` |
+| Logs of a service | `dc logs --tail 200 app` (or `worker`, `proxy`, `db`); add `-f` to follow |
+| Worker problems | `dc logs worker \| grep "tick failed"` |
+| Restart one service | `dc restart app` |
+| Stop everything | `dc stop` |
+| Start everything | `dc up -d` |
+| Disk used by Docker | `docker system df` |
+| Add an administrator | `dc run --rm migrate node ops/bootstrap-admin.mjs email "Full Name"` (or in *Administration*) |
+| Money integrity check | `docker exec -i abig-db-1 psql -U postgres -d abig -At -F'\|' -f - < ops/verify-integrity.sql` (every count should be 0) |
+
+What happens on its own:
+- **After a reboot** Docker starts and every container comes back (`restart: unless-stopped`).
+- **Health checks**: the app is checked every 30 s (`/api/health`); the worker writes a heartbeat after every pass and is marked *unhealthy*
+  if it has not done so for 5 minutes (database lost, loop stuck).
+- **Logs** rotate at 5 × 20 MB per service, so they cannot fill the disk.
+- **Certificates** are renewed by Caddy.
+
+What to watch:
+- a service that stays `unhealthy` or keeps restarting in `dc ps`;
+- `tick failed` in the worker log (emails and scheduled jobs are not going out);
+- free disk space (`df -h`), especially if backups are kept on the same server.
+
+> **Never run `dc down -v`.** The `-v` deletes the volumes, including the database. A plain `dc down` is safe.
+
+---
+
+## 7. Backups and restore
+
+A backup is three things: the **database**, the **uploaded files**, and the **keys** in `.env.production`. The first two are made by
+`ops/backup.sh`; the keys are kept in the password vault (they are deliberately not in the backup).
+
+### 7.1 One-time setup
+
+**1. Let the host's backup tools reach the database, on the loopback interface only.** Create `docker-compose.override.yml` in the
+application folder (Compose reads it automatically; it is not part of the repository):
+
+```yaml
+# Loopback only: the database stays unreachable from the network. Never write "5432:5432".
+services:
+  db:
+    ports: ["127.0.0.1:5432:5432"]
+```
+
+```bash
+docker compose --env-file .env.production up -d db
+```
+
+**2. Install the tools and create the folders and keys.**
+
+```bash
+sudo apt-get install -y postgresql-client-18 gnupg
+sudo mkdir -p /var/backups/abig /etc/abig && sudo chmod 700 /var/backups/abig /etc/abig
+openssl rand -base64 32 | sudo tee /etc/abig/manifest.key >/dev/null && sudo chmod 600 /etc/abig/manifest.key   # copy it to the vault
+```
+
+Import the **public** GPG key of whoever may restore backups (`gpg --import backup-public.asc`); keep the private key **off** the server.
+
+**3. Test a backup by hand** (as root, because the storage volume belongs to root):
+
+```bash
+sudo MIGRATION_DATABASE_URL="postgresql://postgres:<POSTGRES_PASSWORD>@127.0.0.1:5432/abig" \
+     BACKUP_DIR=/var/backups/abig \
+     STORAGE_DIR=/var/lib/docker/volumes/abig_storage/_data \
+     BACKUP_GPG_RECIPIENT=<gpg key id> \
+     BACKUP_MANIFEST_KEY_FILE=/etc/abig/manifest.key \
+     /opt/abig-finance/ops/backup.sh
+```
+
+It must end with `Backup written: <stamp>`. Each run writes the database dump, an archive of the files, a manifest with row counts and
+checksums, its signature and a checksum list, and deletes backups older than 30 days (`BACKUP_KEEP_DAYS`).
+
+**4. Run it every night** with `sudo crontab -e` (one line):
+
+```cron
+0 2 * * * MIGRATION_DATABASE_URL="postgresql://postgres:<POSTGRES_PASSWORD>@127.0.0.1:5432/abig" BACKUP_DIR=/var/backups/abig STORAGE_DIR=/var/lib/docker/volumes/abig_storage/_data BACKUP_GPG_RECIPIENT=<key id> BACKUP_MANIFEST_KEY_FILE=/etc/abig/manifest.key /opt/abig-finance/ops/backup.sh >> /var/log/abig-backup.log 2>&1
+```
+
+**5. Copy `/var/backups/abig` off the server every day** (a network share, another server, cloud storage). A backup kept only on the same
+disk is lost with the disk. Example with `rsync` to another machine:
+
+```cron
+30 3 * * * rsync -a /var/backups/abig/ backup@backup-host:/srv/abig-backups/
+```
+
+### 7.2 Restore drill (monthly, and before go-live)
+
+Proves that the backups can actually be restored, into a scratch database that is dropped afterwards. Live data is not touched.
+
+```bash
+# decrypt the newest files first (on a machine with the private key), e.g.: gpg -o abig-db-<stamp>.dump -d abig-db-<stamp>.dump.gpg
+sudo ADMIN_DATABASE_URL="postgresql://postgres:<POSTGRES_PASSWORD>@127.0.0.1:5432/postgres" \
+     BACKUP_DIR=/var/backups/abig BACKUP_MANIFEST_KEY_FILE=/etc/abig/manifest.key \
+     /opt/abig-finance/ops/restore-drill.sh
+```
+
+### 7.3 Real restore
+
+A restore goes into a **new** database and a new files folder, never over the live one. Follow `docs/RECOVERY.md` §5–§6 step by step.
+
+---
+
+## 8. Updating to a new version
+
+Database changes (migrations) only go **forward**: there is no "undo". An update is therefore a short, planned outage with a **verified
+backup first**. Plan 15–30 minutes and tell the users.
+
+### 8.1 Before the update window
+
+1. Read the release notes: which migrations come with it and any special checks.
+2. Run the integrity check (section 6) and keep its output to compare afterwards.
+3. Make sure the last nightly backup succeeded and the latest restore drill passed.
+
+### 8.2 The update
+
+```bash
+cd /opt/abig-finance
+
+# 1. Stop the parts that write, so nothing changes during the update
+dc stop app worker
+
+# 2. Back up, and check the backup (section 7.1 step 3, then 7.2). Do not continue without it.
+
+# 3. Get the new version
+git fetch && git log --oneline HEAD..origin/main     # what is new
+git pull
+
+# 4. Build the new images
+dc build
+
+# 5. See which database changes will be applied (must match the release notes)
+dc run --rm migrate node ops/migrate.mjs --status
+
+# 6. Apply them; must end with "Database is up to date."
+dc run --rm migrate
+
+# 7. Start the new version
+dc up -d
+
+# 8. Check
+dc ps
+curl -k https://<APP_DOMAIN>/api/health
+```
+
+Then sign in and open *Administration*, a company, one payment request and the letters page. Run the integrity check and compare it with
+the output kept in 8.1.
+
+Two shortcuts **not** to take:
+- `dc up -d --build` as the update step: it migrates the database while the old version may still be serving users.
+- `ops/install-server.sh`: it is for first installations and refuses to update a database that has people in it, on purpose.
+
+### 8.3 If something goes wrong
+
+- **A migration fails (step 6):** it changes nothing; each migration runs in a transaction. Keep the site stopped, read the message, fix the
+  cause, and run step 6 again. Never edit a migration file or the `schema_migrations` table.
+- **The new version misbehaves after the migrations:** there is no down-migration. Either fix forward (a corrected release), or restore the
+  backup taken in step 2 into a new database and run the **previous** version of the code on it (`docs/RECOVERY.md`). The previous version
+  must never run against the new database.
+- **The build fails (step 4):** nothing has changed yet. `git checkout <previous commit>` and `dc up -d` brings back the old version.
+
+### 8.4 Keeping the server itself up to date
+
+- Ubuntu security updates: `sudo apt-get update && sudo apt-get upgrade` monthly, or enable `unattended-upgrades`. Reboot when asked; the
+  application starts by itself.
+- Base images (Node, PostgreSQL, Caddy) are pinned to exact versions in `Dockerfile` and `docker-compose.yml`. They change only through a
+  new release of the code, never silently.
+
+---
+
+## 9. Moving to a real domain later
+
+1. Create a DNS record pointing the name (for example `finance.company.com`) at the server's public address.
+2. Open ports 80 and 443 to the internet (the certificate authority must reach the server).
+3. In `.env.production`: `APP_DOMAIN=finance.company.com` and `TLS_MODE=public`.
+4. `dc up -d proxy worker` (the worker uses `APP_DOMAIN` for links in emails).
+5. Check `https://finance.company.com/api/health`. The installed root certificate can then be removed from the PCs.
+
+No data changes. Users simply use the new address.
+
+---
+
+## 10. Troubleshooting
+
+| Symptom | Likely cause and fix |
+|---|---|
+| Browser: "connection not private" | Internal mode and the root certificate is not trusted on this PC (section 4) |
+| Site does not open at all | `dc ps`: is `proxy` running? `dc logs proxy`. Firewall or ports 80/443 blocked between users and server |
+| Sign-in works but you are immediately signed out | The site was opened over `http://`, or a proxy in between strips HTTPS. Always use `https://` |
+| "Too many attempts" at sign-in | 5 wrong passwords lock the account for 15 minutes; an administrator can unlock it in *Administration* |
+| `app` unhealthy | `dc logs app`; usually the database is unreachable (`dc ps db`, `dc logs db`) |
+| `worker` unhealthy | `dc logs worker`; a database or mail problem. Emails are retried automatically, up to 8 times |
+| Emails not arriving | *Administration → Email*: check the settings and use the test button; then `dc logs worker` |
+| `migrate` exited with an error | `dc logs migrate`; read the message. Nothing was changed; fix the cause and `dc up -d` again |
+| Uploads refused | Files over 15 MB are refused by design |
+| Disk full | `docker system prune` removes unused images and build cache (never use `--volumes`); move old backups off the server |
+
+---
+
+## 11. Security checklist
+
+- [ ] `.env.production` is mode 600, saved in a password vault, and never copied into git or email.
+- [ ] Every secret was generated new for this server (not reused from development or testing).
+- [ ] Only ports 80 and 443 are open to users; the database has no published port (the backup override binds to `127.0.0.1` only).
+- [ ] Administrators use two-step verification.
+- [ ] Nightly backups run, are encrypted, are copied off the server, and a restore drill has passed.
+- [ ] No demo data or demo passwords on the server.
+- [ ] Ubuntu receives security updates.
+- [ ] Someone checks `dc ps` and the worker log regularly.
+
+---
+
+## 12. Reference: settings in `.env.production`
+
+| Setting | Required | Meaning |
+|---|---|---|
+| `APP_DOMAIN` | yes | The address users type, without `https://`: a domain or an IP address |
+| `TLS_MODE` | no | `public` (default): Let's Encrypt certificate for a real domain. `internal`: Caddy's own certificate (IP address or internal name) |
+| `POSTGRES_PASSWORD` | yes | Database superuser password (hex) |
+| `APP_DB_PASSWORD` | yes | Password of the website's database login `abig_app` (hex, 16+ characters) |
+| `AUTH_DB_PASSWORD` | yes | Password of the sign-in database login `abig_auth` (hex) |
+| `WORKER_DB_PASSWORD` | yes | Password of the worker's database login `abig_worker` (hex) |
+| `APP_ENCRYPTION_KEY` | yes | 32 random bytes, base64. Encrypts ID numbers, account numbers and two-step secrets. **Never lose or change it** |
+| `MAIL_ENCRYPTION_KEY` | yes | 32 random bytes, base64, different from the above. Encrypts the SMTP password saved in *Administration → Email* |
+| `SMTP_URL` | no | Mail server, e.g. `smtps://user:password@smtp.company.com:465`. Settings saved in *Administration → Email* take precedence |
+| `MAIL_FROM` | no | Sender of notification emails, e.g. `'ABIG PMS <no-reply@company.com>'` |
+| `BRAND_APP_NAME`, `BRAND_SHORT_NAME`, `BRAND_ORG_NAME`, `BRAND_ORG_ABBREVIATION` | no | Rename the application for another organization |
+| `BRAND_LOGO_FILE` | no | A logo file mounted into the app container |
+
+More detail: `docs/RECOVERY.md` (failed migrations and restores), `docs/EMERGENCY-PAPER-PROCEDURE.md` (working on paper while the system is down), `README.md` (business rules).
+
+---
+
+### Appendix: the ABGSRV33 installation (December 2026)
+
+| | |
+|---|---|
+| Server | ABGSRV33, Ubuntu 26.04 LTS, 3 CPU, 7.6 GB RAM |
+| Address | `https://172.16.32.33` (`TLS_MODE=internal`, no domain yet) |
+| Application folder | `/home/administrator/Documents/abig-finance-treasury-final` (git checkout of the GitHub repository, branch `production-readiness`) |
+| Root certificate for PCs | `/home/administrator/Documents/ABIG-PMS-root-certificate.crt`, SHA-256 `88:23:11:22:ED:63:D4:D4:1B:02:89:27:51:8D:72:F5:9F:D6:36:99:82:2B:53:2E:F8:BC:E8:4D:D6:05:93:A2` |
+| Backups | **Not yet configured** (section 7) |
+| Email | Not yet configured (*Administration → Email*) |
+
+The deployment fixes of 2 December 2026 (Caddyfile, security updates, image pins, worker health check, internal-certificate mode) and these
+guides are committed on the branch `production-readiness`. Until that branch is merged into `treasury-phase1` on GitHub, update with
+`git pull origin production-readiness`; afterwards switch with `git checkout treasury-phase1 && git pull` and update as in section 8.
+The Compose project is fixed as `abig`, so the folder could also be moved to `/opt/abig-finance` (stop the stack first) without losing data.

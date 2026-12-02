@@ -1,5 +1,5 @@
 // The branding of this deployment: the application's name and the organization that runs it. One place, read from the environment, so another
-// deployment changes it without editing the source (docs/INSTALLATION-AND-DEPLOYMENT-MANUAL.md, "Branding").
+// deployment changes it without editing the source (docs/PRODUCTION-INSTALL-AND-UPDATE.md, section 12).
 //
 // Branding is configuration, not data. It is not a company: the Companies module (legal names, abbreviations used in letter numbers, company
 // logos on letters and vouchers) is separate and never reads or changes it. Nothing here touches the database.

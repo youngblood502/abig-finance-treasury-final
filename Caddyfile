@@ -1,7 +1,26 @@
-# Automatic HTTPS. The proxy is the only thing exposed to the internet; it sets X-Forwarded-For, which the app uses for the sign-in log.
+# Automatic HTTPS. The proxy is the only thing exposed to the network; it sets X-Forwarded-For, which the app uses for the sign-in log.
+#
+# TLS_MODE (in .env.production) chooses where the certificate comes from:
+#   public    (default) APP_DOMAIN is a real DNS name reachable from the internet on ports 80 and 443; Let's Encrypt issues the certificate.
+#   internal  APP_DOMAIN is an internal IP address or name (no public domain yet). Caddy's own certificate authority issues it; browsers warn until
+#             its root certificate is installed on each computer (docs/PRODUCTION-INSTALL-AND-UPDATE.md, section 4).
+{
+	# Browsers send no server name when they connect to an IP address; this tells Caddy which certificate to give them.
+	default_sni {$APP_DOMAIN}
+}
+
+(tls-public) {
+}
+(tls-internal) {
+	tls internal
+}
+
 {$APP_DOMAIN} {
+	import tls-{$TLS_MODE:public}
 	encode zstd gzip
-	request_body { max_size 15MB }
+	request_body {
+		max_size 15MB
+	}
 	reverse_proxy app:3000 {
 		header_up X-Forwarded-For {remote_host}
 	}

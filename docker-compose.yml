@@ -1,9 +1,17 @@
 # One-server deployment: database, migrations, website, worker and an HTTPS proxy.
 #   cp .env.production.example .env.production   (fill it in)
 #   docker compose --env-file .env.production up -d --build
+# Fixed project name: the volumes (database, files, certificates) keep their names wherever this folder is.
+name: abig
+
+# Every service keeps at most 5 x 20 MB of logs, so the disk cannot fill with them.
+x-logging: &logging
+  logging: { driver: json-file, options: { max-size: "20m", max-file: "5" } }
+
 services:
   db:
-    image: postgres:18-alpine
+    <<: *logging
+    image: postgres:18.7-alpine3.24@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71   # pinned; update tag and digest together
     restart: unless-stopped
     environment: { POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}", POSTGRES_DB: abig }
     volumes: [dbdata:/var/lib/postgresql]   # from version 18 the image keeps its data in a versioned folder under this path
@@ -11,6 +19,7 @@ services:
     # Not published to the host: only the other services can reach it.
 
   migrate:
+    <<: *logging
     build: { context: ., target: tools }
     command: ["node", "ops/migrate.mjs"]
     restart: "no"
@@ -22,6 +31,7 @@ services:
       WORKER_DB_PASSWORD: ${WORKER_DB_PASSWORD}
 
   app:
+    <<: *logging
     build: { context: ., target: app }
     restart: unless-stopped
     depends_on: { migrate: { condition: service_completed_successfully } }
@@ -45,11 +55,14 @@ services:
     volumes: [storage:/data/storage]
 
   worker:
+    <<: *logging
     build: { context: ., target: tools }
     restart: unless-stopped
     depends_on: { migrate: { condition: service_completed_successfully } }
     environment:
       WORKER_DATABASE_URL: postgresql://abig_worker:${WORKER_DB_PASSWORD}@db:5432/abig
+      # Touched after every successful outbox pass; the health check below fails when it is older than 5 minutes (database lost, loop stuck).
+      WORKER_HEARTBEAT_FILE: /tmp/worker-heartbeat
       APP_URL: https://${APP_DOMAIN}
       # Reads the SMTP password an administrator saved under Administration > Email. Same value as the app's; the worker never gets APP_ENCRYPTION_KEY.
       MAIL_ENCRYPTION_KEY: ${MAIL_ENCRYPTION_KEY}
@@ -61,13 +74,15 @@ services:
       BRAND_SHORT_NAME: ${BRAND_SHORT_NAME:-}
       BRAND_ORG_NAME: ${BRAND_ORG_NAME:-}
       BRAND_ORG_ABBREVIATION: ${BRAND_ORG_ABBREVIATION:-}
+    healthcheck: { test: ["CMD-SHELL", "find /tmp/worker-heartbeat -mmin -5 | grep -q ."], interval: 60s, timeout: 5s, retries: 3, start_period: 60s }
 
   proxy:
-    image: caddy:2-alpine
+    <<: *logging
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0   # pinned; update tag and digest together
     restart: unless-stopped
-    depends_on: [app]
+    depends_on: { app: { condition: service_healthy } }
     ports: ["80:80", "443:443"]
-    environment: { APP_DOMAIN: "${APP_DOMAIN}" }
+    environment: { APP_DOMAIN: "${APP_DOMAIN}", TLS_MODE: "${TLS_MODE:-public}" }
     volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddydata:/data]
 
 volumes: { dbdata: {}, storage: {}, caddydata: {} }
