@@ -29,7 +29,7 @@ For the production server see `PRODUCTION-INSTALL-AND-UPDATE.md`; for how the co
 
 | Tool | Version | Notes |
 |---|---|---|
-| Node.js | 20.6 or newer (22 recommended) | <https://nodejs.org> or `nvm install 22` |
+| Node.js | 20.9 or newer (22 recommended; Next.js 16 needs 20.9) | <https://nodejs.org> or `nvm install 22` |
 | PostgreSQL | **18** exactly | The database rules are written and tested for 18. Windows: the EDB installer. Ubuntu: `sudo apt-get install postgresql-18`. macOS: Postgres.app or Homebrew |
 | Git | any | |
 | Editor | VS Code recommended | With the Tailwind CSS IntelliSense extension |
