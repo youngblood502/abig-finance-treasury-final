@@ -54,7 +54,7 @@ The business rules are described in `README.md`; the user's view is in `docs/USE
 | Layer | Choice |
 |---|---|
 | Language | TypeScript (strict) |
-| Web framework | Next.js 15 (App Router, React Server Components, Server Actions), React 19 |
+| Web framework | Next.js 16 (App Router, React Server Components, Server Actions; builds with Turbopack), React 19 |
 | Styling | Tailwind CSS 4, shadcn/ui-style components on Radix UI, lucide icons |
 | Database | PostgreSQL 18, accessed with `pg` (plain SQL); **no ORM at run time** |
 | Schema description | `prisma/schema.prisma`: documentation checked by a test; never used to generate or apply migrations |
