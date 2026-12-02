@@ -13,7 +13,7 @@
 #
 # It never loads demo data and never prints a secret except the administrator's temporary password (once). It changes nothing on a running
 # installation, and refuses to apply new migrations to a database that already has people: that is an update, which needs a verified backup first
-# (docs/INSTALLATION-AND-DEPLOYMENT-MANUAL.md §15).
+# (docs/PRODUCTION-INSTALL-AND-UPDATE.md §8).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -81,7 +81,7 @@ if [ -f "$ENV_FILE" ] && [ "$(health app)" = healthy ]; then
   ok "PMS is already installed and running here: nothing was changed."
   dc ps
   echo
-  echo "    To update it, follow docs/INSTALLATION-AND-DEPLOYMENT-MANUAL.md §15 (a verified backup comes first)."
+  echo "    To update it, follow docs/PRODUCTION-INSTALL-AND-UPDATE.md §8 (a verified backup comes first)."
   exit 0
 fi
 
@@ -96,9 +96,11 @@ else
     die "$ENV_FILE is missing, but this server already has a PMS database (volume ${project}_dbdata). New passwords would not open it.
     Put the original $ENV_FILE back from your password vault, then run this again. (The database is left untouched.)"
   fi
-  ask APP_DOMAIN "Web address of the site, without https:// (e.g. finance.yourcompany.com)"
+  ask APP_DOMAIN "Web address of the site, without https:// (e.g. finance.yourcompany.com, or the server's IP address if there is no domain yet)"
   APP_DOMAIN=${APP_DOMAIN#https://}; APP_DOMAIN=${APP_DOMAIN#http://}; APP_DOMAIN=${APP_DOMAIN%%/*}; APP_DOMAIN=$(printf '%s' "$APP_DOMAIN" | tr '[:upper:]' '[:lower:]')
   [[ "$APP_DOMAIN" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || die "'$APP_DOMAIN' is not a host name like finance.example.com."
+  # An IP address or a name without a public DNS entry cannot get a Let's Encrypt certificate: Caddy issues its own (TLS_MODE=internal).
+  if [ -z "${TLS_MODE:-}" ]; then if [[ "$APP_DOMAIN" =~ ^[0-9.]+$ ]]; then TLS_MODE=internal; else TLS_MODE=public; fi; fi
   ask ADMIN_EMAIL "First administrator's email address"
   [[ "$ADMIN_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || die "'$ADMIN_EMAIL' is not an email address."
   ask ADMIN_NAME "First administrator's full name"
@@ -119,6 +121,7 @@ else
   {
     echo "# Created by ops/install-server.sh on $(date -u +%Y-%m-%dT%H:%MZ). Never commit this file. Keep a copy in your password vault."
     echo "APP_DOMAIN=$APP_DOMAIN"
+    echo "TLS_MODE=$TLS_MODE"
     echo
     echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
     echo "APP_DB_PASSWORD=$(openssl rand -hex 24)"
@@ -183,7 +186,7 @@ status=$(dc run --rm -T migrate node ops/migrate.mjs --status) || die "could not
 pending=$(printf '%s\n' "$status" | grep -c '^pending' || true)
 if [ "$pending" -gt 0 ] && [ "${people:-0}" -gt 0 ]; then
   die "this database already has ${people} people and ${pending} new migration(s). That is an update, not an installation:
-    follow docs/INSTALLATION-AND-DEPLOYMENT-MANUAL.md §15 (backup first). Nothing was changed."
+    follow docs/PRODUCTION-INSTALL-AND-UPDATE.md §8 (backup first). Nothing was changed."
 fi
 dc run --rm -T migrate || die "the migrations stopped; nothing of the failed one was applied. See the messages above and the manual §18.3."
 ok "database is up to date ($(printf '%s\n' "$status" | grep -c '^\(applied\|pending\)') migrations)"
@@ -233,10 +236,10 @@ cat <<EOF
  Sign in with the administrator's email and temporary password and choose a new password. Two-step verification is optional
  (account menu, Two-step sign-in); administrators are encouraged to turn it on.
 
- Still to do (manual: docs/INSTALLATION-AND-DEPLOYMENT-MANUAL.md):
+ Still to do (guide: docs/PRODUCTION-INSTALL-AND-UPDATE.md):
   - Keep $ENV_FILE in your password vault.
   - Administration: companies, people, roles. Mail: Administration > Email > send a test.
-  - Backups before go-live: §16. Security checklist: §19.
+  - Backups before go-live: §7. Security checklist: §11.
 
  Everyday commands (run in $(pwd)):
   status    ${SUDO}docker compose --env-file $ENV_FILE ps

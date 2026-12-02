@@ -1,13 +1,15 @@
 # Payment Management System (PMS)
 
 Payment approval and corporate treasury, configured in this deployment for the ABIG group of companies (branding: `src/lib/branding.ts`,
-set with `BRAND_*` environment variables; see docs/INSTALLATION-AND-DEPLOYMENT-MANUAL.md §6.5): shared bank accounts with live balances, payment
+set with `BRAND_*` environment variables; see docs/PRODUCTION-INSTALL-AND-UPDATE.md §12): shared bank accounts with live balances, payment
 requests that lock the money when they are submitted, and a strict three-step approval (Accountant, Finance Manager, Owner)
 that pays by debiting the account. Next.js + TypeScript on PostgreSQL. The rules that protect money live in the database,
 so the screens, the API and any future tool all obey them.
 
 ## Run it
-See `docs/TEST-GUIDE.md` for a step-by-step local setup with demo data, and `docs/OPERATIONS.md` for deployment, backups and upgrades.
+**Guides (Markdown and PDF in `docs/`):** `PRODUCTION-INSTALL-AND-UPDATE` (install, run, back up and update the production server), `DEVELOPMENT-SETUP` (a developer's computer, demo data, tests), `DEVELOPER-GUIDE` (architecture, code layout, conventions, migrations).
+
+See `docs/DEVELOPMENT-SETUP.md` for a local setup with demo data (manual test scenarios: `docs/TEST-GUIDE.md`), and `docs/PRODUCTION-INSTALL-AND-UPDATE.md` for deployment, backups and upgrades.
 Short version: `npm install`, set `.env` (see `.env.example`), `npm run migrate`, `npm run db:seed`, `npm run db:demo`, `npm run demo:passwords`, `npm run dev`. `npm test` runs the database and unit tests on their own disposable PostgreSQL server: run `npm run testdb:init` once and `npm run testdb:start` before testing (see docs/TEST-GUIDE.md, "Automated tests").
 
 ## The screens
@@ -50,7 +52,8 @@ ETB only; the TIN format check (loose until Finance confirms); whether Owners sh
 ## What was verified, and what was not
 - **Run and passing:** 298 automated tests (run on PostgreSQL 18, the only supported version, against a separate throw-away server): database rules (reservation, debit, available balance, shortfall, minimum buffer, status rules, separation of duties, role limits, shared accounts, administration), two people acting at the same moment, the money integrity checks including deliberate tampering, access rules per role, email delivery, the migration runner, password and one-time-code code. The app type-checks and builds.
 - **Pages exercised over HTTP** (development mode, as each role: Accountant, Finance Manager, Owner, Administrator, group reporting, an unrelated company): every page and CSV download loaded, people without access were redirected with a reason, and the figures matched the database.
-- **Not verified:** form submissions through a browser (the server actions behind the buttons compile and their database calls are tested, but were not clicked), how the screens look and feel in a real browser, production-mode sign-in with two-step verification after these changes (that code was not changed), the Docker files, behaviour under load, email against a real provider.
+- **Not verified:** form submissions through a browser (the server actions behind the buttons compile and their database calls are tested, but were not clicked), how the screens look and feel in a real browser, production-mode sign-in with two-step verification after these changes (that code was not changed), behaviour under load, email against a real provider.
+- **Docker Compose verified end to end** (2 December 2026, Docker 29.1, on Ubuntu 26.04 with `APP_DOMAIN=localhost`): images build, migrations apply to an empty database and are idempotent on restart, app and worker report healthy, Caddy serves HTTPS and redirects HTTP, rejects bodies over 15 MB, sign-in works through the proxy with a `__Host-`, Secure, HttpOnly session cookie, data survives `down`/`up`.
 - **Not built:** bank connection and automatic reconciliation, account-number encryption (only the last four digits are kept), malware scanning of uploads, in-app notifications (email only), single sign-on, scheduled and recurring payments (the status and permissions exist), reversing an authenticated payment.
 - **Left in the database, unused:** the previous treasury engine's tables and functions (per-instalment reservations, payment ledger, forecasts, snapshots, owner approvals). A later migration can remove them once you are sure no history is needed.
 

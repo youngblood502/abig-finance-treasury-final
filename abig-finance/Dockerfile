@@ -1,5 +1,8 @@
 # Three images from one file:  app (the website), tools (worker and migrations).
-FROM node:22-alpine AS deps
+# The base image is pinned by version and digest so a rebuild gives the same image. To update: pick the new tag on Docker Hub and replace both parts.
+ARG NODE_IMAGE=node:22.23.5-alpine3.24@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+
+FROM ${NODE_IMAGE} AS deps
 WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
@@ -9,7 +12,7 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build && npm prune --omit=dev --ignore-scripts
 
-FROM node:22-alpine AS app
+FROM ${NODE_IMAGE} AS app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 WORKDIR /app
 RUN addgroup -S abig && adduser -S abig -G abig && mkdir -p /data/storage && chown abig:abig /data/storage
@@ -21,7 +24,7 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD wget -qO- http://127.0.0.1:3000/api/health || exit 1
 CMD ["node", "server.js"]
 
-FROM node:22-alpine AS tools
+FROM ${NODE_IMAGE} AS tools
 ENV NODE_ENV=production
 WORKDIR /app
 RUN addgroup -S abig && adduser -S abig -G abig
