@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // One-step DEVELOPMENT setup of the Payment Management System (PMS) on a developer's PC (Windows, Linux or macOS). Never for a server: use ops/install-server.sh there.
 //
-//   cd abig-finance
+//   cd <application folder>   (the root of a clone of the app repository, or abig-finance/ in the parent working repository)
 //   node ops/setup-dev.mjs
 //
 // Needs Node.js 20.6+ (22 recommended) and a local PostgreSQL 18 server (and its postgres password). It installs the packages if needed, creates
