@@ -58,7 +58,6 @@ so they hold whatever happens in the web layer.
 | CPU / memory | 2 CPU, 4 GB RAM | 4 GB+ recommended; the image build is the heaviest moment |
 | Disk | 20 GB free | Plus room for backups and growth of uploaded files |
 | Software | Docker Engine with the Compose plugin, `git`, `curl`, `openssl` | The installer offers to install what is missing |
-| Backups | `pg_dump`/`psql` **18** on the host, `gpg` | `sudo apt-get install postgresql-client-18 gnupg` |
 | Network | Ports 80 and 443 reachable by the users | For a public domain, also reachable from the internet (certificate issuance) |
 | Time | Correct clock (NTP) | Sessions, one-time codes and audit times depend on it |
 
@@ -243,76 +242,84 @@ What to watch:
 
 ## 7. Backups and restore
 
-A backup is three things: the **database**, the **uploaded files**, and the **keys** in `.env.production`. The first two are made by
-`ops/backup.sh`; the keys are kept in the password vault (they are deliberately not in the backup).
+A backup is three things: the **database**, the **uploaded files**, and the **keys** in `.env.production`. The first two are made every night
+by the `backup` service; the keys are kept in the password vault (they are deliberately not in the backup).
 
-### 7.1 One-time setup
+### 7.1 How it works
 
-**1. Let the host's backup tools reach the database, on the loopback interface only.** Create `docker-compose.override.yml` in the
-application folder (Compose reads it automatically; it is not part of the repository):
+The `backup` service in `docker-compose.yml` (profile `backup`, so a normal `up` never starts it) runs inside the Compose network:
 
-```yaml
-# Loopback only: the database stays unreachable from the network. Never write "5432:5432".
-services:
-  db:
-    ports: ["127.0.0.1:5432:5432"]
-```
+1. `ops/backup.sh`: a consistent database dump, an archive of the uploaded files, a **manifest** (row counts and checksums of every table,
+   safeguards, sequences, every file with its SHA-256, integrity checks) signed with a secret key, and a checksum list. Backups older than
+   `BACKUP_KEEP_DAYS` (30) are deleted.
+2. `ops/restore-drill.sh` on that backup: restores it into a scratch database, compares everything with the manifest, runs the money
+   integrity checks, drops the scratch database. Live data is not touched.
+3. Writes the result to `LAST-RESULT` in the backup folder: `ok <stamp> drill-passed warnings=0`, or `FAILED <time> <reason>`.
 
-```bash
-docker compose --env-file .env.production up -d db
-```
+The database keeps no published port, nothing runs as root on the host, and the backup files belong to the administrator user.
 
-**2. Install the tools and create the folders and keys.**
+### 7.2 One-time setup
 
 ```bash
-sudo apt-get install -y postgresql-client-18 gnupg
-sudo mkdir -p /var/backups/abig /etc/abig && sudo chmod 700 /var/backups/abig /etc/abig
-openssl rand -base64 32 | sudo tee /etc/abig/manifest.key >/dev/null && sudo chmod 600 /etc/abig/manifest.key   # copy it to the vault
+mkdir -p ~/abig-backups ~/.config/abig-backup-keys && chmod 700 ~/abig-backups ~/.config/abig-backup-keys
+(umask 077; openssl rand -base64 32 > ~/.config/abig-backup-keys/manifest.key)     # copy it to the password vault
 ```
 
-Import the **public** GPG key of whoever may restore backups (`gpg --import backup-public.asc`); keep the private key **off** the server.
+Add to `.env.production`:
 
-**3. Test a backup by hand** (as root, because the storage volume belongs to root):
+```ini
+BACKUP_HOST_DIR=/home/<user>/abig-backups
+BACKUP_KEYS_DIR=/home/<user>/.config/abig-backup-keys
+BACKUP_UID=1000          # id -u
+BACKUP_GID=1000          # id -g
+BACKUP_KEEP_DAYS=30
+```
+
+Run it once by hand and check the result:
 
 ```bash
-sudo MIGRATION_DATABASE_URL="postgresql://postgres:<POSTGRES_PASSWORD>@127.0.0.1:5432/abig" \
-     BACKUP_DIR=/var/backups/abig \
-     STORAGE_DIR=/var/lib/docker/volumes/abig_storage/_data \
-     BACKUP_GPG_RECIPIENT=<gpg key id> \
-     BACKUP_MANIFEST_KEY_FILE=/etc/abig/manifest.key \
-     /opt/abig-finance/ops/backup.sh
+docker compose --env-file .env.production --profile backup run --rm backup
+cat ~/abig-backups/LAST-RESULT          # ok <stamp> drill-passed warnings=0
 ```
 
-It must end with `Backup written: <stamp>`. Each run writes the database dump, an archive of the files, a manifest with row counts and
-checksums, its signature and a checksum list, and deletes backups older than 30 days (`BACKUP_KEEP_DAYS`).
-
-**4. Run it every night** with `sudo crontab -e` (one line):
+Schedule it every night at 02:00 (`crontab -e` as the administrator user, who is in the `docker` group; no sudo needed):
 
 ```cron
-0 2 * * * MIGRATION_DATABASE_URL="postgresql://postgres:<POSTGRES_PASSWORD>@127.0.0.1:5432/abig" BACKUP_DIR=/var/backups/abig STORAGE_DIR=/var/lib/docker/volumes/abig_storage/_data BACKUP_GPG_RECIPIENT=<key id> BACKUP_MANIFEST_KEY_FILE=/etc/abig/manifest.key /opt/abig-finance/ops/backup.sh >> /var/log/abig-backup.log 2>&1
+0 2 * * * cd /opt/abig-finance && /usr/bin/docker compose --env-file .env.production --profile backup run --rm backup >> /home/<user>/abig-backups/backup.log 2>&1
 ```
 
-**5. Copy `/var/backups/abig` off the server every day** (a network share, another server, cloud storage). A backup kept only on the same
-disk is lost with the disk. Example with `rsync` to another machine:
+### 7.3 Checking the backups
+
+- `cat ~/abig-backups/LAST-RESULT` must start with `ok` and show last night's date. Check it at least weekly.
+- `tail -50 ~/abig-backups/backup.log` shows the details of each run.
+- `warnings=` above 0: the backup is complete, but an integrity check or a missing file needs attention (`docs/RECOVERY.md` §7).
+
+### 7.4 Copy the backups off the server
+
+A backup kept only on the same disk is lost with the disk. Copy `~/abig-backups` to another machine or a network share every day, for
+example with `rsync` after the backup (another crontab line):
 
 ```cron
-30 3 * * * rsync -a /var/backups/abig/ backup@backup-host:/srv/abig-backups/
+30 2 * * * rsync -a --delete ~/abig-backups/ backup@backup-host:/srv/abig-backups/
 ```
 
-### 7.2 Restore drill (monthly, and before go-live)
+Or mount a network share and copy to it. Before backups leave the server, **encrypt them**: put the **public** GPG key of whoever may restore
+backups at `~/.config/abig-backup-keys/backup-public.asc`. From the next run the dump and the files archive are encrypted to it
+(`LAST-RESULT` then says `encrypted`). The private key must never be on the server; because the server cannot decrypt, the nightly drill is
+skipped for encrypted backups, and the drill is then run monthly on the machine that holds the private key (decrypt the newest
+`.gpg` files into a folder, then `ADMIN_DATABASE_URL=… BACKUP_DIR=… BACKUP_MANIFEST_KEY_FILE=… ops/restore-drill.sh` against any PostgreSQL 18
+server that has run the migrations once).
 
-Proves that the backups can actually be restored, into a scratch database that is dropped afterwards. Live data is not touched.
+### 7.5 Backup before an update
 
-```bash
-# decrypt the newest files first (on a machine with the private key), e.g.: gpg -o abig-db-<stamp>.dump -d abig-db-<stamp>.dump.gpg
-sudo ADMIN_DATABASE_URL="postgresql://postgres:<POSTGRES_PASSWORD>@127.0.0.1:5432/postgres" \
-     BACKUP_DIR=/var/backups/abig BACKUP_MANIFEST_KEY_FILE=/etc/abig/manifest.key \
-     /opt/abig-finance/ops/restore-drill.sh
-```
+Section 8 asks for a verified backup with the app stopped. With `app` and `worker` stopped, run the backup service by hand; continue only if
+`LAST-RESULT` says `ok` with the new stamp.
 
-### 7.3 Real restore
+### 7.6 Real restore
 
 A restore goes into a **new** database and a new files folder, never over the live one. Follow `docs/RECOVERY.md` §5–§6 step by step.
+The keys from the vault (`.env.production`, `manifest.key`) are needed: without `APP_ENCRYPTION_KEY` the encrypted fields of a restored
+database cannot be read.
 
 ---
 
@@ -335,7 +342,8 @@ cd /opt/abig-finance
 # 1. Stop the parts that write, so nothing changes during the update
 dc stop app worker
 
-# 2. Back up, and check the backup (section 7.1 step 3, then 7.2). Do not continue without it.
+# 2. Back up and verify (the backup also runs the restore drill). Do not continue unless LAST-RESULT says ok.
+dc --profile backup run --rm backup && cat ~/abig-backups/LAST-RESULT
 
 # 3. Get the new version
 git fetch && git log --oneline HEAD..origin/main     # what is new
@@ -441,6 +449,10 @@ No data changes. Users simply use the new address.
 | `MAIL_FROM` | no | Sender of notification emails, e.g. `'ABIG PMS <no-reply@company.com>'` |
 | `BRAND_APP_NAME`, `BRAND_SHORT_NAME`, `BRAND_ORG_NAME`, `BRAND_ORG_ABBREVIATION` | no | Rename the application for another organization |
 | `BRAND_LOGO_FILE` | no | A logo file mounted into the app container |
+| `BACKUP_HOST_DIR` | for backups | Folder on the host that receives the backups (section 7) |
+| `BACKUP_KEYS_DIR` | for backups | Folder with `manifest.key` (required) and optionally `backup-public.asc` (encryption) |
+| `BACKUP_UID`, `BACKUP_GID` | for backups | Owner of the backup files (`id -u`, `id -g` of the administrator user) |
+| `BACKUP_KEEP_DAYS` | no | How many days of backups are kept (default 30) |
 
 More detail: `docs/RECOVERY.md` (failed migrations and restores), `docs/EMERGENCY-PAPER-PROCEDURE.md` (working on paper while the system is down), `README.md` (business rules).
 
@@ -454,7 +466,7 @@ More detail: `docs/RECOVERY.md` (failed migrations and restores), `docs/EMERGENC
 | Address | `https://172.16.32.33` (`TLS_MODE=internal`, no domain yet) |
 | Application folder | `/home/administrator/Documents/abig-finance-treasury-final` (git checkout of the GitHub repository, branch `production-readiness`) |
 | Root certificate for PCs | `/home/administrator/Documents/ABIG-PMS-root-certificate.crt`, SHA-256 `88:23:11:22:ED:63:D4:D4:1B:02:89:27:51:8D:72:F5:9F:D6:36:99:82:2B:53:2E:F8:BC:E8:4D:D6:05:93:A2` |
-| Backups | **Not yet configured** (section 7) |
+| Backups | Nightly at 02:00 (administrator's crontab) into `/home/administrator/abig-backups`, restore drill after each run, 30 days kept. Manifest key: `/home/administrator/.config/abig-backup-keys/manifest.key` (**copy to the vault**). Off-server copy and encryption: **not yet set up** (section 7.4) |
 | Email | Not yet configured (*Administration → Email*) |
 
 The deployment fixes of 2 December 2026 (Caddyfile, security updates, image pins, worker health check, internal-certificate mode) and these
