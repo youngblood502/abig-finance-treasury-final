@@ -390,9 +390,9 @@
     "semantic_hash": ""
   },
   "abig-finance/tests/mail.test.ts": {
-    "mtime": 1794231285.2446918,
-    "seen": 1794231538.0159702,
-    "ast_hash": "734e729cc82227a2ebcc8e8cf5c17aea",
+    "mtime": 1796188453.3327734,
+    "seen": 1796188561.7013218,
+    "ast_hash": "c49640573d2491c6a1e711fb9d8725f0",
     "semantic_hash": ""
   },
   "abig-finance/tests/ops.test.ts": {
@@ -2574,21 +2574,21 @@
     "semantic_hash": ""
   },
   "abig-finance/docs/INSTALLATION-AND-DEPLOYMENT-MANUAL.md": {
-    "mtime": 1796110356.9300566,
-    "seen": 1796111135.0167572,
-    "ast_hash": "8827f741616f7a7ace8fd07a9a60fe37",
+    "mtime": 1796188453.2525537,
+    "seen": 1796188561.7033234,
+    "ast_hash": "b99eb1941760c9128701c36b10573036",
     "semantic_hash": ""
   },
   "abig-finance/ops/install-server.sh": {
-    "mtime": 1796110356.9460518,
-    "seen": 1796111135.0167572,
-    "ast_hash": "179c3ef7fa0d4631da0f686eefb73754",
+    "mtime": 1796188453.2546484,
+    "seen": 1796188561.6983242,
+    "ast_hash": "dfeaf8dcef3867395219ff51e8249829",
     "semantic_hash": ""
   },
   "abig-finance/ops/setup-dev.mjs": {
-    "mtime": 1796110356.9471476,
-    "seen": 1796111135.0167572,
-    "ast_hash": "a3792330cb953846553d0c5091808fea",
+    "mtime": 1796188453.2546484,
+    "seen": 1796188561.6983242,
+    "ast_hash": "a590a5ec36ca72a363216674258e39c2",
     "semantic_hash": ""
   },
   "abig-finance/src/app/branding/logo/route.ts": {
@@ -2616,9 +2616,9 @@
     "semantic_hash": ""
   },
   "abig-finance/docs/USER-MANUAL.md": {
-    "mtime": 1796110417.0407743,
-    "seen": 1796111135.0167572,
-    "ast_hash": "e123df3bb484cc441482a143bec95fa5",
+    "mtime": 1796114978.005269,
+    "seen": 1796188561.7033234,
+    "ast_hash": "2e77bddae852cdea3c8cd84a7e26577b",
     "semantic_hash": ""
   },
   "abig-finance/docs/images/user-manual/SHOTLIST.md": {
@@ -2628,9 +2628,9 @@
     "semantic_hash": ""
   },
   "abig-finance/docs/USER-MANUAL.pdf": {
-    "mtime": 1796108800.8947282,
-    "seen": 1796111135.0167572,
-    "ast_hash": "97d38ae95d3a2211c818c01aa30ce452",
+    "mtime": 1796114883.936368,
+    "seen": 1796188561.7033234,
+    "ast_hash": "1239005dce17e78d12d5e97f6788ab3f",
     "semantic_hash": ""
   },
   "abig-finance/docs/images/user-manual/s01-sign-in.png": {

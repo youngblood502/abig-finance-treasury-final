@@ -1,17 +1,17 @@
-# Graph Report - abig-finance-treasury  (2026-12-01)
+# Graph Report - abig-finance-treasury  (2026-12-02)
 
 ## Corpus Check
-- 399 files · ~602,762 words
+- 399 files · ~603,103 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 16 file(s) not represented in the graph (top: (none) 6, .example 3, .css 3)
+- Unclassified: 17 file(s) not represented in the graph (top: (none) 7, .example 3, .css 3)
 
 ## Summary
-- 4139 nodes · 12946 edges · 178 communities (147 shown, 31 thin omitted)
+- 4139 nodes · 12947 edges · 179 communities (148 shown, 31 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 278 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `2de9bca6`
+- Built from commit: `9e97ff02`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -178,6 +178,7 @@
 - SHOTLIST.md
 - smtp-server
 - @types/pdfkit@^0.13.9
+- one-time-destinations.test.ts
 - next.config.ts
 
 ## God Nodes (most connected - your core abstractions)
@@ -212,7 +213,7 @@
 - **Treasury refactor migrations applied together** — abig_finance_docs_treasury_refactor_migration_treasury_refactor, abig_finance_docs_treasury_refactor_migration_bank_balance_updates, abig_finance_docs_treasury_refactor_migration_request_reservation, abig_finance_docs_treasury_refactor_migration_approvals, abig_finance_docs_treasury_refactor_migration_rbac_admin [EXTRACTED 1.00]
 - **Database-level safeguards** — abig_finance_readme_database_enforced_rules, abig_finance_docs_operations_row_level_security, abig_finance_docs_operations_credentials_database_role, abig_finance_docs_operations_immutable_history_tables [INFERRED 0.85]
 
-## Communities (178 total, 31 thin omitted)
+## Communities (179 total, 31 thin omitted)
 
 ### Community 0 - "generate.mjs"
 Cohesion: 0.14
@@ -331,8 +332,8 @@ Cohesion: 0.09
 Nodes (23): dependencies, class-variance-authority@^0.7.1, exceljs@^4.4.0, @fontsource/noto-serif-ethiopic@5.3.0, lucide-react@^1.69.0, next@^15.2.0, nodemailer@^10.1.1, pg@^8.13.0 (+15 more)
 
 ### Community 29 - "destinations.test.ts"
-Cohesion: 0.07
-Nodes (32): blindIndex(), normalizeIdNumber(), protectIdNumber(), revealIdNumber(), count(), env, Fields, Redirected (+24 more)
+Cohesion: 0.08
+Nodes (22): blindIndex(), normalizeIdNumber(), protectIdNumber(), revealIdNumber(), count(), env, Fields, Redirected (+14 more)
 
 ### Community 30 - "Compose Proxy Service"
 Cohesion: 0.25
@@ -371,8 +372,8 @@ Cohesion: 0.12
 Nodes (16): 10. Emergency payments (O9, U1, U5, IC2–IC6, IC11), 11. Company activation and setup (CA4, CA1; built in Phase 1), 1. Debit timing (installment level, every payment method), 2. Internal transfer: atomic debit and credit, 3. Incoming in transit (destination side), 4. Idempotency and duplicates, 5. Concurrent executions, 6. Partial execution and remaining balances (+8 more)
 
 ### Community 43 - "helpers.ts"
-Cohesion: 0.06
-Nodes (79): Phase 7 — Internal transfers and reporting separation, MY_COMPANIES_SQL, Tx, auditRows(), cashRows(), member(), outstandingRows(), paymentRows() (+71 more)
+Cohesion: 0.07
+Nodes (72): Phase 7 — Internal transfers and reporting separation, MY_COMPANIES_SQL, Tx, auditRows(), cashRows(), member(), outstandingRows(), paymentRows() (+64 more)
 
 ### Community 48 - "Deliverable 5: Test plan"
 Cohesion: 0.09
@@ -802,25 +803,29 @@ Nodes (4): 15.1 Installments, 15.2 Scheduled requests, 15.3 Recurring payments, 
 Cohesion: 0.50
 Nodes (4): 21.1 Tax, 21.2 Email, 21.3 System, 21. Other administration settings
 
+### Community 177 - "one-time-destinations.test.ts"
+Cohesion: 0.16
+Nodes (17): state(), args(), change(), correct(), enter(), FULL, money(), NEW (+9 more)
+
 ## Knowledge Gaps
-- **19 isolated node(s):** `RFC-6238`, `Finance Manager role`, `Owner role`, `Stale version refusal`, `ABIG Corporate Treasury Requirement` (+14 more)
+- **19 isolated node(s):** `RFC-6238`, `/api/health`, `Money integrity check (ops/verify-integrity.sql)`, `Migration runner (ops/migrate.mjs)`, `Local test copy setup` (+14 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1249 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **31 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `pg` connect `helpers.ts` to `migrate.mjs`, `company-logos.test.ts`, `vendor-bank-accounts.test.ts`, `devDependencies`, `app/page.tsx`, `S_HAWASSA`, `actAs`, `transfer-letters.test.ts`, `auth.ts`, `company-repair.test.ts`, `preview-dev.mjs`, `dependencies`, `destinations.test.ts`, `test-db.mjs`, `format.ts`, `currentUserId`, `mk`, `integritySql`, `tax.ts`, `destinations.e2e.ts`, `overview/page.tsx`, `rows`, `company-onboarding.e2e.ts`, `company-setup-integrity.test.ts`, `prisma-schema.test.ts`, `account-activation.test.ts`, `weekly-treasury.test.ts`, `company-setup-integrity.test.ts`, `destination-search.test.ts`, `letter-templates.e2e.ts`?**
-  _High betweenness centrality (0.044) - this node is a cross-community bridge._
-- **What connects `RFC-6238`, `Finance Manager role`, `Owner role` to the rest of the system?**
+- **Why does `rows()` connect `rows` to `company-logos.test.ts`, `vendor-bank-accounts.test.ts`, `app/page.tsx`, `S_HAWASSA`, `actAs`, `transfer-letters.test.ts`, `company-repair.test.ts`, `destinations.test.ts`, `helpers.ts`, `one-time-destinations.test.ts`, `mk`, `integritySql`, `destinations.e2e.ts`, `overview/page.tsx`, `company-onboarding.e2e.ts`, `company-setup-integrity.test.ts`, `prisma-schema.test.ts`, `account-activation.test.ts`, `weekly-treasury.test.ts`, `Deliverable 2: Technical implementation plan`, `company-setup-integrity.test.ts`, `destination-search.test.ts`, `letter-templates.e2e.ts`?**
+  _High betweenness centrality (0.039) - this node is a cross-community bridge._
+- **What connects `RFC-6238`, `/api/health`, `Money integrity check (ops/verify-integrity.sql)` to the rest of the system?**
   _19 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `generate.mjs` be split into smaller, more focused modules?**
   _Cohesion score 0.1422924901185771 - nodes in this community are weakly interconnected._
-- **Why does `Payment Management System (PMS): Installation and Deployment Manual` connect `ABIG-PMS Installation and Deployment Manual` to `3. Repository setup and installation (development)`, `6. Environment variables`, `15. Updating the application safely`, `17. Restoration`, `Bank transfer letters (01 §8–§11, 02 Phase 6)`, `13. File storage and permissions`, `11. Ubuntu Server deployment`, `16. Backups`, `2. Required software and dependencies`, `8. Database initialization and migrations`, `migrate`, `18. Troubleshooting`?**
-  _High betweenness centrality (0.044) - this node is a cross-community bridge._
+- **Why does `pg` connect `helpers.ts` to `migrate.mjs`, `company-logos.test.ts`, `vendor-bank-accounts.test.ts`, `devDependencies`, `app/page.tsx`, `S_HAWASSA`, `actAs`, `transfer-letters.test.ts`, `auth.ts`, `company-repair.test.ts`, `preview-dev.mjs`, `dependencies`, `destinations.test.ts`, `one-time-destinations.test.ts`, `test-db.mjs`, `format.ts`, `currentUserId`, `mk`, `integritySql`, `tax.ts`, `destinations.e2e.ts`, `overview/page.tsx`, `rows`, `company-onboarding.e2e.ts`, `company-setup-integrity.test.ts`, `prisma-schema.test.ts`, `account-activation.test.ts`, `weekly-treasury.test.ts`, `company-setup-integrity.test.ts`, `destination-search.test.ts`, `letter-templates.e2e.ts`?**
+  _High betweenness centrality (0.035) - this node is a cross-community bridge._
 - **Should `20261124000000_company_activation_corrections/migration.sql` be split into smaller, more focused modules?**
   _Cohesion score 0.09090909090909091 - nodes in this community are weakly interconnected._
-- **Why does `migrate()` connect `migrate` to `company-logos.test.ts`, `15. Updating the application safely`, `6. Environment variables`, `18. Troubleshooting`?**
-  _High betweenness centrality (0.043) - this node is a cross-community bridge._
+- **Why does `setupDb()` connect `helpers.ts` to `company-logos.test.ts`, `vendor-bank-accounts.test.ts`, `app/page.tsx`, `S_HAWASSA`, `actAs`, `transfer-letters.test.ts`, `company-repair.test.ts`, `preview-dev.mjs`, `destinations.test.ts`, `Deliverable 5: Test plan`, `one-time-destinations.test.ts`, `mk`, `integritySql`, `tax.ts`, `overview/page.tsx`, `rows`, `company-onboarding.e2e.ts`, `company-setup-integrity.test.ts`, `prisma-schema.test.ts`, `account-activation.test.ts`, `weekly-treasury.test.ts`, `company-setup-integrity.test.ts`, `destination-search.test.ts`?**
+  _High betweenness centrality (0.026) - this node is a cross-community bridge._
 - **Should `setup-dev.mjs` be split into smaller, more focused modules?**
   _Cohesion score 0.09881422924901186 - nodes in this community are weakly interconnected._
