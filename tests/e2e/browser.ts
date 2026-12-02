@@ -8,12 +8,16 @@ import { join } from "node:path";
 const BROWSERS = [process.env.E2E_BROWSER, "C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "/usr/bin/google-chrome", "/usr/bin/chromium"];
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// Runs in every page before its own scripts. It records what changes in the document before React hydrates it and, only if React then reports
-// a hydration mismatch (error #418), logs that record with the page's address. It changes nothing on the page; it only explains a failure that
-// "the pages raised no error in the browser" would otherwise report as a bare minified React error. Its log line is one more browser error,
-// so a mismatch still fails the test.
+// Runs in every page before its own scripts, and only explains a hydration mismatch (React error #418), which "the pages raised no error in
+// the browser" would otherwise report as a bare minified error with no page and no cause. React reports #418 through reportError (an uncaught
+// "error" event), so the probe listens there and on console.error. It keeps a copy of the page as the server sent it (taken when the document
+// has been parsed) and the changes made to the document before React hydrated it. #418 means the element structure differed, so on #418 it
+// walks the server copy and the live page side by side and logs where their child elements (tag, id, data-slot) first diverge: the part React
+// had to render again, which names the mismatched component. It changes nothing on the page; its line is one more browser error, so a
+// mismatch still fails the test.
 const HYDRATION_PROBE = String.raw`(() => {
   const t0 = performance.now(), seen = [];
+  let server = null, reported = false;
   const hydrated = () => !!document.body && Object.keys(document.body).some((k) => k.startsWith("__react"));
   const name = (n) => n.nodeType === 1 ? n.tagName.toLowerCase() + (n.id ? "#" + n.id : "") + (n.getAttribute("data-slot") ? "[data-slot=" + n.getAttribute("data-slot") + "]" : "")
     : n.nodeType === 3 ? "text " + JSON.stringify(n.textContent.slice(0, 40)) : "node";
@@ -23,20 +27,43 @@ const HYDRATION_PROBE = String.raw`(() => {
       // While the document is still being parsed, nodes that are only added are the parser at work: skip those, keep removals and edits.
       if (document.readyState === "loading" && m.type === "childList" && m.removedNodes.length === 0) continue;
       if (seen.length < 40 && !/^(script|head|meta|link|style|title)/.test(name(m.target)))
-      seen.push(Math.round(performance.now() - t0) + "ms " + m.type + " " + name(m.target) + (m.attributeName ? " " + m.attributeName : "")
-        + [...m.addedNodes].slice(0, 2).map((n) => " +" + name(n)).join("") + [...m.removedNodes].slice(0, 2).map((n) => " -" + name(n)).join(""));
+        seen.push(Math.round(performance.now() - t0) + "ms " + m.type + " " + name(m.target) + (m.attributeName ? " " + m.attributeName : "")
+          + [...m.addedNodes].slice(0, 2).map((n) => " +" + name(n)).join("") + [...m.removedNodes].slice(0, 2).map((n) => " -" + name(n)).join(""));
     }
   };
   const observer = new MutationObserver(record);
   observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
-  const error = console.error;
-  console.error = function (...args) {
-    if (args.some((a) => String((a && a.message) || a).includes("error #418"))) {
-      record(observer.takeRecords());   // changes made in this same task have not been delivered to the observer yet
-      error.call(console, "Hydration mismatch on " + location.pathname + location.search + " after " + Math.round(performance.now() - t0) + " ms (document " + document.readyState + "); changes before hydration: " + (seen.join(" | ") || "none"));
-    }
-    return error.apply(this, args);
+  let hydratedAtLoad = null;
+  document.addEventListener("DOMContentLoaded", () => { hydratedAtLoad = hydrated(); server = document.body.cloneNode(true); });
+  // Structure only: elements by tag, id and data-slot, and whether there is text. Scripts, templates, styles and Next.js's route announcer are
+  // not part of what React hydrates.
+  const sig = (n) => n.nodeType === 3 ? "#text" : n.tagName.toLowerCase() + (n.id && !/^[SP]:/.test(n.id) ? "#" + n.id : "") + (n.getAttribute("data-slot") ? "[" + n.getAttribute("data-slot") + "]" : "");
+  const kids = (el) => [...el.childNodes].filter((n) => n.nodeType === 1 ? !/^(SCRIPT|TEMPLATE|STYLE|LINK|NEXT-ROUTE-ANNOUNCER)$/.test(n.tagName) : n.nodeType === 3 && n.textContent.trim() !== "");
+  const where = (el) => { const p = []; for (let e = el; e && e.nodeType === 1 && p.length < 7; e = e.parentElement) p.unshift(sig(e) + (typeof e.className === "string" && e.className && !e.getAttribute("data-slot") ? "." + e.className.split(" ")[0] : "")); return p.join(" > "); };
+  const differences = () => {
+    if (server === null) return "the error came before the document was parsed";
+    const found = [];
+    const walk = (a, b) => {
+      if (found.length >= 3) return;
+      const ka = kids(a), kb = kids(b), sa = ka.map(sig), sb = kb.map(sig);
+      if (sa.join("|") !== sb.join("|")) { found.push("in " + where(b) + ": server [" + sa.slice(0, 8).join(", ") + "] now [" + sb.slice(0, 8).join(", ") + "]"); return; }
+      for (let i = 0; i < ka.length; i++) if (ka[i].nodeType === 1) walk(ka[i], kb[i]);
+    };
+    walk(server, document.body);
+    return found.length ? found.join(" || ") : "none: the element structure is the same as the server's";
   };
+  const explain = (msg) => {
+    if (reported || !String(msg).includes("#418")) return;
+    reported = true;
+    record(observer.takeRecords());   // changes made in this same task have not been delivered to the observer yet
+    const at = Math.round(performance.now() - t0), page = location.pathname + location.search, state = document.readyState;
+    // React renders the mismatched part again right after reporting it: compare once that has happened.
+    setTimeout(() => error.call(console, "Hydration mismatch on " + page + " after " + at + " ms (document " + state + ", hydrated when parsed: " + hydratedAtLoad + "); changes before hydration: "
+      + (seen.join(" | ") || "none") + "; structure differing from the server's: " + differences()), 50);
+  };
+  const error = console.error;
+  console.error = function (...args) { for (const a of args) explain((a && a.message) || a); return error.apply(this, args); };
+  window.addEventListener("error", (e) => explain((e.error && e.error.message) || e.message));
 })();`;
 
 export class Browser {
