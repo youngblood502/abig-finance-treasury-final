@@ -9,3 +9,5 @@ next-env.d.ts
 CLAUDE.md
 .env.test
 /.claude/
+/backups/
+/backup-keys/
