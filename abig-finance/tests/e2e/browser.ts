@@ -8,10 +8,43 @@ import { join } from "node:path";
 const BROWSERS = [process.env.E2E_BROWSER, "C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "/usr/bin/google-chrome", "/usr/bin/chromium"];
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// Runs in every page before its own scripts. It records what changes in the document before React hydrates it and, only if React then reports
+// a hydration mismatch (error #418), logs that record with the page's address. It changes nothing on the page; it only explains a failure that
+// "the pages raised no error in the browser" would otherwise report as a bare minified React error. Its log line is one more browser error,
+// so a mismatch still fails the test.
+const HYDRATION_PROBE = String.raw`(() => {
+  const t0 = performance.now(), seen = [];
+  const hydrated = () => !!document.body && Object.keys(document.body).some((k) => k.startsWith("__react"));
+  const name = (n) => n.nodeType === 1 ? n.tagName.toLowerCase() + (n.id ? "#" + n.id : "") + (n.getAttribute("data-slot") ? "[data-slot=" + n.getAttribute("data-slot") + "]" : "")
+    : n.nodeType === 3 ? "text " + JSON.stringify(n.textContent.slice(0, 40)) : "node";
+  const record = (list) => {
+    if (hydrated()) return;
+    for (const m of list) {
+      // While the document is still being parsed, nodes that are only added are the parser at work: skip those, keep removals and edits.
+      if (document.readyState === "loading" && m.type === "childList" && m.removedNodes.length === 0) continue;
+      if (seen.length < 40 && !/^(script|head|meta|link|style|title)/.test(name(m.target)))
+      seen.push(Math.round(performance.now() - t0) + "ms " + m.type + " " + name(m.target) + (m.attributeName ? " " + m.attributeName : "")
+        + [...m.addedNodes].slice(0, 2).map((n) => " +" + name(n)).join("") + [...m.removedNodes].slice(0, 2).map((n) => " -" + name(n)).join(""));
+    }
+  };
+  const observer = new MutationObserver(record);
+  observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  const error = console.error;
+  console.error = function (...args) {
+    if (args.some((a) => String((a && a.message) || a).includes("error #418"))) {
+      record(observer.takeRecords());   // changes made in this same task have not been delivered to the observer yet
+      error.call(console, "Hydration mismatch on " + location.pathname + location.search + " after " + Math.round(performance.now() - t0) + " ms (document " + document.readyState + "); changes before hydration: " + (seen.join(" | ") || "none"));
+    }
+    return error.apply(this, args);
+  };
+})();`;
+
 export class Browser {
   private ws!: WebSocket; private proc!: ChildProcess; private dir!: string; private next = 1;
   private waiting = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
   readonly problems: string[] = [];
+  /** Each tab's current address (path and query), so a browser error says which page raised it. */
+  private address = new Map<string, string>();
   static async open(): Promise<Browser> {
     const b = new Browser(), exe = BROWSERS.find((p) => p && existsSync(p));
     if (!exe) throw new Error("No Chrome or Edge found; set E2E_BROWSER to the browser's path");
@@ -27,9 +60,12 @@ export class Browser {
     await new Promise<void>((ok, no) => { b.ws.onopen = () => ok(); b.ws.onerror = () => no(new Error("cannot reach the browser")); });
     b.ws.onmessage = (m) => {
       const d = JSON.parse(String(m.data));
+      if (d.method === "Page.frameNavigated" && !d.params.frame.parentId) b.address.set(d.sessionId, new URL(d.params.frame.url).pathname + new URL(d.params.frame.url).search);
+      else if (d.method === "Page.navigatedWithinDocument") b.address.set(d.sessionId, new URL(d.params.url).pathname + new URL(d.params.url).search);
+      const at = () => `[${b.address.get(d.sessionId) ?? "?"}] `;
       if (d.id) { const w = b.waiting.get(d.id); b.waiting.delete(d.id); if (d.error) w?.reject(new Error(d.error.message)); else w?.resolve(d.result); }
-      else if (d.method === "Runtime.exceptionThrown") b.problems.push(d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text);
-      else if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") b.problems.push(d.params.args.map((a: any) => a.value ?? a.description).join(" "));
+      else if (d.method === "Runtime.exceptionThrown") b.problems.push(at() + (d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text));
+      else if (d.method === "Runtime.consoleAPICalled" && d.params.type === "error") b.problems.push(at() + d.params.args.map((a: any) => a.value ?? a.description).join(" "));
     };
     return b;
   }
@@ -42,6 +78,7 @@ export class Browser {
     const { targetId } = await this.send("Target.createTarget", { url: "about:blank", browserContextId, width: 1300, height: 950 });
     const { sessionId } = await this.send("Target.attachToTarget", { targetId, flatten: true });
     for (const d of ["Page.enable", "Runtime.enable"]) await this.send(d, {}, sessionId);
+    await this.send("Page.addScriptToEvaluateOnNewDocument", { source: HYDRATION_PROBE }, sessionId);
     await this.send("Emulation.setFocusEmulationEnabled", { enabled: true }, sessionId);   // four people at once: none of their windows is in the background
     return new Page(this, sessionId, base);
   }
