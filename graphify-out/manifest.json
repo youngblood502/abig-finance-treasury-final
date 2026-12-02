@@ -12,9 +12,9 @@
     "semantic_hash": "3ac995fbf93552a991ecab9b63f776aa"
   },
   "abig-finance/docker-compose.yml": {
-    "mtime": 1796109706.7767682,
-    "seen": 1796111135.0167572,
-    "ast_hash": "0791038649341d5ed62830f71daa4d57",
+    "mtime": 1796239711.8458643,
+    "seen": 1796239848.370542,
+    "ast_hash": "94fa9429d781247a13152eb43c6bc89e",
     "semantic_hash": ""
   },
   "abig-finance/next.config.ts": {
@@ -66,9 +66,9 @@
     "semantic_hash": ""
   },
   "abig-finance/package.json": {
-    "mtime": 1795681391.6574073,
-    "seen": 1795683565.2105348,
-    "ast_hash": "33584b96087441b30768889d698ad8ca",
+    "mtime": 1796239711.916122,
+    "seen": 1796239848.370542,
+    "ast_hash": "67953ec8fe45f25a48e1c42b79c67bbc",
     "semantic_hash": ""
   },
   "abig-finance/prisma/demo.sql": {
@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "abig-finance/src/worker/outbox.ts": {
-    "mtime": 1794835807.800264,
-    "seen": 1794836720.2108896,
-    "ast_hash": "518a69d265df9552d15dcc7f960ac497",
+    "mtime": 1796239711.9451015,
+    "seen": 1796239848.3805404,
+    "ast_hash": "311b895fafc3a8f4ef0380b912465fba",
     "semantic_hash": ""
   },
   "abig-finance/tests/concurrency.test.ts": {
@@ -456,27 +456,15 @@
     "semantic_hash": "67d88e9d0760c3ba54c75dfd9551c1c5"
   },
   "abig-finance/README.md": {
-    "mtime": 1796110356.9401362,
-    "seen": 1796111135.0167572,
-    "ast_hash": "3e6041162285b3db0ec8f2cbb217b54f",
-    "semantic_hash": ""
-  },
-  "abig-finance/docs/OPERATIONS.md": {
-    "mtime": 1796110356.9362137,
-    "seen": 1796111135.0167572,
-    "ast_hash": "8d720d52dc62456b23ad1e97896a12f2",
+    "mtime": 1796239711.8329146,
+    "seen": 1796239848.3805404,
+    "ast_hash": "8f1d9ffef3201a6e69329558a1ef6a36",
     "semantic_hash": ""
   },
   "abig-finance/docs/TEST-GUIDE.md": {
     "mtime": 1796110356.933636,
     "seen": 1796111135.0167572,
     "ast_hash": "5b9705e62f5f1c6f333ec40def7c6733",
-    "semantic_hash": ""
-  },
-  "abig-finance/docs/TREASURY-REFACTOR.md": {
-    "mtime": 1793881359.4896052,
-    "seen": 1793882868.885524,
-    "ast_hash": "17cb3d4a10cddfd59223c31ee1042a69",
     "semantic_hash": ""
   },
   "abig-finance/public/abig-logo.png": {
@@ -1253,12 +1241,6 @@
     "ast_hash": "aa76494483e364df57ff2ed709996a08",
     "semantic_hash": ""
   },
-  "abig-finance/docs/LEGACY-CLEANUP.md": {
-    "mtime": 1796110356.9378924,
-    "seen": 1796111135.0167572,
-    "ast_hash": "6cc56d720f370e0b6af3ad684519e4bd",
-    "semantic_hash": ""
-  },
   "abig-finance/prisma/migrations/20261110000400_remove_legacy_engine/migration.sql": {
     "mtime": 1794294609.7626266,
     "seen": 1794295201.0046985,
@@ -1860,9 +1842,9 @@
     "semantic_hash": ""
   },
   "abig-finance/tests/e2e/browser.ts": {
-    "mtime": 1795702036.2739992,
-    "seen": 1795702255.6141667,
-    "ast_hash": "060bdcd628799303fc72d09d76a8f4ee",
+    "mtime": 1796239704.5058453,
+    "seen": 1796239848.3805404,
+    "ast_hash": "e3dd004ce57d016db09134dabbede706",
     "semantic_hash": ""
   },
   "abig-finance/tests/e2e/company-onboarding.e2e.ts": {
@@ -1890,9 +1872,9 @@
     "semantic_hash": ""
   },
   "abig-finance/docs/RECOVERY.md": {
-    "mtime": 1795678653.3481688,
-    "seen": 1795683565.2152112,
-    "ast_hash": "237839b53f561b461c5f62ebe99a7b0f",
+    "mtime": 1796239711.9041226,
+    "seen": 1796239848.3805404,
+    "ast_hash": "458361d58b37699341fdaa782d6b3649",
     "semantic_hash": ""
   },
   "abig-finance/ops/build-isolated.mjs": {
@@ -1953,12 +1935,6 @@
     "mtime": 1795592856.0692456,
     "seen": 1795605166.5505955,
     "ast_hash": "da4ec18571ebc282017b744297344657",
-    "semantic_hash": ""
-  },
-  "abig-finance/docs/PHASE1-CLOSURE-REPORT.md": {
-    "mtime": 1795697274.61526,
-    "seen": 1795697387.168633,
-    "ast_hash": "7a1a136d51a7fe6ddd464136e22737ab",
     "semantic_hash": ""
   },
   "abig-finance/ops/destination-review.sql": {
@@ -2045,24 +2021,6 @@
     "ast_hash": "015b63611a273ff5810997dfbfe9e045",
     "semantic_hash": ""
   },
-  "abig-finance/docs/PHASE2-CLOSURE-REPORT.md": {
-    "mtime": 1795629709.3023775,
-    "seen": 1795629757.3775647,
-    "ast_hash": "fe17be65d4d683c7082e3b016165b2db",
-    "semantic_hash": ""
-  },
-  "abig-finance/docs/PHASE2-HANDOVER.md": {
-    "mtime": 1795596448.721773,
-    "seen": 1795605166.5505955,
-    "ast_hash": "fefe574138c2c7751c754cc605a1e083",
-    "semantic_hash": ""
-  },
-  "abig-finance/docs/PHASE2-ONE-TIME-PAYEE-DESIGN.md": {
-    "mtime": 1795612582.39487,
-    "seen": 1795629757.3775647,
-    "ast_hash": "9b35feab7bbe9f0f265d7f100d033b09",
-    "semantic_hash": ""
-  },
   "abig-finance/ops/destination-preflight.sql": {
     "mtime": 1795646871.4311469,
     "seen": 1795683565.2105348,
@@ -2079,12 +2037,6 @@
     "mtime": 1795943669.0325487,
     "seen": 1795946067.9510045,
     "ast_hash": "2b0654fd4dc3f619604033a27c50d04a",
-    "semantic_hash": ""
-  },
-  "abig-finance/docs/PHASE2-REVIEW-REPORT.md": {
-    "mtime": 1795629774.4973314,
-    "seen": 1795683565.2152112,
-    "ast_hash": "b69bfbcd3730e53619a7e4d765445a96",
     "semantic_hash": ""
   },
   "abig-finance/prisma/migrations/20261126000000_transfer_letters/migration.sql": {
@@ -2165,24 +2117,6 @@
     "ast_hash": "72669e8323aeb9305eb678e7cd5dab62",
     "semantic_hash": ""
   },
-  "abig-finance/docs/PHASE2-INDEPENDENT-REVIEW-REQUEST.md": {
-    "mtime": 1795630743.637325,
-    "seen": 1795683565.2152112,
-    "ast_hash": "701bd36ec039c6655477eead1934ebf3",
-    "semantic_hash": ""
-  },
-  "abig-finance/docs/TRANSFER-LETTERS.md": {
-    "mtime": 1795786993.8280807,
-    "seen": 1795787114.5551147,
-    "ast_hash": "298eff73b99050f85c626b19edebdacd",
-    "semantic_hash": ""
-  },
-  "abig-finance/docs/DEPLOYMENT-RUNBOOK.md": {
-    "mtime": 1796110356.9300566,
-    "seen": 1796111135.0167572,
-    "ast_hash": "b83c57dd78f5a3df2a8cbe4567cb84f5",
-    "semantic_hash": ""
-  },
   "abig-finance/prisma/migrations/20261126000100_last_system_admin/migration.sql": {
     "mtime": 1795696773.2905707,
     "seen": 1795697387.1656356,
@@ -2211,12 +2145,6 @@
     "mtime": 1795703615.0089285,
     "seen": 1795709583.075587,
     "ast_hash": "e8b37850beb1f76aff4ebc8ba1196b35",
-    "semantic_hash": ""
-  },
-  "abig-finance/docs/RELEASE-EVIDENCE-CHECKLIST.md": {
-    "mtime": 1795719955.2787635,
-    "seen": 1795719975.510156,
-    "ast_hash": "c7538ff77c48926b3831b5e60bb6c89c",
     "semantic_hash": ""
   },
   "abig-finance/src/lib/flash.ts": {
@@ -2399,12 +2327,6 @@
     "ast_hash": "7bf500aa52a87a2568607f1095707668",
     "semantic_hash": ""
   },
-  "abig-finance/docs/VENDOR-BANK-ACCOUNTS.md": {
-    "mtime": 1795807990.7376144,
-    "seen": 1795809082.9415083,
-    "ast_hash": "ad09b1c88235450c806f4e94392b191b",
-    "semantic_hash": ""
-  },
   "abig-finance/docs/payments-letters/phase3-screens/v-1-two-accounts.png": {
     "mtime": 1795814950.6198192,
     "seen": 1795946067.9510045,
@@ -2439,12 +2361,6 @@
     "mtime": 1795944694.6004958,
     "seen": 1795946067.9510045,
     "ast_hash": "3d0ca517ada2b8da343bd1f7b126c57c",
-    "semantic_hash": ""
-  },
-  "abig-finance/docs/REQUEST-BANK-ACCOUNTS.md": {
-    "mtime": 1795950947.6906402,
-    "seen": 1795963390.2083387,
-    "ast_hash": "0902ec0bf8945357598804ef1c345dd1",
     "semantic_hash": ""
   },
   "abig-finance/src/app/error.tsx": {
@@ -2573,16 +2489,10 @@
     "ast_hash": "281e4ad2fa0f7ae0e753b93d49964c45",
     "semantic_hash": ""
   },
-  "abig-finance/docs/INSTALLATION-AND-DEPLOYMENT-MANUAL.md": {
-    "mtime": 1796188453.2525537,
-    "seen": 1796188561.7033234,
-    "ast_hash": "b99eb1941760c9128701c36b10573036",
-    "semantic_hash": ""
-  },
   "abig-finance/ops/install-server.sh": {
-    "mtime": 1796188453.2546484,
-    "seen": 1796188561.6983242,
-    "ast_hash": "dfeaf8dcef3867395219ff51e8249829",
+    "mtime": 1796239711.909123,
+    "seen": 1796239848.370542,
+    "ast_hash": "e3f114aff5cd9428d3f9af98331a4839",
     "semantic_hash": ""
   },
   "abig-finance/ops/setup-dev.mjs": {
@@ -2598,9 +2508,9 @@
     "semantic_hash": ""
   },
   "abig-finance/src/lib/branding.ts": {
-    "mtime": 1796109600.3996994,
-    "seen": 1796111135.0167572,
-    "ast_hash": "e7f5ec0a52e067b60be45939b792eb15",
+    "mtime": 1796239711.9400713,
+    "seen": 1796239848.3805404,
+    "ast_hash": "ee94419a1c73a1ba9cfb2e3ec461b0e7",
     "semantic_hash": ""
   },
   "abig-finance/tests/branding.test.ts": {
@@ -2783,10 +2693,52 @@
     "ast_hash": "b13652887ccc14aaeba65382f0c059a6",
     "semantic_hash": ""
   },
+  "abig-finance/ops/backup-run.sh": {
+    "mtime": 1796239711.9061232,
+    "seen": 1796239848.370542,
+    "ast_hash": "8d7985650a6201cf507827c1031d44e0",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/DEVELOPER-GUIDE.md": {
+    "mtime": 1796239711.8552358,
+    "seen": 1796239848.3805404,
+    "ast_hash": "a71b1d583dbf36508b9359aab6c93d12",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/DEVELOPMENT-SETUP.md": {
+    "mtime": 1796239711.8826377,
+    "seen": 1796239848.3805404,
+    "ast_hash": "e37486c5cba59dd4e1c517971ef95a00",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/PRODUCTION-INSTALL-AND-UPDATE.md": {
+    "mtime": 1796239711.8856733,
+    "seen": 1796239848.3805404,
+    "ast_hash": "de5612f4d5c205a2503a9e29d038c171",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/DEVELOPER-GUIDE.pdf": {
+    "mtime": 1796239711.8796372,
+    "seen": 1796239848.3805404,
+    "ast_hash": "e35d8b7a910821c09c885770ce8c99e4",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/DEVELOPMENT-SETUP.pdf": {
+    "mtime": 1796239711.8856733,
+    "seen": 1796239848.3805404,
+    "ast_hash": "7f5642830d7c6470879f4630673839e6",
+    "semantic_hash": ""
+  },
+  "abig-finance/docs/PRODUCTION-INSTALL-AND-UPDATE.pdf": {
+    "mtime": 1796239711.9021223,
+    "seen": 1796239848.3805404,
+    "ast_hash": "d6864e046044a9fb4279b49c76971db9",
+    "semantic_hash": ""
+  },
   "abig-finance/package-lock.json": {
-    "mtime": 1795681393.9094827,
-    "seen": 1795683565.2159626,
-    "ast_hash": "c50689b934c6ecbaf450824bbff5dfcc",
+    "mtime": 1796239711.9141212,
+    "seen": 1796239848.3805404,
+    "ast_hash": "c9d17bfe0aee83cc2399e2bb05262ca8",
     "semantic_hash": ""
   }
 }

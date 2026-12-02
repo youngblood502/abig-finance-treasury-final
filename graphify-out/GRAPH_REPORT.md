@@ -1,17 +1,17 @@
 # Graph Report - abig-finance-treasury  (2026-12-02)
 
 ## Corpus Check
-- 399 files · ~603,103 words
+- 388 files · ~581,967 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 17 file(s) not represented in the graph (top: (none) 7, .example 3, .css 3)
+- Unclassified: 18 file(s) not represented in the graph (top: (none) 7, .example 3, .css 3)
 
 ## Summary
-- 4139 nodes · 12947 edges · 179 communities (148 shown, 31 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 278 edges (avg confidence: 0.87)
+- 4027 nodes · 12845 edges · 159 communities (130 shown, 29 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 269 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `9e97ff02`
+- Built from commit: `ee12d5e1`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -20,11 +20,11 @@
 - 20261124000000_company_activation_corrections/migration.sql
 - setup-dev.mjs
 - suppliers/page.tsx
-- .q
-- company-logos.test.ts
+- actions.ts
+- recovery-rehearsal.test.ts
 - 20261126000000_transfer_letters/migration.sql
 - payment_requests
-- vendor-bank-accounts.test.ts
+- Button
 - devDependencies
 - app/page.tsx
 - payment_installments
@@ -37,10 +37,10 @@
 - transfer-letters.test.ts
 - Compose Migrate Service
 - loading-states.test.ts
-- cn
+- gallery/page.tsx
 - supplier_bank_details
 - Compose Service Topology
-- company-repair.test.ts
+- destination-defects.test.ts
 - components.json
 - Deliverable 1: Final business requirements
 - preview-dev.mjs
@@ -51,10 +51,10 @@
 - Compose Volumes
 - Compose Build Targets
 - admin-actions.ts
-- SubmitButton
+- format.ts
 - restore-drill.sh
 - Graphify Skill References
-- Notifications Worker Doc
+- Transactional notifications worker
 - backup.sh
 - Deliverable 4: Accounting and concurrency analysis
 - helpers.ts
@@ -64,25 +64,25 @@
 - 20261107000000_phase3_weekly_treasury/migration.sql
 - Deliverable 6: Finance decision note — X5 and X6
 - roles
-- voucher.ts
+- branding
 - test-db.mjs
 - format.ts
 - Consolidated Finance Decision Register
 - postcss.config.mjs
 - requests.ts
-- ABIG-PMS Phase 1: closure report
+- Development Setup Guide
 - currentUserId
 - 9. Reversal, replacement and external recovery (N3, C3–C6)
 - charts.tsx
-- mk
+- backup-restore.test.ts
 - integritySql
-- actions.ts
-- branding
-- payee-screens.ts
+- access-withdrawal-race.test.ts
+- mail-settings.ts
+- options
 - 20261027000000_treasury_refactor/migration.sql
 - admin_update_user_identity
 - tax.ts
-- Removing the old treasury engine
+- environment
 - ethiopian.ts
 - destinations.e2e.ts
 - overview/page.tsx
@@ -92,15 +92,15 @@
 - admin/page.tsx
 - scripts
 - company-setup-integrity.test.ts
-- sidebar.tsx
-- migrate
+- cn
+- Production Guide: Installing, Running and Updating
 - install-server.sh
 - Manual paper emergency procedure (release of 26 November 2026)
-- nav.test.ts
-- form.tsx
+- status-tracker.tsx
+- requests/[id]/edit/page.tsx
 - company_memberships
 - Sample payment letters for Finance review
-- ABIG-PMS Installation and Deployment Manual
+- backup
 - recurring/page.tsx
 - 07-finance-decision-register.md
 - prisma-schema.test.ts
@@ -113,27 +113,22 @@
 - weekly-treasury.test.ts
 - Deliverable 2: Technical implementation plan
 - destinations.ts
-- ABIG-PMS Phase 2: request for an independent review
+- healthcheck
 - WorkflowError
-- ABIG-PMS Phase 2: independent review and corrections
+- .screenshot
 - Deliverable 3: Data migration and compatibility plan
-- Bank transfer letters (01 §8–§11, 02 Phase 6)
-- Corporate treasury refactor
-- 11. Ubuntu Server deployment
-- 2. Questions raised, and the owner's answers
+- backup-run.sh
+- Testing guide
+- health/route.ts
+- prisma@^6.0.0
 - company-setup-integrity.test.ts
-- ABIG-PMS Phase 2: closure report (destinations)
+- tw-animate-css@^1.4.0
 - destination-search.test.ts
-- One-time payees in Phase 2: proposed design
-- RELEASE-EVIDENCE-CHECKLIST.md
-- Payment destination integration (ABIG-PMS Phase 4)
-- Deployment runbook: ABIG-PMS (Phase 1, Phase 2, bank transfer letters)
-- letter-templates.e2e.ts
+- @types/smtp-server@^3.5.13
+- ref_node_crypto
 - page-loading.test.ts
 - requests/[id]/page.tsx
 - notification-bell.tsx
-- 3. Repository setup and installation (development)
-- 6. Environment variables
 - migrate.mjs
 - Payment Management System (PMS) User Manual
 - public.wf_adjust
@@ -141,26 +136,15 @@
 - company_bank_accounts
 - page-loading.tsx
 - theme.test.ts
-- 17. Restoration
-- treasury.ts
-- 13. File storage and permissions
-- 16. Backups
-- 8. Database initialization and migrations
-- 2. Required software and dependencies
 - voucher.ts
 - 12. Creating payment requests
 - 9. People, roles and permissions (System Administrators)
 - auth.ts
 - 13. Reviewing: verifying and authenticating
-- addBankAccount
 - lucide-react
-- table.ts
 - 11. Company bank accounts and shared access
 - seed.sql
-- Vendor bank accounts (ABIG-PMS Phase 3)
-- 18. Troubleshooting
-- @types/qrcode@^1.5.6
-- Me
+- abig-finance/package.json
 - 10. Vendors: suppliers, individuals and one-time payees
 - 4. Finding your way around
 - 8. Companies (System Administrators)
@@ -170,14 +154,10 @@
 - 1. About this manual
 - 6. Roles: who can do what
 - 7. The complete payment workflow
-- flash.test.ts
-- 15. Updating the application safely
 - 14. After authentication: paying and recording
 - 15. Installments, scheduled requests and recurring payments
 - 21. Other administration settings
 - SHOTLIST.md
-- smtp-server
-- @types/pdfkit@^0.13.9
 - one-time-destinations.test.ts
 - next.config.ts
 
@@ -185,7 +165,7 @@
 1. `rows()` - 241 edges
 2. `payment_requests` - 187 edges
 3. `actAs()` - 155 edges
-4. `withUser()` - 126 edges
+4. `withUser()` - 128 edges
 5. `fn()` - 114 edges
 6. `users` - 114 edges
 7. `company_bank_accounts` - 113 edges
@@ -194,29 +174,27 @@
 10. `vitest` - 95 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `6.3 Variables used only by scripts` --references--> `migrate()`  [INFERRED]
-  abig-finance/docs/INSTALLATION-AND-DEPLOYMENT-MANUAL.md → abig-finance/tests/recovery-rehearsal.test.ts
-- `6.5 Branding (application name, organization, logo)` --references--> `worker()`  [INFERRED]
-  abig-finance/docs/INSTALLATION-AND-DEPLOYMENT-MANUAL.md → abig-finance/tests/outbox-delivery.test.ts
-- `11.7 Make the stack start after a reboot` --references--> `worker()`  [INFERRED]
-  abig-finance/docs/INSTALLATION-AND-DEPLOYMENT-MANUAL.md → abig-finance/tests/outbox-delivery.test.ts
-- `15.3 If something fails` --references--> `migrate()`  [INFERRED]
-  abig-finance/docs/INSTALLATION-AND-DEPLOYMENT-MANUAL.md → abig-finance/tests/recovery-rehearsal.test.ts
-- `18.1 Configuration` --references--> `worker()`  [INFERRED]
-  abig-finance/docs/INSTALLATION-AND-DEPLOYMENT-MANUAL.md → abig-finance/tests/outbox-delivery.test.ts
+- `Phase 6 — Templates, numbering and bank transfer letters` --references--> `sha256()`  [INFERRED]
+  abig-finance/docs/payments-letters/02-implementation-plan.md → abig-finance/src/lib/crypto.ts
+- `Phase 5 — Amharic toolkit` --references--> `parseCents()`  [INFERRED]
+  abig-finance/docs/payments-letters/02-implementation-plan.md → abig-finance/src/lib/tax.ts
+- `Phase 6a — Emergency payments (O9, U1, U5, IC2–IC6, IC11)` --references--> `amount()`  [INFERRED]
+  abig-finance/docs/payments-letters/02-implementation-plan.md → abig-finance/tests/e2e/destinations.e2e.ts
+- `Phase 2 — Destination model, visibility and destination maker-checker removal` --references--> `personDetail()`  [INFERRED]
+  abig-finance/docs/payments-letters/02-implementation-plan.md → abig-finance/src/lib/admin.ts
+- `graphify skill (root .claude)` --semantically_similar_to--> `graphify skill (abig-finance .claude)`  [INFERRED] [semantically similar]
+  .claude/CLAUDE.md → abig-finance/.claude/CLAUDE.md
 
 ## Import Cycles
 - None detected.
 
 ## Hyperedges (group relationships)
 - **Three-step approval flow** — abig_finance_readme_role_accountant, abig_finance_readme_role_finance_manager, abig_finance_readme_role_owner, abig_finance_readme_funds_reservation, abig_finance_readme_authenticate_debit [EXTRACTED 1.00]
-- **Treasury refactor migrations applied together** — abig_finance_docs_treasury_refactor_migration_treasury_refactor, abig_finance_docs_treasury_refactor_migration_bank_balance_updates, abig_finance_docs_treasury_refactor_migration_request_reservation, abig_finance_docs_treasury_refactor_migration_approvals, abig_finance_docs_treasury_refactor_migration_rbac_admin [EXTRACTED 1.00]
-- **Database-level safeguards** — abig_finance_readme_database_enforced_rules, abig_finance_docs_operations_row_level_security, abig_finance_docs_operations_credentials_database_role, abig_finance_docs_operations_immutable_history_tables [INFERRED 0.85]
 
-## Communities (179 total, 31 thin omitted)
+## Communities (159 total, 29 thin omitted)
 
 ### Community 0 - "generate.mjs"
-Cohesion: 0.14
+Cohesion: 0.15
 Nodes (19): app, draw(), ETH, ETH_BOLD, fontOf(), here, isEth(), letter() (+11 more)
 
 ### Community 1 - "20261124000000_company_activation_corrections/migration.sql"
@@ -225,19 +203,19 @@ Nodes (27): account_access_owner_setup, account_access_owner_setup_kept, account
 
 ### Community 2 - "setup-dev.mjs"
 Cohesion: 0.10
-Nodes (15): admin, args, ask(), askHidden(), c, d, dbName, ENV (+7 more)
+Nodes (14): admin, args, ask(), askHidden(), c, d, dbName, ENV (+6 more)
 
 ### Community 3 - "suppliers/page.tsx"
-Cohesion: 0.11
-Nodes (48): COLUMNS, FILTERS, COLUMNS, Line(), Payees(), PersonPanel(), COLUMNS, Company (+40 more)
-
-### Community 4 - ".q"
 Cohesion: 0.13
-Nodes (46): act(), addBankDetail(), addPerson(), addPersonDetail(), addReconciliationLine(), addSupplier(), changeDestination(), confirmDestination() (+38 more)
+Nodes (41): COLUMNS, Line(), Payees(), PersonPanel(), COLUMNS, Company, NameField(), PhoneField() (+33 more)
 
-### Community 5 - "company-logos.test.ts"
-Cohesion: 0.06
-Nodes (44): backup(), backupWith(), cover(), drill(), file(), GAPS, key(), list() (+36 more)
+### Community 4 - "actions.ts"
+Cohesion: 0.05
+Nodes (123): 10. Notifications and the worker, 11. Files, PDFs and exports, 12. Database migrations, 13. Testing, 14. Conventions, 15. Security notes, 16. Common tasks, step by step, 17. Releasing a change (+115 more)
+
+### Community 5 - "recovery-rehearsal.test.ts"
+Cohesion: 0.13
+Nodes (21): open(), urlFor(), authClient(), ACCOUNT_COLUMNS, ACCOUNT_TABLES, backup(), contents(), DESTINATION_COLUMNS (+13 more)
 
 ### Community 6 - "20261126000000_transfer_letters/migration.sql"
 Cohesion: 0.05
@@ -247,17 +225,17 @@ Nodes (63): companies, admin_company_setup(), admin_create_company(), companies_
 Cohesion: 0.03
 Nodes (64): app_can_edit_draft(), app_can_see_request(), attachment_guard(), attachments, attachments_append_only, attachments_guard, attachments_no_truncate, attachments_request_idx (+56 more)
 
-### Community 8 - "vendor-bank-accounts.test.ts"
-Cohesion: 0.09
-Nodes (20): BD_ADDIS, BD_HAWASSA, addAtt(), draft(), inst(), key(), ready(), active() (+12 more)
+### Community 8 - "Button"
+Cohesion: 0.11
+Nodes (38): DemoConfirm(), DemoControls(), OPTIONS, Fact(), PrintVoucher(), AccountPanel(), canDo(), Line() (+30 more)
 
 ### Community 9 - "devDependencies"
-Cohesion: 0.08
-Nodes (34): clsx@^2.1.1, devDependencies, esbuild@^0.24.0, @fontsource-variable/figtree@^5.3.0, prisma@^6.0.0, tailwindcss@4.2.4, @tailwindcss/postcss@4.2.4, tsx@^4.19.0 (+26 more)
+Cohesion: 0.09
+Nodes (22): devDependencies, esbuild@^0.24.0, @fontsource-variable/figtree@^5.3.0, smtp-server@^3.19.22, tsx@^4.19.0, @types/nodemailer@^8.0.2, @types/pdfkit@^0.13.9, @types/pg@^8.11.0 (+14 more)
 
 ### Community 10 - "app/page.tsx"
 Cohesion: 0.10
-Nodes (42): Dashboard(), ListCard(), Panel(), QUEUE_COLUMNS, queueTable(), Section(), KpiCard(), accountInCompany() (+34 more)
+Nodes (43): Dashboard(), ListCard(), Panel(), QUEUE_COLUMNS, queueTable(), Section(), KpiCard(), accountInCompany() (+35 more)
 
 ### Community 11 - "payment_installments"
 Cohesion: 0.04
@@ -272,48 +250,48 @@ Cohesion: 0.11
 Nodes (18): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModules, jsx, lib, module (+10 more)
 
 ### Community 14 - "S_HAWASSA"
-Cohesion: 0.04
-Nodes (28): notificationList(), EmailSettingsRow, compose(), deliver(), tick(), every(), log(), pool (+20 more)
+Cohesion: 0.05
+Nodes (31): EmailSettingsRow, compose(), NOTES, notificationLink(), notificationTitle(), OutboxEvent, SUBJECTS, BELL_LIMIT (+23 more)
 
 ### Community 15 - "NPM Scripts"
 Cohesion: 0.09
 Nodes (23): scripts, bootstrap:admin, build, build:isolated, build:worker, check:integrity, db:demo, db:seed (+15 more)
 
 ### Community 16 - "actAs"
-Cohesion: 0.04
-Nodes (94): protectAccountNumber(), startsTicked(), refusedAfter(), addP(), addS(), args(), change(), correct() (+86 more)
+Cohesion: 0.05
+Nodes (78): protectAccountNumber(), REVEAL, release(), addP(), addS(), args(), change(), correct() (+70 more)
 
 ### Community 17 - "Compose Database Service"
-Cohesion: 0.17
-Nodes (12): environment, healthcheck, image, restart, volumes, POSTGRES_DB, POSTGRES_PASSWORD, interval (+4 more)
+Cohesion: 0.25
+Nodes (8): environment, image, logging, restart, volumes, POSTGRES_DB, POSTGRES_PASSWORD, db
 
 ### Community 18 - "transfer-letters.test.ts"
-Cohesion: 0.06
-Nodes (25): voucherXlsx(), XlsxOptions, ABIG, call(), current(), env, LOGO, Redirected (+17 more)
+Cohesion: 0.09
+Nodes (15): voucherXlsx(), XlsxOptions, ABIG, call(), current(), env, LOGO, Redirected (+7 more)
 
 ### Community 19 - "Compose Migrate Service"
-Cohesion: 0.18
-Nodes (11): condition, db, APP_DB_PASSWORD, AUTH_DB_PASSWORD, MIGRATION_DATABASE_URL, WORKER_DB_PASSWORD, command, depends_on (+3 more)
+Cohesion: 0.25
+Nodes (8): depends_on, condition, db, command, depends_on, logging, restart, migrate
 
 ### Community 20 - "loading-states.test.ts"
-Cohesion: 0.12
-Nodes (14): react-dom@^19.0.0, useSubmitGuard(), DownloadResult, MESSAGES, browserTimers, claimSubmission(), createSubmitLock(), lockFor() (+6 more)
+Cohesion: 0.13
+Nodes (15): ExportButton(), useSubmitGuard(), DownloadResult, fetchCsv(), MESSAGES, browserTimers, claimSubmission(), createSubmitLock() (+7 more)
 
-### Community 21 - "cn"
-Cohesion: 0.08
-Nodes (45): DemoControls(), COLUMNS, Gallery(), PAYMENTS, Section(), SWATCHES, TabLinks(), Alert() (+37 more)
+### Community 21 - "gallery/page.tsx"
+Cohesion: 0.11
+Nodes (29): COLUMNS, Gallery(), PAYMENTS, ROWS, Section(), SWATCHES, TabLinks(), TreasuryTabs() (+21 more)
 
 ### Community 22 - "supplier_bank_details"
 Cohesion: 0.02
 Nodes (149): supplier_bank_details, suppliers, banks, register_bank_account(), app_person_active_for(), assert_method_fits_account(), assert_submittable(), company_bank_accounts_wallet_phone (+141 more)
 
 ### Community 23 - "Compose Service Topology"
-Cohesion: 0.22
-Nodes (10): depends_on, restart, volumes, migrate, condition, services, app, worker (+2 more)
+Cohesion: 0.29
+Nodes (7): depends_on, migrate, condition, worker, depends_on, logging, restart
 
-### Community 24 - "company-repair.test.ts"
-Cohesion: 0.07
-Nodes (38): account(), activated(), active(), auditOf(), blocked(), commit(), day(), deactivated() (+30 more)
+### Community 24 - "destination-defects.test.ts"
+Cohesion: 0.10
+Nodes (27): addP(), addS(), ALL, args(), back(), balance(), change(), correct() (+19 more)
 
 ### Community 25 - "components.json"
 Cohesion: 0.11
@@ -328,36 +306,36 @@ Cohesion: 0.13
 Nodes (30): fail(), onDb(), PREVIEW_DB, PREVIEW_FILE, provenAdminUrl(), readEnvFile(), ROLE_LOGINS, root (+22 more)
 
 ### Community 28 - "dependencies"
-Cohesion: 0.09
-Nodes (23): dependencies, class-variance-authority@^0.7.1, exceljs@^4.4.0, @fontsource/noto-serif-ethiopic@5.3.0, lucide-react@^1.69.0, next@^15.2.0, nodemailer@^10.1.1, pg@^8.13.0 (+15 more)
+Cohesion: 0.08
+Nodes (26): dependencies, class-variance-authority@^0.7.1, clsx@^2.1.1, exceljs@^4.4.0, @fontsource/noto-serif-ethiopic@5.3.0, lucide-react@^1.69.0, next@^15.5.29, nodemailer@^10.6.3 (+18 more)
 
 ### Community 29 - "destinations.test.ts"
-Cohesion: 0.08
-Nodes (22): blindIndex(), normalizeIdNumber(), protectIdNumber(), revealIdNumber(), count(), env, Fields, Redirected (+14 more)
+Cohesion: 0.06
+Nodes (30): blindIndex(), normalizeIdNumber(), protectIdNumber(), count(), env, Fields, Redirected, saved() (+22 more)
 
 ### Community 30 - "Compose Proxy Service"
-Cohesion: 0.25
-Nodes (8): APP_DOMAIN, depends_on, environment, image, ports, restart, volumes, proxy
+Cohesion: 0.18
+Nodes (11): condition, app, APP_DOMAIN, TLS_MODE, depends_on, environment, image, ports (+3 more)
 
 ### Community 31 - "App Environment Variables"
 Cohesion: 0.17
 Nodes (16): environment, APP_ENCRYPTION_KEY, APP_URL, AUTH_DATABASE_URL, BRAND_APP_NAME, BRAND_LOGO_FILE, BRAND_ORG_ABBREVIATION, BRAND_ORG_NAME (+8 more)
 
 ### Community 32 - "Compose Volumes"
-Cohesion: 0.40
-Nodes (4): volumes, caddydata, dbdata, storage
+Cohesion: 0.29
+Nodes (6): name, services, volumes, caddydata, dbdata, storage
 
 ### Community 33 - "Compose Build Targets"
 Cohesion: 0.60
 Nodes (5): build, context, target, build, build
 
 ### Community 34 - "admin-actions.ts"
-Cohesion: 0.13
-Nodes (50): Phase 1 — Company onboarding and activation, activateCompany(), addGroupGrant(), addVatRate(), admin(), audit(), clearEmailSettings(), createCompany() (+42 more)
+Cohesion: 0.14
+Nodes (51): Phase 1 — Company onboarding and activation, activateCompany(), addGroupGrant(), addVatRate(), admin(), audit(), clearEmailSettings(), createCompany() (+43 more)
 
-### Community 35 - "SubmitButton"
-Cohesion: 0.06
-Nodes (39): AccountStatus(), CommitmentList(), commitmentSummary(), dateText(), itemLink(), itemState(), sumOf(), RegisterAccountForm() (+31 more)
+### Community 35 - "format.ts"
+Cohesion: 0.05
+Nodes (62): Card(), PaymentLine(), TreasuryAccount(), ACCOUNTS, SCHEDULE, Treasury(), CommitmentList(), commitmentSummary() (+54 more)
 
 ### Community 36 - "restore-drill.sh"
 Cohesion: 0.47
@@ -372,8 +350,8 @@ Cohesion: 0.12
 Nodes (16): 10. Emergency payments (O9, U1, U5, IC2–IC6, IC11), 11. Company activation and setup (CA4, CA1; built in Phase 1), 1. Debit timing (installment level, every payment method), 2. Internal transfer: atomic debit and credit, 3. Incoming in transit (destination side), 4. Idempotency and duplicates, 5. Concurrent executions, 6. Partial execution and remaining balances (+8 more)
 
 ### Community 43 - "helpers.ts"
-Cohesion: 0.07
-Nodes (72): Phase 7 — Internal transfers and reporting separation, MY_COMPANIES_SQL, Tx, auditRows(), cashRows(), member(), outstandingRows(), paymentRows() (+64 more)
+Cohesion: 0.06
+Nodes (78): MY_COMPANIES_SQL, g, Tx, accountsOf(), history(), PersonAccountEvent, personList(), SupplierDetailEvent (+70 more)
 
 ### Community 48 - "Deliverable 5: Test plan"
 Cohesion: 0.09
@@ -391,33 +369,33 @@ Nodes (15): 1. Document purpose and status, 2. Background and relevant approved 
 Cohesion: 0.22
 Nodes (17): app_permitted_companies(), permissions, role_permissions, roles, app_member_companies(), app_member_permitted_companies(), app_permitted_companies(), company_directory() (+9 more)
 
-### Community 52 - "voucher.ts"
-Cohesion: 0.22
-Nodes (13): Phase 3 — Telebirr reference and voucher, oneTimeLabel(), cellAmount(), cents(), destination(), loadVoucher(), money(), noticeFor() (+5 more)
+### Community 52 - "branding"
+Cohesion: 0.16
+Nodes (18): dynamic, generateMetadata(), RootLayout(), Login(), Brand(), BrandSplash(), RailTooltips(), Sidebar() (+10 more)
 
 ### Community 53 - "test-db.mjs"
 Cohesion: 0.24
 Nodes (24): APP_DIR, checkBinaries(), checkDataDir(), commands, DATA_DIR, dataDirEmpty(), ENV_FILE, exe() (+16 more)
 
 ### Community 54 - "format.ts"
-Cohesion: 0.08
-Nodes (64): Accounts(), GET(), money(), shown(), Audit(), Cash(), Download(), FilterBar() (+56 more)
+Cohesion: 0.12
+Nodes (53): Phase 7 — Internal transfers and reporting separation, GET(), money(), shown(), Audit(), Cash(), Download(), FilterBar() (+45 more)
 
 ### Community 55 - "Consolidated Finance Decision Register"
 Cohesion: 0.12
 Nodes (17): 10. Implementation priorities, 11. Approval-status rules, 12. Decision status and open points, 12a. Company activation (ABIG-PMS Phase 1), 12b. Destination model (ABIG-PMS Phase 2), 13. Record history, 1. Payment-letter decisions, 2. Accounting decisions (+9 more)
 
 ### Community 58 - "requests.ts"
-Cohesion: 0.08
-Nodes (27): labelSql(), oneTimeMobileSql(), ACTION_LABEL, AdjustmentRow, AGE_OPTIONS, ApprovalRow, DETAIL_FIELDS, FIELD_LABEL (+19 more)
+Cohesion: 0.07
+Nodes (31): EditPayee, NumberState, BankAccountRow, DestinationOption, labelSql(), oneTimeMobileSql(), PersonRow, PersonVersion (+23 more)
 
-### Community 59 - "ABIG-PMS Phase 1: closure report"
-Cohesion: 0.11
-Nodes (17): 1. Result, 2. The issues, 3. Files and database objects of this task, 4. Commands and results, 5. Security and authorization, 6. Database integrity, 7. Remaining risks and observations (not changed), 8. Prerequisites for production (+9 more)
+### Community 59 - "Development Setup Guide"
+Cohesion: 0.09
+Nodes (22): 10.1 Connecting, 10.2 Seeing the data as a particular person (row-level security), 10.3 Resetting and reloading, 10.4 Developing a migration, 10.5 The test server's databases, 10.6 Data rules for developers, 10. Working with the development database, 11. Troubleshooting (+14 more)
 
 ### Community 61 - "currentUserId"
 Cohesion: 0.07
-Nodes (84): Password(), Security(), setCompany(), GET(), dynamic, GET(), notFound(), EditTemplate() (+76 more)
+Nodes (74): 5. Repository layout, Built-in sign-in, Password(), Security(), Accounts(), COLUMNS, FILTERS, setCompany() (+66 more)
 
 ### Community 62 - "9. Reversal, replacement and external recovery (N3, C3–C6)"
 Cohesion: 0.13
@@ -425,27 +403,27 @@ Nodes (15): 7. Shared accounts and reports, 9. Reversal, replacement and externa
 
 ### Community 63 - "charts.tsx"
 Cohesion: 0.23
-Nodes (19): ACTIVITY_LEGEND, BarRow(), CASH_LEGEND, CashPositionChart(), ChartCard(), COMPANY_LEGEND, CompanyCashChart(), FigureTable() (+11 more)
+Nodes (20): ACTIVITY_LEGEND, BarRow(), CASH_LEGEND, CashPositionChart(), ChartCard(), COMPANY_LEGEND, CompanyCashChart(), FigureTable() (+12 more)
 
-### Community 64 - "mk"
-Cohesion: 0.09
-Nodes (21): env, PDF, Redirected, stored(), key(), mk(), actions(), state() (+13 more)
+### Community 64 - "backup-restore.test.ts"
+Cohesion: 0.23
+Nodes (13): backup(), backupWith(), cover(), drill(), file(), GAPS, key(), list() (+5 more)
 
 ### Community 65 - "integritySql"
-Cohesion: 0.09
-Nodes (18): integrity(), integrity(), integritySql(), integrity(), event(), exists(), integrity(), violations() (+10 more)
+Cohesion: 0.06
+Nodes (28): integrity(), integrity(), integritySql(), key(), integrity(), integrity(), event(), exists() (+20 more)
 
-### Community 66 - "actions.ts"
-Cohesion: 0.15
-Nodes (25): adjustRequest(), afterSave(), applyDraftEdits(), createAndScheduleRequest(), createAndSubmitRequest(), createRequest(), notSubmittedMsg(), oneTimeFields() (+17 more)
+### Community 66 - "access-withdrawal-race.test.ts"
+Cohesion: 0.25
+Nodes (12): attempt(), connect(), draft(), granted(), held(), must(), noStranded(), raced() (+4 more)
 
-### Community 68 - "branding"
-Cohesion: 0.08
-Nodes (34): dynamic, generateMetadata(), RootLayout(), Login(), BrandSplash(), systemSettings(), BRAND_LOGO_ROUTE, Branding (+26 more)
+### Community 68 - "mail-settings.ts"
+Cohesion: 0.11
+Nodes (20): EMAIL_SECURITY, EmailSecurity, EmailSettingsInput, Mail, mailError(), MailSource, Options, ResolvedMail (+12 more)
 
-### Community 69 - "payee-screens.ts"
-Cohesion: 0.13
-Nodes (22): normalizeAccountNumber(), NumberState, assertNotDuplicate(), BankAccountRow, bankAccountsOf(), LIST, PayeeType, accountsOf() (+14 more)
+### Community 69 - "options"
+Cohesion: 0.21
+Nodes (12): logging, restart, volumes, logging, driver, options, max-file, max-size (+4 more)
 
 ### Community 70 - "20261027000000_treasury_refactor/migration.sql"
 Cohesion: 0.13
@@ -456,56 +434,56 @@ Cohesion: 0.29
 Nodes (5): admin_clear_email_settings(), admin_email_transport(), admin_record_email_test(), email_settings, worker_email_settings()
 
 ### Community 72 - "tax.ts"
-Cohesion: 0.24
-Nodes (15): amountFields(), exact(), sumText(), centsToPlain(), computeTax(), div(), INPUT_MODES, parseBasis() (+7 more)
+Cohesion: 0.16
+Nodes (30): amountFields(), exact(), AdjustForm(), AdjustFormProps, AdjustTax, AmountEntry(), AmountEntryInitial, InstallmentInitial (+22 more)
 
-### Community 73 - "Removing the old treasury engine"
-Cohesion: 0.33
-Nodes (5): Deployment approach: a fresh installation, Installing on the new server, Removing the old treasury engine, Safety checks in the migration, What the migration removes
+### Community 73 - "environment"
+Cohesion: 0.20
+Nodes (10): environment, ADMIN_DATABASE_URL, APP_DB_PASSWORD, AUTH_DB_PASSWORD, BACKUP_DIR, BACKUP_KEEP_DAYS, MIGRATION_DATABASE_URL, STORAGE_DIR (+2 more)
 
 ### Community 74 - "ethiopian.ts"
-Cohesion: 0.17
-Nodes (23): amountInWords(), below1000(), div(), EthiopianDate, gregorianToJdn(), groupDigits(), isEthiopianLeap(), mod() (+15 more)
+Cohesion: 0.10
+Nodes (36): saveLetterWording(), HistoryRow, StandardWording(), STATUS, below1000(), div(), EthiopianDate, gregorianToJdn() (+28 more)
 
 ### Community 75 - "destinations.e2e.ts"
 Cohesion: 0.16
 Nodes (18): signIn(), Page, pause(), firstSignIn(), signIn(), amount(), current(), enterCode() (+10 more)
 
 ### Community 76 - "overview/page.tsx"
-Cohesion: 0.11
-Nodes (43): cells(), COLUMNS, Partial(), WeekOverview(), LIMITED, Reconciliation(), CorrectStatement(), ReviewDecision() (+35 more)
+Cohesion: 0.10
+Nodes (45): cells(), COLUMNS, Partial(), WeekOverview(), LIMITED, Reconciliation(), SendForReview(), Column() (+37 more)
 
 ### Community 77 - "rows"
-Cohesion: 0.04
-Nodes (61): attempt(), connect(), draft(), granted(), held(), must(), noStranded(), raced() (+53 more)
+Cohesion: 0.03
+Nodes (85): audits(), reveal(), account(), activated(), active(), auditOf(), blocked(), commit() (+77 more)
 
 ### Community 78 - "company-logo.ts"
-Cohesion: 0.16
-Nodes (19): pdfkit@^0.15.2, ADAM7, assertPdfkitCanDraw(), bad(), crc32(), CRC_TABLE, inspectImage(), isJpeg() (+11 more)
+Cohesion: 0.12
+Nodes (23): ADAM7, assertPdfkitCanDraw(), bad(), crc32(), CRC_TABLE, CurrentLogo, inspectImage(), isJpeg() (+15 more)
 
 ### Community 79 - "company-onboarding.e2e.ts"
-Cohesion: 0.09
-Nodes (21): buildIsolated(), isolatedNextEnv(), root, standaloneEnvFiles(), bad, c, keys, dynamic (+13 more)
+Cohesion: 0.08
+Nodes (28): buildIsolated(), isolatedNextEnv(), root, standaloneEnvFiles(), dynamic, TYPES, admin(), App (+20 more)
 
 ### Community 80 - "admin/page.tsx"
-Cohesion: 0.05
-Nodes (95): Phase 2 — Destination model, visibility and destination maker-checker removal, Activity(), AddAction(), Admin(), Companies(), Email(), Field(), Panel() (+87 more)
+Cohesion: 0.07
+Nodes (62): Activity(), AddAction(), Admin(), Companies(), Email(), Field(), Panel(), People() (+54 more)
 
 ### Community 81 - "scripts"
 Cohesion: 0.15
 Nodes (12): description, name, private, scripts, build, dev, install:app, migrate (+4 more)
 
 ### Community 82 - "company-setup-integrity.test.ts"
-Cohesion: 0.08
-Nodes (32): requestFormOptions(), bankAccount(), env, missing(), newCompany(), newPerson(), ready(), Redirected (+24 more)
-
-### Community 83 - "sidebar.tsx"
 Cohesion: 0.15
-Nodes (21): Brand(), MobileNav(), RailTooltips(), Nav(), NAV_ICONS, SidebarNav(), WithSearch(), Sidebar() (+13 more)
+Nodes (20): account(), activated(), active(), added(), commit(), deactivated(), env, failed() (+12 more)
 
-### Community 84 - "migrate"
-Cohesion: 0.18
-Nodes (15): 14. Starting, stopping and restarting services, 19. Production security checklist, 1. System requirements and prerequisites, 20. Known gaps and unresolved issues, 5. Docker Compose configuration and services, 7.1 Version, 7.2 Database and roles, 7.3 Network exposure (+7 more)
+### Community 83 - "cn"
+Cohesion: 0.17
+Nodes (21): MobileNav(), Nav(), NAV_ICONS, SidebarNav(), WithSearch(), Crumb, COLUMNS, DescriptionItem() (+13 more)
+
+### Community 84 - "Production Guide: Installing, Running and Updating"
+Cohesion: 0.05
+Nodes (41): 10. Troubleshooting, 11. Security checklist, 12. Reference: settings in `.env.production`, 13.10 Using a graphical tool (pgAdmin, DBeaver), 13.2 Rules before touching the database, 13.3 Opening a SQL console, 13.4 Useful read-only queries, 13.5 Health and integrity checks (+33 more)
 
 ### Community 85 - "install-server.sh"
 Cohesion: 0.33
@@ -515,13 +493,13 @@ Nodes (12): ask(), asroot(), dc(), die(), envval(), health(), ok(), say() (+4 mo
 Cohesion: 0.20
 Nodes (9): 1. When it may be used (IC2), 2. Who, 3. What must exist before go-live (readiness, `05` §15 item 11), 4. Steps for one emergency payment, 5. The emergency record (minimum, `01` §6e), 6. After the emergency, 7. Preventing a double payment (no application support in this release), 8. Not covered by this release (+1 more)
 
-### Community 87 - "nav.test.ts"
-Cohesion: 0.16
-Nodes (14): flatLinks(), NavLink, navFor(), ACCOUNTANT, allOpen(), FINANCE_MANAGER, groupsFor(), keys() (+6 more)
+### Community 87 - "status-tracker.tsx"
+Cohesion: 0.36
+Nodes (7): StatusTracker(), ENDED_STATES, STEPS, StepStatus, TrackerStep, trackerSteps(), trackerSummary()
 
-### Community 88 - "form.tsx"
-Cohesion: 0.20
-Nodes (17): NewRequestForm(), Step(), AdjustForm(), AdjustFormProps, AdjustTax, AmountEntry(), AmountEntryInitial, InstallmentInitial (+9 more)
+### Community 88 - "requests/[id]/edit/page.tsx"
+Cohesion: 0.24
+Nodes (12): EditRequest(), NewRequestForm(), Step(), EditDestination(), ScheduleField(), SearchableSelect(), accountPlace(), METHODS_FOR_KIND (+4 more)
 
 ### Community 89 - "company_memberships"
 Cohesion: 0.23
@@ -531,32 +509,32 @@ Nodes (14): company_memberships, app_member_companies(), assert_role_company_lim
 Cohesion: 0.29
 Nodes (7): Amount in words: changed on instruction, to be confirmed against R1, Assumptions, Changing the samples, Company-specific points to confirm, Files, Review items: Finance decides or supplies in the sample-letter acceptance, Sample payment letters for Finance review
 
-### Community 92 - "ABIG-PMS Installation and Deployment Manual"
-Cohesion: 0.13
-Nodes (15): 10. Production configuration, 12.1 Caddy (included), 12.2 Other reverse proxies, 12. Reverse proxy and HTTPS, 21. Files inspected, 4.1 What the `Dockerfile` builds, 4.2 Short version (first deployment), 4. Docker-based installation and deployment (+7 more)
+### Community 92 - "backup"
+Cohesion: 0.29
+Nodes (7): build, profiles, restart, user, volumes, dockerfile, backup
 
 ### Community 93 - "recurring/page.tsx"
-Cohesion: 0.21
-Nodes (15): Amount(), COLUMNS, Line(), Recurring(), STATUS_VARIANT, Template, TemplateForm(), TemplatePanel() (+7 more)
+Cohesion: 0.25
+Nodes (14): Amount(), COLUMNS, Line(), Recurring(), STATUS_VARIANT, Template, TemplateForm(), TemplatePanel() (+6 more)
 
 ### Community 95 - "prisma-schema.test.ts"
 Cohesion: 0.19
 Nodes (7): block(), col(), colOf(), Field, Model, SCHEMA, unsupported()
 
 ### Community 96 - "app-shell.tsx"
-Cohesion: 0.16
-Nodes (18): switchUser(), AppShell(), ShellProps, CompanySwitcher(), SwitcherSelect(), DevBanner(), Header(), ScopeIndicator() (+10 more)
+Cohesion: 0.11
+Nodes (27): AppShell(), ShellProps, CompanySwitcher(), SwitcherSelect(), DevBanner(), Header(), ScopeIndicator(), ALL_COMPANIES (+19 more)
 
 ### Community 97 - "account-activation.test.ts"
-Cohesion: 0.16
-Nodes (15): account(), clock(), commitments(), connect(), day(), deactivate(), draftOn(), freshAccount() (+7 more)
+Cohesion: 0.11
+Nodes (22): account(), clock(), commitments(), connect(), day(), deactivate(), draftOn(), freshAccount() (+14 more)
 
 ### Community 98 - "recurring_payment_templates"
 Cohesion: 0.13
 Nodes (20): confirm_request_amount(), generate_recurring_requests(), public.assert_submittable(), recurring_assert_usable(), recurring_payment_templates, recurring_template_save(), recurring_template_set_active(), recurring_templates_company_idx (+12 more)
 
 ### Community 99 - "Migration and recovery procedure"
-Cohesion: 0.22
+Cohesion: 0.18
 Nodes (9): 1. Before: the backup, 2. Migrate and verify, 3. If a migration fails, 4. Decision points, 5. Restore, 6. After a restore, 7. The approved list of known gaps, Migration and recovery procedure (+1 more)
 
 ### Community 100 - "20261118000000_payment_request_tax/migration.sql"
@@ -568,96 +546,64 @@ Cohesion: 0.05
 Nodes (44): app_one_time_reveal_company(), assert_submittable(), one_time_account_state(), one_time_payee_revise(), one_time_payees, one_time_payees_company_idx, one_time_payees_no_delete, one_time_payees_no_truncate (+36 more)
 
 ### Community 102 - "weekly-treasury.test.ts"
-Cohesion: 0.17
-Nodes (15): at(), balance(), check(), clockSql(), day(), lock(), lockedWeek(), open() (+7 more)
+Cohesion: 0.16
+Nodes (16): at(), balance(), check(), clockSql(), day(), integrity(), lock(), lockedWeek() (+8 more)
 
 ### Community 103 - "Deliverable 2: Technical implementation plan"
-Cohesion: 0.13
-Nodes (15): 0. Decisions and remaining dependencies, 0a. Implementation gate: GO/NO-GO (T5), 10. Implementation readiness assessment, 1. Phase order, 1a. System Administrator authority (SA), applies to every phase, 1b. Delivery priority and first usable release, 9. Risks and open design questions, Deliverable 2: Technical implementation plan (+7 more)
+Cohesion: 0.12
+Nodes (16): 0. Decisions and remaining dependencies, 0a. Implementation gate: GO/NO-GO (T5), 10. Implementation readiness assessment, 1. Phase order, 1a. System Administrator authority (SA), applies to every phase, 1b. Delivery priority and first usable release, 9. Risks and open design questions, Deliverable 2: Technical implementation plan (+8 more)
 
 ### Community 104 - "destinations.ts"
-Cohesion: 0.14
-Nodes (27): chosenDestination(), DestinationSelect(), EditDestination(), EditPayee, KINDS, OneTimeFields(), OneTimeInitial, bankOptionSql() (+19 more)
+Cohesion: 0.15
+Nodes (25): chosenDestination(), DestinationSelect(), KINDS, OneTimeFields(), OneTimeInitial, bankOptionSql(), defaultDestination(), defaultOneTime() (+17 more)
 
-### Community 105 - "ABIG-PMS Phase 2: request for an independent review"
-Cohesion: 0.33
-Nodes (5): ABIG-PMS Phase 2: request for an independent review, Report, Rules, What to review, What to verify, each with evidence
+### Community 105 - "healthcheck"
+Cohesion: 0.43
+Nodes (7): healthcheck, interval, retries, start_period, test, timeout, healthcheck
 
 ### Community 106 - "WorkflowError"
-Cohesion: 0.21
-Nodes (18): act(), createLetterTemplate(), deleteLetterTemplate(), generateTransferLetter(), q(), saveLetterWording(), updateLetterTemplate(), message() (+10 more)
+Cohesion: 0.16
+Nodes (14): act(), createLetterTemplate(), deleteLetterTemplate(), generateTransferLetter(), q(), updateLetterTemplate(), finish(), Flash (+6 more)
 
-### Community 107 - "ABIG-PMS Phase 2: independent review and corrections"
-Cohesion: 0.15
-Nodes (12): 1. Findings and corrections, 2. Tests first, 3. Results on the final files, 4. What remains, 5. Git, ABIG-PMS Phase 2: independent review and corrections, Decisions of the project user, Fault check (+4 more)
+### Community 107 - ".screenshot"
+Cohesion: 0.33
+Nodes (5): shot(), shot(), shot(), shot(), shot()
 
 ### Community 108 - "Deliverable 3: Data migration and compatibility plan"
-Cohesion: 0.12
-Nodes (18): 0. Migration targets (M3), 10. Template approval state, 11. Internal transfers, ledger and reconciliation, 12. Review list produced by the rehearsal, 1. `destination_type` on payment requests, 2. Recurring payment templates, 3. Destination rows, 4. Destination verification status (maker-checker removal) (+10 more)
+Cohesion: 0.11
+Nodes (19): 0. Migration targets (M3), 10. Template approval state, 11. Internal transfers, ledger and reconciliation, 12. Review list produced by the rehearsal, 1. `destination_type` on payment requests, 2. Recurring payment templates, 3. Destination rows, 4. Destination verification status (maker-checker removal) (+11 more)
 
-### Community 109 - "Bank transfer letters (01 §8–§11, 02 Phase 6)"
-Cohesion: 0.20
-Nodes (5): Bank transfer letters (01 §8–§11, 02 Phase 6), Blocked until recorded (Finance or project decisions), Installments: what a letter is today, Not implemented (separate phases), What exists
+### Community 109 - "backup-run.sh"
+Cohesion: 0.67
+Nodes (3): BACKUP_MANIFEST_KEY_FILE, failed(), backup-run.sh script
 
-### Community 110 - "Corporate treasury refactor"
-Cohesion: 0.05
-Nodes (43): Encryption key (APP_ENCRYPTION_KEY), ops/backup.sh, Docker Compose deployment, Go-live checklist, /api/health, Money integrity check (ops/verify-integrity.sql), Known limits, Migration runner (ops/migrate.mjs) (+35 more)
-
-### Community 111 - "11. Ubuntu Server deployment"
-Cohesion: 0.25
-Nodes (8): 11.1 Prepare the server [generic], 11.2 Put the application on the server, 11.3 Install with the script (recommended), 11.4 Install by hand (alternative), 11.5 Verify, 11.6 Schedule backups, 11.7 Make the stack start after a reboot, 11. Ubuntu Server deployment
-
-### Community 112 - "2. Questions raised, and the owner's answers"
-Cohesion: 0.13
-Nodes (14): 1. Approved and available, 2. Questions raised, and the owner's answers, 3. Open Finance decisions and their effect, 4. Technical prerequisites and dependencies, 5. Recommended order (each step its own review; nothing starts without authorization), 6. Deferred, and risks, ABIG-PMS Phase 2: readiness handover, Question 1 — A changed destination on an AUTHORIZED request before Phase 4 (+6 more)
+### Community 110 - "Testing guide"
+Cohesion: 0.10
+Nodes (19): Demo people, Local test copy setup, Testing guide, Things to try to break, UI and UX checklist, Workflow scenarios, ABIG Finance, Authenticate debits the account (+11 more)
 
 ### Community 113 - "company-setup-integrity.test.ts"
-Cohesion: 0.12
-Nodes (20): active(), auditOf(), commit(), companyWith(), env, failed(), isOn(), make() (+12 more)
-
-### Community 116 - "ABIG-PMS Phase 2: closure report (destinations)"
-Cohesion: 0.12
-Nodes (16): 10. Security and financial integrity, 11. Remaining risks, limits and open decisions, 12. Documents, 13. Git, 1. What was built, 2. Migrations, 3. Application areas changed, 4. One-time payees (design A, approved by the project user on 25 November 2026) (+8 more)
+Cohesion: 0.07
+Nodes (31): requestFormOptions(), bankAccount(), env, missing(), newCompany(), newPerson(), ready(), Redirected (+23 more)
 
 ### Community 117 - "destination-search.test.ts"
 Cohesion: 0.09
-Nodes (23): activity(), ACCOUNTANTS, as(), AUTHORIZERS, barred(), Book, current(), lineage() (+15 more)
+Nodes (22): ACCOUNTANTS, as(), AUTHORIZERS, barred(), Book, current(), lineage(), n() (+14 more)
 
-### Community 119 - "One-time payees in Phase 2: proposed design"
-Cohesion: 0.20
-Nodes (9): Audit, Compatibility, Data model (A), Decision, One-time payees in Phase 2: proposed design, Safeguards, Two designs, What exists today (+1 more)
-
-### Community 122 - "Payment destination integration (ABIG-PMS Phase 4)"
-Cohesion: 0.20
-Nodes (9): Choosing a bank account, Decisions approved during implementation (29 November 2026), Notices, Payment destination integration (ABIG-PMS Phase 4), Recurring payments, Tests, The migration, Through the workflow (+1 more)
-
-### Community 123 - "Deployment runbook: ABIG-PMS (Phase 1, Phase 2, bank transfer letters)"
-Cohesion: 0.22
-Nodes (9): 0. Prerequisites, 1. Build and test the release candidate (isolated), 2. Configuration, 3. First deployment (empty database), 4. Upgrade of an existing database (this release), 5. Failure, rollback and forward fix, 6. Operation, 7. Production configuration checklist (sign-off) (+1 more)
-
-### Community 124 - "letter-templates.e2e.ts"
-Cohesion: 0.08
-Nodes (27): b, c, [email, ...nameParts], name, temp, c, hashPassword(), admin() (+19 more)
+### Community 124 - "ref_node_crypto"
+Cohesion: 0.10
+Nodes (21): b, c, [email, ...nameParts], name, temp, c, hashPassword(), bad (+13 more)
 
 ### Community 126 - "page-loading.test.ts"
 Cohesion: 0.12
 Nodes (17): NavigationProgress(), Progress(), ProgressBar(), AnchorLike, ClickLike, createProgress(), FormLike, isNavigatingSubmit() (+9 more)
 
 ### Community 128 - "requests/[id]/page.tsx"
-Cohesion: 0.19
-Nodes (18): Approvals(), COLUMNS, Fact(), ReviewPanel(), ROWS, Card(), DETAILS_NOTE, Fact() (+10 more)
+Cohesion: 0.14
+Nodes (22): COLUMNS, Fact(), ReviewPanel(), Card(), DETAILS_NOTE, Fact(), INSTALLMENTS, RequestDetail() (+14 more)
 
 ### Community 129 - "notification-bell.tsx"
 Cohesion: 0.38
 Nodes (12): NotificationBell(), OpenButton, THEME_KEY, ThemeMenuItem(), initials(), UserMenu(), DropdownMenu(), DropdownMenuContent() (+4 more)
-
-### Community 130 - "3. Repository setup and installation (development)"
-Cohesion: 0.25
-Nodes (8): 3.1 Get the code, 3.2 Create the database, 3.3 Create `.env`, 3.4 Load `.env` into your shell before running the `ops` scripts **[gap]**, 3.5 Build the database, load demo data, run, 3.6 Automated tests (development only), 3.7 Building on a developer's machine, 3. Repository setup and installation (development)
-
-### Community 131 - "6. Environment variables"
-Cohesion: 0.25
-Nodes (8): 6.1 Production: `.env.production`, 6.2 Variables set in `docker-compose.yml` or the `Dockerfile` (not in `.env.production`), 6.3 Variables used only by scripts, 6.4 Development: `.env`, 6.5 Branding (application name, organization, logo), 6. Environment variables, Two-step verification is optional, off()
 
 ### Community 132 - "migrate.mjs"
 Cohesion: 0.19
@@ -668,8 +614,8 @@ Cohesion: 0.12
 Nodes (15): 18. Reports, 19. Notifications, 20. Audit history, 22. Troubleshooting, 23. Frequently asked questions, 24. What is not available yet, 25. Glossary, 2. What PMS does (+7 more)
 
 ### Community 135 - "transfer-letter.ts"
-Cohesion: 0.11
-Nodes (34): MAGIC, saveAttachment(), amountFigure(), ethiopianDateText(), common, LETTER_STARTERS, TemplateRow, putObject() (+26 more)
+Cohesion: 0.09
+Nodes (41): revealAccountNumber(), RevealResult, isNumberKind(), NumberKind, revealNumber(), MAGIC, saveAttachment(), amountFigure() (+33 more)
 
 ### Community 136 - "company_bank_accounts"
 Cohesion: 0.03
@@ -683,33 +629,9 @@ Nodes (9): Loading(), Loading(), Loading(), Loading(), Loading(), Bone(), Header
 Cohesion: 0.24
 Nodes (8): isCurrentPath(), channel(), contrast(), css, luminance(), SHAPES, TEXT, themes
 
-### Community 139 - "17. Restoration"
-Cohesion: 0.33
-Nodes (6): 17.1 Principles, 17.2 Verify the backup again, 17.3 Restore the database (Compose), 17.4 Restore the uploaded files, 17.5 After the restore, before anyone signs in, 17. Restoration
-
-### Community 140 - "treasury.ts"
-Cohesion: 0.32
-Nodes (11): addReconciliationLine(), lockWeek(), matchPayment(), recordExecution(), recordFigure(), removeReconciliationLine(), returnReconciliation(), run() (+3 more)
-
-### Community 141 - "13. File storage and permissions"
-Cohesion: 0.40
-Nodes (5): 13.1 What is stored, 13.2 Permissions, 13.3 Where the volume is on the host, 13.4 Checking files against the database, 13. File storage and permissions
-
-### Community 142 - "16. Backups"
-Cohesion: 0.40
-Nodes (5): 16.1 What a backup contains, 16.2 Reaching the database from the host **[gap]**, 16.3 Nightly backup, 16.4 Restore drill (monthly, and before go-live), 16. Backups
-
-### Community 143 - "8. Database initialization and migrations"
-Cohesion: 0.40
-Nodes (5): 8.1 How migrations work, 8.2 First initialization (production), 8.3 What is **not** loaded in production, 8.4 Integrity checks after initialization or migration, 8. Database initialization and migrations
-
-### Community 144 - "2. Required software and dependencies"
-Cohesion: 0.50
-Nodes (4): 2. Required software and dependencies, Important: Prisma is not used to run the database, Install the Node packages, Runtime components
-
 ### Community 146 - "voucher.ts"
-Cohesion: 0.21
-Nodes (10): percentLabel(), moneyText, drawCode(), drawLogo(), PdfOptions, pdfText(), voucherPdf(), Voucher (+2 more)
+Cohesion: 0.12
+Nodes (23): Phase 3 — Telebirr reference and voucher, GET(), TYPES, logoBytes(), cellAmount(), cents(), destination(), loadVoucher() (+15 more)
 
 ### Community 147 - "12. Creating payment requests"
 Cohesion: 0.18
@@ -721,35 +643,23 @@ Nodes (10): 9.1 Adding a person, 9.2 Giving access to a company, 9.3 Removing ac
 
 ### Community 149 - "auth.ts"
 Cohesion: 0.10
-Nodes (51): back(), changePasswordAction(), disableMfaAction(), enableMfaAction(), loginAction(), logoutAction(), startMfaAction(), NumberKind (+43 more)
+Nodes (51): back(), changePasswordAction(), disableMfaAction(), enableMfaAction(), loginAction(), logoutAction(), adminResetTotp(), adminSetPassword() (+43 more)
 
 ### Community 150 - "13. Reviewing: verifying and authenticating"
 Cohesion: 0.22
 Nodes (9): 13.1 Your queue, 13.2 Reviewing a request, 13.3 Verifying (Finance Manager), 13.4 Authenticating (Owner), 13.5 Return for correction, 13.6 Reject (Owner only), 13.7 Adjusting during review, 13.8 Common mistakes (+1 more)
 
-### Community 151 - "addBankAccount"
-Cohesion: 0.44
-Nodes (9): accountFields(), accountFn(), accountPayee(), addBankAccount(), correctBankAccount(), deactivateBankAccount(), manage(), payeeType() (+1 more)
-
 ### Community 152 - "lucide-react"
-Cohesion: 0.47
-Nodes (5): PageError(), GlobalError(), NotFound(), StatusPage(), lucide-react
-
-### Community 153 - "table.ts"
-Cohesion: 0.36
-Nodes (7): SearchableSelect(), SearchableSelectProps, compare(), filterOptions(), SelectOption, TableQuery, tableView()
+Cohesion: 0.39
+Nodes (4): PageError(), GlobalError(), NotFound(), StatusPage()
 
 ### Community 154 - "11. Company bank accounts and shared access"
 Cohesion: 0.25
 Nodes (8): 11.1 Reading the Accounts page, 11.2 Registering an account, 11.3 The account panel, 11.4 Sharing an account with another company, 11.5 Account settings, 11.6 Deactivating and reactivating an account, 11.7 Shortfall, 11. Company bank accounts and shared access
 
-### Community 156 - "Vendor bank accounts (ABIG-PMS Phase 3)"
-Cohesion: 0.25
-Nodes (7): Checks, For Phase 4, Model, Not changed, Rules, Screens, Vendor bank accounts (ABIG-PMS Phase 3)
-
-### Community 157 - "18. Troubleshooting"
-Cohesion: 0.29
-Nodes (7): 18.0 Installer messages (`ops/install-server.sh`), 18.1 Configuration, 18.2 HTTPS and network, 18.3 Migrations, 18.4 Development machine, 18.5 Running system, 18. Troubleshooting
+### Community 158 - "abig-finance/package.json"
+Cohesion: 0.12
+Nodes (15): tailwindcss@4.2.4, @tailwindcss/postcss@4.2.4, @types/node@^22.0.0, @types/qrcode@^1.5.6, engines, node, name, overrides (+7 more)
 
 ### Community 160 - "10. Vendors: suppliers, individuals and one-time payees"
 Cohesion: 0.29
@@ -787,10 +697,6 @@ Nodes (5): 6.1 The standard roles, 6.2 Rules that always apply, 6.3 Group report
 Cohesion: 0.40
 Nodes (5): 7.1 The steps, 7.2 Which steps are approvals and which are real payments, 7.3 What can stop a request, 7.4 A full example, 7. The complete payment workflow
 
-### Community 170 - "15. Updating the application safely"
-Cohesion: 0.50
-Nodes (4): 15.1 Before the window, 15.2 The update, 15.3 If something fails, 15. Updating the application safely
-
 ### Community 171 - "14. After authentication: paying and recording"
 Cohesion: 0.50
 Nodes (4): 14.1 Making the payment, 14.2 Recording the cheque number or bank reference, 14.3 Becoming Paid, 14. After authentication: paying and recording
@@ -805,27 +711,27 @@ Nodes (4): 21.1 Tax, 21.2 Email, 21.3 System, 21. Other administration settings
 
 ### Community 177 - "one-time-destinations.test.ts"
 Cohesion: 0.16
-Nodes (17): state(), args(), change(), correct(), enter(), FULL, money(), NEW (+9 more)
+Nodes (18): state(), fails(), args(), change(), correct(), enter(), FULL, money() (+10 more)
 
 ## Knowledge Gaps
-- **19 isolated node(s):** `RFC-6238`, `/api/health`, `Money integrity check (ops/verify-integrity.sql)`, `Migration runner (ops/migrate.mjs)`, `Local test copy setup` (+14 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1249 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **31 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **20 isolated node(s):** `BACKUP_MANIFEST_KEY_FILE`, `RFC-6238`, `Local test copy setup`, `Built-in sign-in`, `Previous treasury engine (unused)` (+15 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1170 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **29 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `rows()` connect `rows` to `company-logos.test.ts`, `vendor-bank-accounts.test.ts`, `app/page.tsx`, `S_HAWASSA`, `actAs`, `transfer-letters.test.ts`, `company-repair.test.ts`, `destinations.test.ts`, `helpers.ts`, `one-time-destinations.test.ts`, `mk`, `integritySql`, `destinations.e2e.ts`, `overview/page.tsx`, `company-onboarding.e2e.ts`, `company-setup-integrity.test.ts`, `prisma-schema.test.ts`, `account-activation.test.ts`, `weekly-treasury.test.ts`, `Deliverable 2: Technical implementation plan`, `company-setup-integrity.test.ts`, `destination-search.test.ts`, `letter-templates.e2e.ts`?**
-  _High betweenness centrality (0.039) - this node is a cross-community bridge._
-- **What connects `RFC-6238`, `/api/health`, `Money integrity check (ops/verify-integrity.sql)` to the rest of the system?**
-  _19 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `generate.mjs` be split into smaller, more focused modules?**
-  _Cohesion score 0.1422924901185771 - nodes in this community are weakly interconnected._
-- **Why does `pg` connect `helpers.ts` to `migrate.mjs`, `company-logos.test.ts`, `vendor-bank-accounts.test.ts`, `devDependencies`, `app/page.tsx`, `S_HAWASSA`, `actAs`, `transfer-letters.test.ts`, `auth.ts`, `company-repair.test.ts`, `preview-dev.mjs`, `dependencies`, `destinations.test.ts`, `one-time-destinations.test.ts`, `test-db.mjs`, `format.ts`, `currentUserId`, `mk`, `integritySql`, `tax.ts`, `destinations.e2e.ts`, `overview/page.tsx`, `rows`, `company-onboarding.e2e.ts`, `company-setup-integrity.test.ts`, `prisma-schema.test.ts`, `account-activation.test.ts`, `weekly-treasury.test.ts`, `company-setup-integrity.test.ts`, `destination-search.test.ts`, `letter-templates.e2e.ts`?**
-  _High betweenness centrality (0.035) - this node is a cross-community bridge._
+- **Why does `pg` connect `helpers.ts` to `migrate.mjs`, `recovery-rehearsal.test.ts`, `app/page.tsx`, `S_HAWASSA`, `actAs`, `transfer-letters.test.ts`, `auth.ts`, `destination-defects.test.ts`, `preview-dev.mjs`, `dependencies`, `destinations.test.ts`, `abig-finance/package.json`, `format.ts`, `one-time-destinations.test.ts`, `test-db.mjs`, `currentUserId`, `backup-restore.test.ts`, `integritySql`, `access-withdrawal-race.test.ts`, `mail-settings.ts`, `tax.ts`, `ethiopian.ts`, `destinations.e2e.ts`, `overview/page.tsx`, `rows`, `company-onboarding.e2e.ts`, `company-setup-integrity.test.ts`, `prisma-schema.test.ts`, `account-activation.test.ts`, `weekly-treasury.test.ts`, `company-setup-integrity.test.ts`, `destination-search.test.ts`, `ref_node_crypto`?**
+  _High betweenness centrality (0.054) - this node is a cross-community bridge._
+- **Are the 2 inferred relationships involving `withUser()` (e.g. with `16. Common tasks, step by step` and `7. Data access and row-level security`) actually correct?**
+  _`withUser()` has 2 INFERRED edges - model-reasoned connections that need verification._
+- **What connects `BACKUP_MANIFEST_KEY_FILE`, `RFC-6238`, `Local test copy setup` to the rest of the system?**
+  _20 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `20261124000000_company_activation_corrections/migration.sql` be split into smaller, more focused modules?**
   _Cohesion score 0.09090909090909091 - nodes in this community are weakly interconnected._
-- **Why does `setupDb()` connect `helpers.ts` to `company-logos.test.ts`, `vendor-bank-accounts.test.ts`, `app/page.tsx`, `S_HAWASSA`, `actAs`, `transfer-letters.test.ts`, `company-repair.test.ts`, `preview-dev.mjs`, `destinations.test.ts`, `Deliverable 5: Test plan`, `one-time-destinations.test.ts`, `mk`, `integritySql`, `tax.ts`, `overview/page.tsx`, `rows`, `company-onboarding.e2e.ts`, `company-setup-integrity.test.ts`, `prisma-schema.test.ts`, `account-activation.test.ts`, `weekly-treasury.test.ts`, `company-setup-integrity.test.ts`, `destination-search.test.ts`?**
-  _High betweenness centrality (0.026) - this node is a cross-community bridge._
+- **Why does `vitest` connect `helpers.ts` to `migrate.mjs`, `recovery-rehearsal.test.ts`, `devDependencies`, `app/page.tsx`, `theme.test.ts`, `S_HAWASSA`, `actAs`, `transfer-letters.test.ts`, `voucher.ts`, `loading-states.test.ts`, `auth.ts`, `destination-defects.test.ts`, `preview-dev.mjs`, `destinations.test.ts`, `abig-finance/package.json`, `format.ts`, `one-time-destinations.test.ts`, `branding`, `currentUserId`, `backup-restore.test.ts`, `integritySql`, `access-withdrawal-race.test.ts`, `tax.ts`, `ethiopian.ts`, `destinations.e2e.ts`, `overview/page.tsx`, `rows`, `company-onboarding.e2e.ts`, `company-setup-integrity.test.ts`, `prisma-schema.test.ts`, `app-shell.tsx`, `account-activation.test.ts`, `weekly-treasury.test.ts`, `WorkflowError`, `company-setup-integrity.test.ts`, `destination-search.test.ts`, `ref_node_crypto`, `page-loading.test.ts`?**
+  _High betweenness centrality (0.044) - this node is a cross-community bridge._
 - **Should `setup-dev.mjs` be split into smaller, more focused modules?**
-  _Cohesion score 0.09881422924901186 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.1038961038961039 - nodes in this community are weakly interconnected._
+- **Why does `rows()` connect `rows` to `recovery-rehearsal.test.ts`, `app/page.tsx`, `S_HAWASSA`, `actAs`, `transfer-letters.test.ts`, `destination-defects.test.ts`, `destinations.test.ts`, `helpers.ts`, `one-time-destinations.test.ts`, `backup-restore.test.ts`, `integritySql`, `access-withdrawal-race.test.ts`, `ethiopian.ts`, `destinations.e2e.ts`, `overview/page.tsx`, `company-onboarding.e2e.ts`, `company-setup-integrity.test.ts`, `prisma-schema.test.ts`, `account-activation.test.ts`, `weekly-treasury.test.ts`, `Deliverable 2: Technical implementation plan`, `company-setup-integrity.test.ts`, `destination-search.test.ts`, `ref_node_crypto`?**
+  _High betweenness centrality (0.038) - this node is a cross-community bridge._
