@@ -298,7 +298,7 @@ transaction, recorded with a SHA-256 checksum in `schema_migrations`.
    New tables need `ENABLE ROW LEVEL SECURITY` and policies, and grants for the logins that use them.
 4. Update `prisma/schema.prisma` to describe the new tables/columns (`tests/prisma-schema.test.ts` compares it with a migrated database).
 5. Update `BUILT` in `ops/migrate.mjs` to a function or object the new last migration creates (used by `--baseline`; a test checks it).
-6. Apply it locally: `node --env-file=.env ops/migrate.mjs`. Add tests (section 13).
+6. Apply it locally: `node --env-file=.env ops/migrate.mjs` (the local loop is in `DEVELOPMENT-SETUP.md` §10.4). Add tests (section 13).
 
 **Rules:**
 
@@ -408,4 +408,5 @@ Before pushing: `npm run typecheck && npm test`.
 | `docs/TEST-GUIDE.md` | Manual test scenarios with demo people; the test server in detail |
 | `docs/payments-letters/` | Business requirements, implementation plan, test plan and Finance's decision register |
 | `docs/RECOVERY.md` | Failed migrations, restores |
-| `docs/PRODUCTION-INSTALL-AND-UPDATE.md` | Installing, running, backing up and updating the production server |
+| `docs/PRODUCTION-INSTALL-AND-UPDATE.md` | Installing, running, backing up and updating the production server; managing its database (§13) |
+| `docs/DEVELOPMENT-SETUP.md` | A developer's computer, tests, and working with the development database (§10) |

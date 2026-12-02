@@ -3,7 +3,8 @@
 **Payment Management System (PMS), ABIG deployment**  
 Version: December 2026 · Audience: developers working on the code (Windows, Linux or macOS)
 
-This guide gets the application running on a developer's computer with demo data, and sets up the automated tests.
+This guide gets the application running on a developer's computer with demo data, sets up the automated tests, and explains how to work
+with the development database.
 For the production server see `PRODUCTION-INSTALL-AND-UPDATE.md`; for how the code is organized see `DEVELOPER-GUIDE.md`.
 
 ---
@@ -19,7 +20,8 @@ For the production server see `PRODUCTION-INSTALL-AND-UPDATE.md`; for how the co
 7. Automated tests
 8. Building like production
 9. Everyday commands
-10. Troubleshooting
+10. Working with the development database
+11. Troubleshooting
 
 ---
 
@@ -244,8 +246,13 @@ cp .env.production.example .env.production      # fill in secrets; APP_DOMAIN=lo
 docker compose --env-file .env.production up -d --build
 ```
 
-Open <https://localhost> (accept the certificate warning). Remove everything afterwards with
-`docker compose --env-file .env.production down -v` (this deletes the local test data).
+Open <https://localhost> (accept the certificate warning). The nightly backup service can be tried too:
+`docker compose --env-file .env.production --profile backup run --rm backup` (set the `BACKUP_*` values first; production guide section 7).
+
+Remove everything afterwards with `docker compose --env-file .env.production down -v` (this deletes the local test data).
+
+> The Compose project name is fixed as `abig`. **Never run these commands, and above all never `down -v`, on the production server**: they act
+> on the real containers and volumes there.
 
 ---
 
@@ -271,7 +278,92 @@ node ops/setup-dev.mjs
 
 ---
 
-## 10. Troubleshooting
+## 10. Working with the development database
+
+Your development database `abig` runs on your own PostgreSQL 18 (port 5432). It holds only demo data, so you can look, experiment and
+rebuild freely. The production database is managed differently (production guide section 13); never connect development tools to it.
+
+### 10.1 Connecting
+
+```bash
+# as the owner (everything visible, row-level security bypassed): for looking around and maintenance
+psql "postgresql://postgres:<password>@localhost:5432/abig"
+
+# the URL is already in .env:
+psql "$(grep ^MIGRATION_DATABASE_URL .env | cut -d= -f2-)"
+```
+
+Graphical tools (pgAdmin, DBeaver, the VS Code PostgreSQL extension) connect directly: host `localhost`, port `5432`, database `abig`.
+
+Handy `psql` commands: `\dt` tables, `\d payment_requests` one table, `\df wf_*` the workflow functions, `\sf wf_submit` a function's source,
+`\x` vertical output, `\q` quit.
+
+### 10.2 Seeing the data as a particular person (row-level security)
+
+The website connects as `abig_app`, and the database filters every row by the person in `app.user_id`. To see exactly what someone sees,
+do the same in `psql`:
+
+```sql
+-- connect as the website does
+--   psql "postgresql://abig_app:app_pw_change_me_1@localhost:5432/abig"
+BEGIN;
+SELECT set_config('app.user_id', 'a0000000-0000-4000-8000-000000000002', true);   -- Meron, ASKU accountant
+SELECT request_no, workflow_state, total_amount FROM payment_requests ORDER BY created_at DESC LIMIT 10;
+ROLLBACK;
+```
+
+Demo person IDs follow the pattern `a0000000-0000-4000-8000-0000000000NN`: 01 admin, 02 Meron, 03 Lidya, 04 Hana, 05 Tigist, 06 Samuel,
+07 Abebe, 08 Bereket, 09 Selam, 10 Dawit, 11 Kebede, 12 Yared, 13 Nardos (`tests/helpers.ts`). With no `app.user_id` set, `abig_app` sees
+nothing.
+
+The same way, you can try a workflow step and watch the database refuse or accept it, then roll back:
+
+```sql
+BEGIN;
+SELECT set_config('app.user_id', 'a0000000-0000-4000-8000-000000000010', true);   -- Dawit, finance manager
+SELECT wf_verify('<request id>', <version>);       -- the version the person saw; a stale one is refused
+ROLLBACK;
+```
+
+The policies of a table: `SELECT policyname, cmd, qual FROM pg_policies WHERE tablename = 'payment_requests';`
+
+### 10.3 Resetting and reloading
+
+| Want | Do |
+|---|---|
+| A fresh database with demo data | `psql -U postgres -h localhost -c "DROP DATABASE abig" -c "CREATE DATABASE abig"` then `node ops/setup-dev.mjs` |
+| Demo passwords back to `demo-password-2026` | `node --env-file=.env ops/demo-passwords.mjs` |
+| An empty database without demo data | Drop and create as above, `node --env-file=.env ops/migrate.mjs`, load only `prisma/seed.sql`, then `node --env-file=.env ops/bootstrap-admin.mjs you@x.com "Name"` |
+| A snapshot before a risky experiment | `pg_dump -Fc -f before.dump "<MIGRATION_DATABASE_URL>"`; to go back: drop and create the database, then `pg_restore --no-owner -d "<MIGRATION_DATABASE_URL>" before.dump` |
+
+The demo data loads only into a database that has no people yet; `setup-dev.mjs` never loads it twice.
+
+### 10.4 Developing a migration
+
+The full rules are in `DEVELOPER-GUIDE.md` §12. The local loop:
+
+1. Write `prisma/migrations/<timestamp>_<name>/migration.sql`.
+2. `node --env-file=.env ops/migrate.mjs` applies it to your database.
+3. Need to change it? As long as it exists **only on your machine**, rebuild your database (10.3) and apply again: the runner refuses an
+   edited file on a database where it was already applied. Once it is pushed or deployed, never edit it; write a new migration.
+4. Update `prisma/schema.prisma` and `BUILT` in `ops/migrate.mjs`, then run `npx vitest run tests/prisma-schema.test.ts` and the tests of the
+   area you changed. Every test file builds its own database from all migrations, so the suite proves the migration works from scratch.
+
+### 10.5 The test server's databases
+
+The automated tests use a separate server on port 55432 with databases named `abig_test_*` (section 7). You rarely need to connect to it;
+if you do, the connection URL is `TEST_ADMIN_URL` in `.env.test`. Do not create other databases there and do not point the app at it, except
+through `npm run preview:dev`.
+
+### 10.6 Data rules for developers
+
+- Use the demo data. Do not copy a production database to a development machine: it contains personal and financial data, and its encrypted
+  fields are useless without the production `APP_ENCRYPTION_KEY`, which must never leave the production vault.
+- If a production problem needs real data to reproduce, describe the data and recreate the case in the demo data or a test.
+
+---
+
+## 11. Troubleshooting
 
 | Problem | Fix |
 |---|---|
@@ -284,3 +376,6 @@ node ops/setup-dev.mjs
 | Tests: `TEST_ADMIN_URL` missing | Run `npm run testdb:init` once, then `npm run testdb:start` |
 | Tests: `tuple concurrently updated` | Do not run several test processes at once against the test server |
 | Port 3000 already in use | `npx next dev -p 3001` |
+| `abig_app` sees no rows in `psql` | Normal without `app.user_id`: set it as in 10.2 |
+| `permission denied` as `abig_app` | That login has only the rights the website needs; connect as `postgres` for maintenance |
+| `database "abig" is being accessed by other users` on DROP | Stop `npm run dev` and the worker, close GUI tools, then drop again |
