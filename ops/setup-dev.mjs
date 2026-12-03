@@ -4,7 +4,7 @@
 //   cd <application folder>   (the root of a clone of the app repository, or abig-finance/ in the parent working repository)
 //   node ops/setup-dev.mjs
 //
-// Needs Node.js 20.6+ (22 recommended) and a local PostgreSQL 18 server (and its postgres password). It installs the packages if needed, creates
+// Needs Node.js 20.9+ (22 recommended; Next.js 16 needs 20.9) and a local PostgreSQL 18 server (and its postgres password). It installs the packages if needed, creates
 // .env (or uses the one that is there), creates the database, applies the migrations, and on an empty database offers the demo companies, people
 // and requests with the password demo-password-2026 (or creates a first administrator instead). Safe to run again: it never overwrites .env and
 // never loads demo data into a database that already has people.
@@ -47,7 +47,7 @@ const node = (script, argv, env) => spawnSync(process.execPath, [join("ops", scr
 step(1, "Checking Node.js and the packages");
 if (process.env.NODE_ENV === "production") die("NODE_ENV is production. This script is for development only.");
 const [major, minor] = process.versions.node.split(".").map(Number);
-if (major < 20 || (major === 20 && minor < 6)) die(`Node.js ${process.versions.node} is too old: install Node.js 22 (20.6 at least) from https://nodejs.org and run this again.`);
+if (major < 20 || (major === 20 && minor < 9)) die(`Node.js ${process.versions.node} is too old: install Node.js 22 (20.9 at least) from https://nodejs.org and run this again.`);
 ok(`Node.js ${process.versions.node}`);
 if (!existsSync(join(root, "node_modules", "pg")) || !existsSync(join(root, "node_modules", "next"))) {
   console.log("    Installing the packages (npm ci), a few minutes the first time ...");

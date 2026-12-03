@@ -25,7 +25,9 @@ export interface LetterValues {
 /** The issuing company's letterhead and footer images. */
 export interface LetterImages { header?: Buffer | null; footer?: Buffer | null }
 
-const FONT_DIR = join(process.cwd(), "node_modules/@fontsource/noto-serif-ethiopic/files");
+// Not traced by Turbopack: a path built from process.cwd() makes it copy the whole project into the standalone build. The two files read below
+// are listed in outputFileTracingIncludes (next.config.ts) instead.
+const FONT_DIR = join(/*turbopackIgnore: true*/ process.cwd(), "node_modules/@fontsource/noto-serif-ethiopic/files");
 let fonts: { eth: Buffer; lat: Buffer } | null = null;
 /** The two embedded subsets. Read once; a missing font is an error (never a silent fallback to a font without Amharic). */
 export function letterFonts() {
