@@ -8,6 +8,8 @@ const badgeVariants = cva("inline-flex w-fit shrink-0 items-center justify-cente
       default: "bg-primary text-primary-foreground",
       secondary: "bg-accent text-accent-foreground",
       warning: "bg-warning-soft text-warning",
+      /** Solid amber, apart from the soft warning tone: a debit that was reversed. */
+      amber: "bg-amber text-amber-foreground",
       destructive: "bg-destructive-soft text-destructive",
       outline: "border border-border text-foreground",
     },

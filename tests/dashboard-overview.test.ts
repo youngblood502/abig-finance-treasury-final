@@ -22,7 +22,7 @@ describe("chart helpers", () => {
     expect(cashParts({ current_balance: "1000", reserved_balance: "300", available_balance: "600" })).toEqual({ current: 1000, reserved: 300, buffer: 100, available: 600 });
     expect(cashParts({ current_balance: "100", reserved_balance: "300", available_balance: "-250" })).toEqual({ current: 100, reserved: 300, buffer: 0, available: 0 });
   });
-  it("lists every workflow state once, in workflow order", () => { expect(STATE_ORDER).toEqual(["DRAFT", "SCHEDULED", "RESERVED", "VERIFIED", "AUTHENTICATED", "PAID", "REJECTED", "CANCELLED"]); });
+  it("lists every workflow state once, in workflow order", () => { expect(STATE_ORDER).toEqual(["DRAFT", "SCHEDULED", "RESERVED", "VERIFIED", "AUTHENTICATED", "PAID", "REJECTED", "CANCELLED", "REVERSED"]); });
 });
 
 describe("the overview's figures, as the application role", () => {

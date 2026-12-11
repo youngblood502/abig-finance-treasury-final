@@ -246,6 +246,28 @@ export async function lockWeek(f: FormData) {
   return act(week(f), "Week locked. Matched payments are now Paid.", guard(["reconciliation:lock"], (uid) => t.lockWeek(uid, { week: str(f, "week"), revision: num(f, "revision") })));
 }
 
+/**
+ * Reverses an unsent debit or records funds returned on a paid payment. The database decides who may (payment_request:reverse through a role
+ * in the paying company) and checks the amount, reason, state and version. A refusal for lack of that permission is written to the security
+ * log afterwards, in its own transaction, because the refused one is rolled back.
+ */
+export async function creditPayment(f: FormData) {
+  const id = str(f, "id");
+  const kind = str(f, "kind");
+  return act(`/requests/${id}`, kind === "DEBIT_REVERSAL" ? "Debit reversed." : "Returned funds recorded.", async (uid) => {
+    if (!isUuid(id)) throw new WorkflowError(404, "Payment request not found.");
+    try {
+      await withUser(uid, (tx) => tx.q(
+        "SELECT wf_credit_payment($1,$2,$3,$4,$5,$6,$7,$8)",
+        [id, num(f, "version"), kind, str(f, "amount") || null, str(f, "date") || null,
+          str(f, "reference"), str(f, "reason"), str(f, "in_balance") === "on"]));
+    } catch (e) {
+      if ((e as { code?: string }).code === "42501") await withUser(uid, (tx) => tx.q("SELECT log_payment_reversal_denied($1,$2)", [id, kind])).catch(() => undefined);
+      translate(e);
+    }
+  });
+}
+
 export async function recordExecution(f: FormData) {
   const id = str(f, "id");
   return act(`/requests/${id}`, "Payment details saved.", guard(["payment_request:create"], (uid) => t.recordExecution(uid, { requestId: id, chequeNo: str(f, "cheque_no"), bankReference: str(f, "bank_reference") })));

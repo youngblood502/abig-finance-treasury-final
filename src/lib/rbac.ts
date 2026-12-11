@@ -60,6 +60,8 @@ export const ROLE_LABEL = (code: string) => code.toLowerCase().replace(/_/g, " "
 export function roleCannotHold(roleCode: string, permissionCode: string): string | null {
   if (permissionCode === "user:manage" || permissionCode === "company:manage") return "Only system administrators";
   if (roleCode === "ACCOUNTANT" && ["payment_request:verify", "payment_request:authenticate", "payment_request:reject", "approval:view"].includes(permissionCode)) return "Accountants cannot approve";
+  if (roleCode === "ACCOUNTANT" && permissionCode === "payment_request:reverse") return "Accountants cannot reverse payments";
+  if (roleCode === "ACCOUNTANT" && permissionCode === "payment_request:record_return") return "Accountants cannot record returned funds";
   if (roleCode === "FINANCE_MANAGER" && permissionCode === "payment_request:authenticate") return "Finance Managers cannot authenticate";
   return null;
 }

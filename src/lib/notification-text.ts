@@ -2,7 +2,7 @@ import { branding } from "./branding";
 import { dstr, etb } from "./format";
 
 // What each notification says: the email subject and body, and the same title and link for the in-app bell. No sending happens here.
-export interface OutboxEvent { id: string; event_type: string; request_id: string | null; lease_token?: string | null; payload: { path?: string; week_start?: string; supplier_name?: string; person_name?: string; company_name?: string; request_no?: string; reason?: string; overdue_amount?: number | string; account_label?: string; balance?: number | string; reserved?: number | string; shortfall_amount?: number | string; destination_changed?: boolean; company_inactive?: boolean; scheduled_for?: string; first?: boolean } }
+export interface OutboxEvent { id: string; event_type: string; request_id: string | null; lease_token?: string | null; payload: { path?: string; week_start?: string; supplier_name?: string; person_name?: string; company_name?: string; request_no?: string; reason?: string; overdue_amount?: number | string; account_label?: string; balance?: number | string; reserved?: number | string; shortfall_amount?: number | string; destination_changed?: boolean; company_inactive?: boolean; scheduled_for?: string; first?: boolean; actor_name?: string } }
 
 const SUBJECTS: Record<string, (e: OutboxEvent) => string> = {
   REQUEST_SUBMITTED: (e) => `${e.payload.request_no} is waiting for verification`,
@@ -17,6 +17,8 @@ const SUBJECTS: Record<string, (e: OutboxEvent) => string> = {
   REQUEST_OVERDUE: (e) => `${e.payload.request_no} has overdue payments`,
   ACCOUNT_SHORTFALL: (e) => `${e.payload.account_label} is in shortfall by ${etb(e.payload.shortfall_amount)}`,
   REQUEST_PAID: (e) => `${e.payload.request_no} is paid`,
+  PAYMENT_REVERSED: (e) => `${e.payload.request_no}: the debit was reversed${e.payload.actor_name ? ` by ${e.payload.actor_name}` : ""}`,
+  PAYMENT_FUNDS_RETURNED: (e) => `${e.payload.request_no}: returned funds were recorded${e.payload.actor_name ? ` by ${e.payload.actor_name}` : ""}`,
   REQUEST_SCHEDULE_BLOCKED: (e) => `${e.payload.request_no}${e.payload.company_name ? ` (${e.payload.company_name})` : ""} was not submitted on its scheduled date`,
   COMPANY_DEACTIVATED: (e) => `${e.payload.company_name} was deactivated`,
   RECONCILIATION_SUBMITTED: (e) => `${e.payload.account_label}: the reconciliation for the week of ${dstr(e.payload.week_start)} is waiting for your review`,
@@ -39,6 +41,8 @@ const SUBJECTS: Record<string, (e: OutboxEvent) => string> = {
 /** Extra lines for some events. */
 const NOTES: Record<string, string[]> = {
   REQUEST_AUTHORIZED: ["The amount is now deducted from the account's system balance. It is marked Paid when the weekly reconciliation matches it to the bank statement."],
+  PAYMENT_REVERSED: ["The transfer never went out. The full amount was credited back to the debit account and the request is closed as Debit reversed."],
+  PAYMENT_FUNDS_RETURNED: ["The payment stays Paid. The returned amount is listed under Payment credits on the request."],
   REQUEST_SCHEDULE_BLOCKED: ["It stays Scheduled and nothing is reserved. It is tried again automatically; you can also change it or cancel it. You are not told again."],
   REQUEST_RESCHEDULE_NEEDED: ["Only the due date changed: the request keeps its approvals and its reserved funds, and nothing else is needed."],
   USER_LOCKED: ["It unlocks by itself after a few minutes. If it was not you trying to sign in, tell a system administrator."],

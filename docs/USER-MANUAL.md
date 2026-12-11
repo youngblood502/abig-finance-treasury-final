@@ -1226,7 +1226,13 @@ No. A Finance Manager can return it for correction. Only an Owner can reject it 
 No. Cancel it instead (Cancel is final and recorded).
 
 **Can I undo an authentication?**
-No. There is no reversal in the application. A mistake after authentication needs a correction by Finance.
+If the transfer never went out, open the authenticated payment and choose **Reverse debit**. Type the full amount to confirm it and explain why the transfer was never sent. The full debit is credited back and the request closes as **Debit reversed** (an amber badge). An active statement match or processed tick must be resolved in treasury before reversal.
+
+Finance Managers and Owners of the paying company can reverse, including the Owner who authenticated the payment: that is allowed and recorded as a self-reversal. Accountants cannot. A system administrator can only through a Finance Manager or Owner role in that company. The reversal appears in the payment's History, in the audit report and its export (in full to the company's Finance Managers and Owners; a shared account's balances only to the account's own company), and the request's creator, verifier and authenticator are notified. A refused attempt is recorded in the security activity that administrators see.
+
+If the payment was reconciled and money later came back, open the paid payment and choose **Record returned funds**. Enter the amount received, receipt date, bank reference and reason. Tick **already included** only when the recorded balance already includes that return: it is recorded but the balance does not move again. Each partial return needs its own reference, and the returns together can never exceed the payment. The original payment stays Paid, with each return listed under **Payment credits**, together with the amount returned so far and the net payment. Recording a return needs its own permission, which Finance Managers and Owners hold (the Owner who authenticated the payment included); Accountants cannot, and a system administrator only through such a role in the paying company. Refused attempts are recorded in the security activity.
+
+Both actions require membership in the payment company and reconciliation review permission for the company that owns the account.
 
 **Why can't I see who another company is paying on a shared account?**
 For privacy, other companies only see the balance and their own payments (or, if they enter the balance, every payment without the payee).

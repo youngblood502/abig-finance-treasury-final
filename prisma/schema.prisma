@@ -317,6 +317,12 @@ model BankBalanceHistory {
   updatedById                String             @map("updated_by") @db.Uuid
   updatedAt                  DateTime           @default(dbgenerated("clock_timestamp()")) @map("updated_at") @db.Timestamptz(6)
   requestId                  String?            @map("request_id") @db.Uuid
+  creditRequestId            String? @map("credit_request_id") @db.Uuid
+  creditRequest              PaymentRequest? @relation("PaymentCredit", fields: [creditRequestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creditAmount               Decimal? @map("credit_amount") @db.Decimal(19, 4)
+  creditDate                 DateTime? @map("credit_date") @db.Date
+  creditReason               String? @map("credit_reason")
+  creditReference            String? @map("credit_reference")
   entryKind                  BalanceEntryKind   @default(CHECK) @map("entry_kind")
   weekId                     String?            @map("week_id") @db.Uuid // empty only on entries from before the weekly cycle
   bankFigure                 Decimal?           @map("bank_figure") @db.Decimal(19, 4)
@@ -332,6 +338,7 @@ model BankBalanceHistory {
   treasuryWeekOpeningEntry   TreasuryWeek[]     @relation("TreasuryWeek_opening_entry_id")
   @@index([accountId, updatedAt(sort: Desc)])
   @@index([weekId, updatedAt(sort: Desc)], map: "bank_balance_history_week_idx")
+  // SQL: bank_balance_history_credits, bank_balance_history_credit_chk, one_debit_reversal, one_return_reference
   // SQL: unique index bank_balance_history_one_debit btree (request_id) WHERE (request_id IS NOT NULL)
   // SQL: triggers bank_balance_history_no_change, bank_balance_history_no_truncate, bank_balance_history_stamp
   // SQL: row-level security
@@ -656,6 +663,7 @@ model PaymentRequest {
   approvalEvents              ApprovalEvent[]
   attachments                 Attachment[]
   balanceCheckItems           BalanceCheckItem[]
+  credits                      BankBalanceHistory[] @relation("PaymentCredit")
   bankBalanceHistoryRequest   BankBalanceHistory[]      @relation("BankBalanceHistory_request_id")
   outbox                      NotificationOutbox[]
   installments                PaymentInstallment[]
@@ -1426,6 +1434,8 @@ enum BalanceEntryKind {
   PAYMENT
   CANCEL_RELEASE
   RECONCILIATION_ADJUSTMENT
+  DEBIT_REVERSAL
+  FUNDS_RETURNED
   @@map("balance_entry_kind")
 }
 
@@ -1461,6 +1471,7 @@ enum PaymentRequestStatus {
   PAID
   REJECTED
   CANCELLED
+  REVERSED
   @@map("payment_request_status")
 }
 

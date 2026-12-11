@@ -32,6 +32,8 @@
   --destructive-soft: #fbe4e2;
   --warning: #92400e;
   --warning-soft: #fdf1dc;
+  --amber: #fbbf24;
+  --amber-foreground: #451a03;
   --info: #1d4f91;
   --info-soft: #e3edf9;
   --success: #245f28;
@@ -74,6 +76,8 @@
   --destructive-soft: #3a2224;
   --warning: #f2b45c;
   --warning-soft: #362c1a;
+  --amber: #b45309;
+  --amber-foreground: #fff7ed;
   --info: #8ab4f8;
   --info-soft: #1c2735;
   --success: #8fcf62;

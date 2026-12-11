@@ -50,6 +50,8 @@
   --color-destructive-soft: var(--destructive-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-amber: var(--amber);
+  --color-amber-foreground: var(--amber-foreground);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
   --color-success: var(--success);

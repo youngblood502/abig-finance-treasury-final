@@ -49,7 +49,8 @@ export default async function Reconciliation({ params, searchParams }: { params:
           <DifferenceCard title="Balance difference" value={s.balance_difference} zeroText="The balance agrees with the statement." otherText="This must be zero before the week can be sent."
             lines={[{ label: "Statement closing balance", value: s.closing }, { label: "Less payments not on the statement", value: s.unmatched_total }, { label: "Less system balance", value: s.system_balance }, { label: "Less items that adjust the balance", value: s.adjust_total }]} />
           <DifferenceCard title="Deposit difference" value={s.deposit_difference} zeroText="Deposits agree with the balance checks." otherText="This can stay if it is explained." note={s.deposit_explanation}
-            lines={[{ label: "Statement deposits", value: s.deposits }, { label: "Less implied deposits this week", value: s.implied_total }, { label: "Plus items a check already picked up", value: s.known_total }]} />
+            lines={[{ label: "Statement deposits", value: s.deposits }, { label: "Less implied deposits this week", value: s.implied_total },
+              ...(Number(s.returned_total) > 0 ? [{ label: "Less returned funds posted this week", value: s.returned_total }] : []), { label: "Plus items a check already picked up", value: s.known_total }]} />
         </div>
       )}
       {offers.prepare && <div className="mb-4"><CorrectStatement s={s} /></div>}

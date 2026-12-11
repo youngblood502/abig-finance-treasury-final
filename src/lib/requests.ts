@@ -1,3 +1,4 @@
+import { parseCents, sumCents } from "./tax";
 import type { Tx } from "./db";
 import type { NumberState } from "./account-numbers";
 import { labelSql, oneTimeMobileSql, optionsSql, type DestinationOption } from "./destinations";
@@ -69,6 +70,8 @@ export const requestFormOptions = async (tx: Tx) => ({
 
 export interface RequestRow {
   id: string; request_no: string; version: number; workflow_state: string; created_by: string; debtor_company_id: string; supplier_id: string | null; person_payee_id: string | null;
+  /** Who authenticated it: offered a self-reversal note on the reversal form. */
+  authenticated_by: string | null;
   total_amount: string; priority: string; invoice_ref: string | null; invoice_date: string | null; description: string | null; payment_method: string; cheque_no: string | null; bank_reference: string | null; paid_at: Date | null;
   debit_account_id: string | null; company: string; payee: string | null; tin: string | null; bank_name: string | null; account_last4: string | null; bank_status: string | null; creator_name: string | null;
   /** SUPPLIER, PERSON or ONE_TIME. A one-time payee's details were entered on the request itself; its full account number is never loaded here. */
@@ -109,12 +112,12 @@ export const TAX_COLUMNS = `r.amount_input_mode, r.entered_amount::text AS enter
   r.amount_before_vat::text AS amount_before_vat, r.vat_amount::text AS vat_amount, r.gross_amount::text AS gross_amount, r.withholding_applied,
   r.withholding_rate_percent::text AS withholding_rate_percent, r.withholding_threshold::text AS withholding_threshold, r.withholding_amount::text AS withholding_amount`;
 export interface InstallmentRow { id: string; seq: number; due_date: string; amount: string }
-export interface ApprovalRow { id: string; action: string; actor_role: string; reason: string | null; occurred_at: Date; full_name: string | null }
+export interface ApprovalRow { id: string; action: string; actor_role: string; reason: string | null; occurred_at: Date; full_name: string | null; correlation_id?: string | null; self_reversal?: boolean }
 export interface AdjustmentRow { id: string; field: string; old_value: string | null; new_value: string | null; reason: string; occurred_at: Date; full_name: string | null }
 export interface FileRow { id: string; kind: string; filename: string; uploaded_at: Date; replaced: number | null }
 
 /** What a group reporter does not get. Applied to everything loadRequest returns, so no page can show it by mistake. */
-const PRIVATE_FIELDS: (keyof RequestRow)[] = ["payee", "tin", "bank_name", "account_last4", "bank_status", "creator_name", "one_time_payee_id", "ot_class", "ot_mobile", "ot_short_code", "ot_name", "ot_shared", "ot_phone", "ot_bank", "ot_last4", "ot_number_state", "supplier_phone", "person_phone", "id_last4", "person_kind", "person_bank", "person_last4", "telebirr_phone", "person_detail_status", "supplier_bank_detail_id", "person_payment_detail_id", "bank_number_state", "bank_deactivation_reason", "destination_type", "bank_kind", "bank_short_code", "bank_mobile", "person_short_code", "branch_en", "branch_am", "destination_state", "supplier_changed_at", "person_number_state", "first_sent_at", "first_sent_stopped", "destination_review", "recurring_name", "recurring_template_id", "supplier_id", "person_payee_id", "bank_active", "schedule_error", "schedule_error_at", "invoice_ref", "invoice_date", "description", "cheque_no", "bank_reference"];
+const PRIVATE_FIELDS: (keyof RequestRow)[] = ["payee", "tin", "bank_name", "account_last4", "bank_status", "creator_name", "one_time_payee_id", "ot_class", "ot_mobile", "ot_short_code", "ot_name", "ot_shared", "ot_phone", "ot_bank", "ot_last4", "ot_number_state", "supplier_phone", "person_phone", "id_last4", "person_kind", "person_bank", "person_last4", "telebirr_phone", "person_detail_status", "supplier_bank_detail_id", "person_payment_detail_id", "bank_number_state", "bank_deactivation_reason", "destination_type", "bank_kind", "bank_short_code", "bank_mobile", "person_short_code", "branch_en", "branch_am", "destination_state", "supplier_changed_at", "person_number_state", "first_sent_at", "first_sent_stopped", "destination_review", "recurring_name", "recurring_template_id", "supplier_id", "person_payee_id", "bank_active", "schedule_error", "schedule_error_at", "invoice_ref", "invoice_date", "description", "cheque_no", "bank_reference", "authenticated_by"];
 export const maskRequest = (r: RequestRow): RequestRow => ({ ...r, ...Object.fromEntries(PRIVATE_FIELDS.map((k) => [k, null])) });
 
 export const loadRequest = async (tx: Tx, id: string) => {
@@ -132,7 +135,7 @@ export const loadRequest = async (tx: Tx, id: string) => {
             COALESCE(b.branch_name_en, pd.branch_name_en, ot.branch_name_en) AS branch_en, COALESCE(b.branch_name_am, pd.branch_name_am, ot.branch_name_am) AS branch_am, request_destination_state(r.id) AS destination_state, request_supplier_changed(r.id) AS supplier_changed_at,
             r.supplier_bank_detail_id, r.person_payment_detail_id, supplier_account_state(r.supplier_bank_detail_id) AS bank_number_state,
             person_account_state(r.person_payment_detail_id) AS person_number_state, account_number_state(r.debit_account_id) AS debit_number_state,
-            r.scheduled_for, r.schedule_error, r.schedule_error_at,
+            r.scheduled_for, r.schedule_error, r.schedule_error_at, r.authenticated_by,
             r.recurring_template_id, (SELECT t.name FROM recurring_payment_templates t WHERE t.id = r.recurring_template_id) AS recurring_name, r.recurring_occurrence, r.amount_is_estimate, r.amount_confirmed_at,
             ${TAX_COLUMNS}
        FROM payment_requests r JOIN companies c ON c.id = r.debtor_company_id LEFT JOIN suppliers s ON s.id = r.supplier_id LEFT JOIN person_payees p ON p.id = r.person_payee_id LEFT JOIN one_time_payees ot ON ot.id = r.one_time_payee_id
@@ -144,7 +147,9 @@ export const loadRequest = async (tx: Tx, id: string) => {
     r: member ? row : maskRequest(row),
     restricted: !member,
     installments: await tx.q<InstallmentRow>("SELECT id, seq, due_date, amount FROM payment_installments WHERE request_id = $1 ORDER BY seq", [id]),
-    approvals: (await tx.q<ApprovalRow>("SELECT a.id, a.action, a.actor_role, a.reason, a.occurred_at, u.full_name FROM approval_events a LEFT JOIN users u ON u.id = a.actor_id WHERE a.request_id = $1 ORDER BY a.occurred_at, a.id", [id])).map((a) => (member ? a : { ...a, reason: null, full_name: null })),
+    approvals: (await tx.q<ApprovalRow>(`SELECT a.id, a.action, a.actor_role, a.reason, a.occurred_at, u.full_name, a.correlation_id,
+              a.action IN ('REVERSE_DEBIT','RECORD_RETURN') AND a.actor_id = (SELECT q.authenticated_by FROM payment_requests q WHERE q.id = a.request_id) AS self_reversal
+         FROM approval_events a LEFT JOIN users u ON u.id = a.actor_id WHERE a.request_id = $1 ORDER BY a.occurred_at, a.id`, [id])).map((a) => (member ? a : { ...a, reason: null, full_name: null, self_reversal: false })),
     adjustments: member ? await tx.q<AdjustmentRow>("SELECT h.id, h.field, h.old_value, h.new_value, h.reason, h.occurred_at, u.full_name FROM adjustment_history h LEFT JOIN users u ON u.id = h.actor_id WHERE h.request_id = $1 ORDER BY h.occurred_at, h.id", [id]) : [],
     files: member ? await tx.q<FileRow>("SELECT id, kind, filename, uploaded_at, (SELECT 1 FROM attachments x WHERE x.supersedes_id = attachments.id) AS replaced FROM attachments WHERE request_id = $1 ORDER BY uploaded_at", [id]) : [],
     /** The payee's current details: what a reviewer compares with, and what an Accountant can choose. */
@@ -204,7 +209,8 @@ export const authenticateEffect = (current: unknown, reserved: unknown, amount: 
   { label: "Reserved before", value: etb(reserved) }, { label: "Reserved after", value: etb(Number(reserved) - Number(amount)) },
 ];
 
-const ACTION_LABEL: Record<string, string> = { SUBMIT: "Submitted", VERIFY: "Verified", AUTHORIZE: "Authenticated, account debited", RETURN: "Returned for correction", REJECT: "Rejected", CANCEL: "Cancelled", ADJUST: "Adjusted", INVALIDATE: "Earlier approvals cancelled" };
+const ACTION_LABEL: Record<string, string> = { SUBMIT: "Submitted", VERIFY: "Verified", AUTHORIZE: "Authenticated, account debited", RETURN: "Returned for correction", REJECT: "Rejected", CANCEL: "Cancelled", ADJUST: "Adjusted", INVALIDATE: "Earlier approvals cancelled",
+  REVERSE_DEBIT: "Debit reversed, account credited", RECORD_RETURN: "Returned funds recorded" };
 const FIELD_LABEL: Record<string, string> = { total_amount: "Net payment", amount: "Installment amount", entered_amount_before_vat: "Amount before VAT (entered)", entered_amount_total: "Total including VAT (entered)",
   vat_rate: "VAT rate", withholding_applied: "Withholding tax applied", amount_before_vat: "Amount before VAT", vat_amount: "VAT", gross_amount: "Total including VAT", withholding_amount: "Withholding tax", due_date: "Installment due date", priority: "Priority", invoice_ref: "Invoice reference", description: "Notes", supplier_id: "Supplier", supplier_bank_detail_id: "Payment destination", person_payment_detail_id: "Payment destination", one_time_payee_id: "One-time payee details" };
 /** Which version of a payee's details: an id, which tells a reader nothing. The audit trail has both in words. */
@@ -213,13 +219,34 @@ const MONEY_FIELDS = new Set(["total_amount", "amount", "entered_amount_before_v
 
 export interface HistoryEntry { key: string; when: Date; who: string; role: string | null; title: string; detail: string | null; reason: string | null; tone: "default" | "warning" | "destructive" }
 
+/** A payment credit as payment_credits() returns it: the balance entry a reversal or return wrote. */
+export interface CreditRow { entry_id: string; kind: string; amount: string; posted: string; received: string; reference: string | null; reason: string }
+const CREDIT_ACTIONS = new Set(["REVERSE_DEBIT", "RECORD_RETURN"]);
+
+/** What came back on a payment: the original amount, everything credited back (returns, or a reversal), and the net payment that stands. */
+export function creditTotals(totalAmount: string, credits: Pick<CreditRow, "amount">[]) {
+  const paid = parseCents(totalAmount) ?? 0n, returned = sumCents(credits.map((c) => c.amount));
+  return { paid, returned, net: paid - returned };
+}
+
+/** What a reversal or return says in the timeline: the amount, where it went, and whether the authenticator reversed their own payment. */
+function creditDetail(a: ApprovalRow, credits: CreditRow[]): string | null {
+  if (!CREDIT_ACTIONS.has(a.action)) return null;
+  const c = credits.find((x) => x.entry_id === a.correlation_id);
+  const parts = [
+    c && (a.action === "REVERSE_DEBIT" ? `${etb(c.amount)} credited back to the debit account` : `${etb(c.amount)} received on ${c.received}${c.reference ? `, reference ${c.reference}` : ""}${Number(c.posted) === 0 ? ", already in the balance" : ""}`),
+    a.self_reversal ? "Reversed by the person who authenticated it" : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(". ") : null;
+}
+
 /** One story from the two audit tables, oldest first. Nothing is left out: the audit tables stay the record. */
-export function requestHistory(approvals: ApprovalRow[], adjustments: AdjustmentRow[]): HistoryEntry[] {
+export function requestHistory(approvals: ApprovalRow[], adjustments: AdjustmentRow[], credits: CreditRow[] = []): HistoryEntry[] {
   const money = (field: string, v: string | null) => (v !== null && MONEY_FIELDS.has(field) ? etb(v) : v ?? "empty");
   return [
     ...approvals.map((a): HistoryEntry => ({
-      key: `a${a.id}`, when: a.occurred_at, who: a.full_name ?? "Someone at the company", role: a.actor_role.toLowerCase().replace(/_/g, " "), title: ACTION_LABEL[a.action] ?? a.action, detail: null, reason: a.reason,
-      tone: a.action === "REJECT" || a.action === "CANCEL" ? "destructive" : a.action === "RETURN" ? "warning" : "default",
+      key: `a${a.id}`, when: a.occurred_at, who: a.full_name ?? "Someone at the company", role: a.actor_role.toLowerCase().replace(/_/g, " "), title: ACTION_LABEL[a.action] ?? a.action, detail: creditDetail(a, credits), reason: a.reason,
+      tone: a.action === "REJECT" || a.action === "CANCEL" ? "destructive" : a.action === "RETURN" || CREDIT_ACTIONS.has(a.action) ? "warning" : "default",
     })),
     ...adjustments.map((a): HistoryEntry => ({
       key: `h${a.id}`, when: a.occurred_at, who: a.full_name ?? "Someone at the company", role: null, title: `${FIELD_LABEL[a.field] ?? a.field.replace(/_/g, " ")} changed`, detail: DETAIL_FIELDS.has(a.field) ? null : `${money(a.field, a.old_value)} to ${money(a.field, a.new_value)}`, reason: a.reason, tone: "warning",

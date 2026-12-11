@@ -32,7 +32,9 @@ const open = async (db: string) => { const c = new Client({ connectionString: ur
 /** What the bank transfer letters migration (20261126000000) adds: new, empty tables and the companies' abbreviation columns. */
 /** What the vendor bank accounts migration (20261128000000) adds: new tables, and new columns on the tables named (compared everywhere else). */
 const ACCOUNT_TABLES = ["supplier_bank_accounts", "person_payment_accounts", "person_payment_detail_status_events"];
-const ACCOUNT_COLUMNS: Record<string, string[]> = { supplier_bank_details: ["account_id", "account_holder", "bank_id", "bank_name_am"], supplier_bank_detail_status_events: ["account_id"],
+const ACCOUNT_COLUMNS: Record<string, string[]> = {
+  bank_balance_history: ["credit_request_id", "credit_amount", "credit_date", "credit_reason", "credit_reference"],
+  supplier_bank_details: ["account_id", "account_holder", "bank_id", "bank_name_am"], supplier_bank_detail_status_events: ["account_id"],
   person_payment_details: ["account_id", "account_holder", "bank_id", "bank_name_am", "is_active", "deactivated_at", "deactivated_by", "deactivation_reason"],
   payment_requests: ["supplier_bank_account_id", "person_payment_account_id"], recurring_payment_templates: ["supplier_bank_account_id", "person_payment_account_id", "last_notice", "last_notice_at"], recurring_destination_history: ["bank_account_id"] };   // Phase 4
 const LETTER_TABLES = ["letter_wording_versions", "letter_templates", "letter_assets", "letter_number_registers", "letter_numbers", "transfer_letters"], LETTER_COLUMNS = ["letter_abbrev", "letter_abbrev_set_by", "letter_abbrev_set_at", "letter_abbrev_locked_at"];
@@ -99,7 +101,7 @@ describe("the recovery procedure", () => {
     // letter migration's two wording permissions are removed again by 20261127000100_standard_letter_wording (the standard wording is saved without approval).
     expect((await rows(db, "SELECT code FROM permissions WHERE code LIKE 'letter_%' ORDER BY 1")).map((r2) => r2.code)).toEqual(["letter_template:approve", "letter_template:edit"]);
     expect(await rows(db, "SELECT r.code AS role, p.code AS perm FROM role_permissions rp JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id WHERE p.code LIKE 'letter_%' ORDER BY 1, 2")).toEqual([{ role: "FINANCE_MANAGER", perm: "letter_template:approve" }, { role: "FINANCE_MANAGER", perm: "letter_template:edit" }]);
-    expect(await contents(db, [], [])).toMatchObject({ permissions: expect.stringMatching(/^30:/), role_permissions: expect.stringMatching(/^51:/) });   // 28 + 2 and 49 + 2
+    expect(await contents(db, [], [])).toMatchObject({ permissions: expect.stringMatching(/^32:/), role_permissions: expect.stringMatching(/^55:/) });   // 28 + 2 letter + 2 payment credit, and 49 + 2 letter + 4 payment credit (Finance Manager and Owner)
     expect(await rows(db, "SELECT is_active, count(*)::int n, bool_and(activated_at = created_at AND activated_by IS NULL AND activation_version = 0) ok FROM companies GROUP BY 1 ORDER BY 1")).toEqual([{ is_active: false, n: 1, ok: true }, { is_active: true, n: 3, ok: true }]);
     expect((await rows(db, "SELECT count(*)::int n FROM audit_events WHERE action = 'COMPANY_ACTIVATION_BACKFILLED'"))[0].n).toBe(4);
     // BEES is deactivated here, so one of the seed's known gaps (its people) is not an active company's.

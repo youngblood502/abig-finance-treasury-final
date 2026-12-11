@@ -149,10 +149,10 @@ export const recentDecisions = (tx: Tx, company: string | null) => tx.q<Decision
      FROM approval_events e JOIN payment_requests r ON r.id = e.request_id JOIN companies c ON c.id = r.debtor_company_id LEFT JOIN users u ON u.id = e.actor_id
     WHERE e.action IN ('SUBMIT','VERIFY','AUTHORIZE','RETURN','REJECT','CANCEL') AND ($1::uuid IS NULL OR r.debtor_company_id = $1)
     ORDER BY e.occurred_at DESC, e.id DESC LIMIT ${RECENT_LIMIT}`, [company]);
-export const DECISION_LABEL: Record<string, string> = { SUBMIT: "Submitted", VERIFY: "Verified", AUTHORIZE: "Authenticated", RETURN: "Returned", REJECT: "Rejected", CANCEL: "Cancelled" };
+export const DECISION_LABEL: Record<string, string> = { SUBMIT: "Submitted", VERIFY: "Verified", AUTHORIZE: "Authenticated", RETURN: "Returned", REJECT: "Rejected", CANCEL: "Cancelled", REVERSE_DEBIT: "Debit reversed", RECORD_RETURN: "Returned funds recorded" };
 
 /** The workflow states in the order a request moves through them, then the two ends. The chart never merges states. */
-export const STATE_ORDER = ["DRAFT", "SCHEDULED", "RESERVED", "VERIFIED", "AUTHENTICATED", "PAID", "REJECTED", "CANCELLED"];
+export const STATE_ORDER = ["DRAFT", "SCHEDULED", "RESERVED", "VERIFIED", "AUTHENTICATED", "PAID", "REJECTED", "CANCELLED", "REVERSED"];
 
 /** One account's last recorded balance split into what is reserved, what the minimum buffer keeps, and what is still available. */
 export function cashParts(a: { current_balance: string | number; reserved_balance: string | number; available_balance: string | number }) {

@@ -24,16 +24,16 @@ export const ageSince = (then: Date, now: Date = new Date()) => {
 };
 export const STATE_LABEL: Record<string, string> = {
   DRAFT: "Draft", SCHEDULED: "Scheduled", RESERVED: "Funds reserved, waiting for verification", VERIFIED: "Verified, waiting for authentication",
-  AUTHENTICATED: "Authenticated, not yet paid", PAID: "Paid", REJECTED: "Rejected", CANCELLED: "Cancelled",
+  AUTHENTICATED: "Authenticated, not yet paid", PAID: "Paid", REJECTED: "Rejected", REVERSED: "Debit reversed", CANCELLED: "Cancelled",
 };
 /** One short label per status, used on badges. */
-export const STATUS_SHORT: Record<string, string> = { DRAFT: "Draft", SCHEDULED: "Scheduled", RESERVED: "Reserved", VERIFIED: "Verified", AUTHENTICATED: "Authenticated", PAID: "Paid", REJECTED: "Rejected", CANCELLED: "Cancelled" };
+export const STATUS_SHORT: Record<string, string> = { DRAFT: "Draft", SCHEDULED: "Scheduled", RESERVED: "Reserved", VERIFIED: "Verified", AUTHENTICATED: "Authenticated", PAID: "Paid", REJECTED: "Rejected", REVERSED: "Debit reversed", CANCELLED: "Cancelled" };
 /** One colour per status, the same everywhere. */
-export const statusTone = (state: string): "secondary" | "warning" | "destructive" | "outline" => (state === "PAID" ? "secondary" : state === "REJECTED" || state === "CANCELLED" ? "destructive" : state === "AUTHENTICATED" ? "warning" : "outline");
+export const statusTone = (state: string): "secondary" | "warning" | "amber" | "destructive" | "outline" => (state === "PAID" ? "secondary" : state === "REJECTED" || state === "CANCELLED" ? "destructive" : state === "AUTHENTICATED" ? "warning" : state === "REVERSED" ? "amber" : "outline");
 export const PAYMENT_METHODS: Record<string, string> = { TRANSFER: "Transfer", CHEQUE: "Cheque", CASH: "Cash", TELEBIRR: "Telebirr" };
 /** The methods each kind of account can pay with. The database enforces the same rule. */
 export const METHODS_FOR_KIND: Record<string, string[]> = { BANK: ["TRANSFER", "CHEQUE"], WALLET: ["TELEBIRR"], CASH: ["CASH"] };
-export const ENTRY_KINDS: Record<string, string> = { OPENING: "Opening balance", CHECK: "Balance check", PAYMENT: "Payment", CANCEL_RELEASE: "Cancellation", RECONCILIATION_ADJUSTMENT: "Reconciliation adjustment" };
+export const ENTRY_KINDS: Record<string, string> = { OPENING: "Opening balance", CHECK: "Balance check", PAYMENT: "Payment", DEBIT_REVERSAL: "Debit reversed", FUNDS_RETURNED: "Returned funds", CANCEL_RELEASE: "Cancellation", RECONCILIATION_ADJUSTMENT: "Reconciliation adjustment" };
 export const ANOMALIES: Record<string, string> = { NEGATIVE_DEPOSIT: "Money left that the system does not know about", LARGE_DEPOSIT: "Large deposit", OPENING_CHANGED: "Balance changed between weeks" };
 /** For a value the database holds back from this person, or that an old entry never had: empty, never a misleading ETB 0.00. */
 export const etbOrBlank = (v: unknown) => (v === null || v === undefined ? "" : etb(v));

@@ -101,11 +101,17 @@ export interface AuditRow { occurred_at: Date; actor: string | null; company: st
  * The audit trail. A company's entries can hold bank figures and statement totals that the balance log hides, so who did it and the details show only to the person who did it,
  * that company's Finance Managers and administrators. A group reporter sees that it happened, and when.
  */
+const CREDIT_AUDIT = "'DEBIT_REVERSAL', 'FUNDS_RETURNED'";
 export const auditRows = (tx: Tx, f: Pick<ReportFilters, "q"> & Partial<Pick<ReportFilters, "from" | "to">>, limit = AUDIT_LIMIT, company: string | null = null) => {
   // Administrators read every company's detail, a deactivated one's included: app_member_companies('FINANCE_MANAGER') gives them active companies only.
-  const full = "(e.actor_id = app_user_id() OR e.company_id IN (SELECT app_member_companies('FINANCE_MANAGER')) OR app_is_admin())";
+  // A company's Owners read its debit reversals and recorded returns in full too. On those entries the account's balances show only to
+  // whoever has full access to that account: a shared account's figures stay with its own company.
+  const full = `(e.actor_id = app_user_id() OR e.company_id IN (SELECT app_member_companies('FINANCE_MANAGER')) OR app_is_admin()
+                 OR (e.action IN (${CREDIT_AUDIT}) AND e.company_id IN (SELECT app_member_companies('OWNER'))))`;
+  const metadata = `CASE WHEN e.action IN (${CREDIT_AUDIT}) AND NOT app_is_admin() AND app_account_access((e.metadata->>'account')::uuid) <> 'FULL'
+                         THEN e.metadata - 'balance_before' - 'balance_after' - 'balance_entry_id' ELSE e.metadata END`;
   return tx.q<AuditRow>(
-    `SELECT e.occurred_at, CASE WHEN ${full} THEN u.full_name END AS actor, c.legal_name AS company, e.action, e.entity_type, CASE WHEN ${full} THEN e.entity_id END AS entity_id, CASE WHEN ${full} THEN e.metadata END AS metadata
+    `SELECT e.occurred_at, CASE WHEN ${full} THEN u.full_name END AS actor, c.legal_name AS company, e.action, e.entity_type, CASE WHEN ${full} THEN e.entity_id END AS entity_id, CASE WHEN ${full} THEN ${metadata} END AS metadata
        FROM audit_events e LEFT JOIN users u ON u.id = e.actor_id LEFT JOIN companies c ON c.id = e.company_id
       WHERE ($1::text IS NULL OR e.action ILIKE '%' || $1 || '%') AND ($2::uuid IS NULL OR e.company_id = $2) AND ($3::date IS NULL OR e.occurred_at >= $3::date) AND ($4::date IS NULL OR e.occurred_at < $4::date + 1)
       ORDER BY e.occurred_at DESC LIMIT ${Math.min(limit, 5000)}`, [f.q, company, f.from ?? null, f.to ?? null]);
