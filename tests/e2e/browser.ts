@@ -133,6 +133,8 @@ export class Page {
     while (Date.now() < end) { try { const v = await get(); if (v) return v as NonNullable<T>; } catch (e) { last = e; } await pause(200); }
     throw new Error(`Timed out waiting for ${what}${last ? ` (${(last as Error).message})` : ""}. The page at ${await this.js<string>("location.href").catch(() => "?")} (${await this.js<string>("document.visibilityState").catch(() => "?")}) says: ${(await this.text().catch(() => "?")).slice(0, 1500)} | ${this.b.problems.slice(-5).join(" | ")}`);
   }
+  /** Runs `source` in every document this page loads, before the document's own scripts. */
+  async onNewDocument(source: string) { await this.send("Page.addScriptToEvaluateOnNewDocument", { source }); }
   text = () => this.js<string>("document.body.innerText");
   url = () => this.js<string>("location.pathname + location.search");
   async go(path: string) { await this.send("Page.navigate", { url: this.base + path }); await this.until(`${path} to load`, () => this.js<boolean>(`document.readyState === "complete" && location.pathname !== "blank"`), 180_000); await this.ready(); }
