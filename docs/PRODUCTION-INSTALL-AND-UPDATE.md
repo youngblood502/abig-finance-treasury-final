@@ -383,11 +383,42 @@ Two shortcuts **not** to take:
   backup taken in step 2 into a new database and run the **previous** version of the code on it (`docs/RECOVERY.md`). The previous version
   must never run against the new database.
 - **The build fails (step 4):** nothing has changed yet. `git checkout <previous commit>` and `dc up -d` brings back the old version.
+- **Going back to the previous version when the update had no migrations** (step 5 listed none): the database is unchanged, so the
+  previous code runs on it as it is. Note the current commit first (`git log --oneline -1`), then:
+
+  ```bash
+  dc stop app worker
+  dc --profile backup run --rm backup && cat ~/abig-backups/LAST-RESULT   # must say ok
+  git checkout -B treasury-phase1 <previous commit>
+  dc build && dc run --rm migrate      # must say "Database is up to date."
+  dc up -d --wait && dc ps
+  ```
+
+  The server's branch is now behind GitHub; the next `git pull` brings the newer version back, so remove or fix it on GitHub first if it
+  must not return. If the update **did** apply migrations, use the restore route above instead.
 
 ### 8.4 Keeping the server itself up to date
 
-- Ubuntu security updates: `sudo apt-get update && sudo apt-get upgrade` monthly, or enable `unattended-upgrades`. Reboot when asked; the
-  application starts by itself.
+- Ubuntu security updates: enable `unattended-upgrades` (installed and on by default on Ubuntu Server; check with
+  `cat /etc/apt/apt.conf.d/20auto-upgrades`, both values `"1"`). It installs security updates once a day; the log is
+  `/var/log/unattended-upgrades/unattended-upgrades.log`. Docker itself comes from Ubuntu's security channel, so a Docker update restarts the
+  containers for a minute or two.
+- Kernel and library fixes need a reboot. Let the server reboot itself at a quiet time, after the 02:00 backup, and move the daily run off
+  working hours:
+
+  ```bash
+  printf 'Unattended-Upgrade::Automatic-Reboot "true";\nUnattended-Upgrade::Automatic-Reboot-Time "03:30";\n' \
+    | sudo tee /etc/apt/apt.conf.d/52abig-auto-reboot
+  sudo mkdir -p /etc/systemd/system/apt-daily-upgrade.timer.d
+  printf '[Timer]\nOnCalendar=\nOnCalendar=*-*-* 03:00\nRandomizedDelaySec=15m\n' \
+    | sudo tee /etc/systemd/system/apt-daily-upgrade.timer.d/override.conf
+  sudo systemctl daemon-reload && sudo systemctl restart apt-daily-upgrade.timer
+  systemctl list-timers apt-daily-upgrade.timer      # next run about 03:00
+  ```
+
+  The server reboots only when an update needs it (`/var/run/reboot-required` exists). The application starts by itself after a reboot:
+  Docker starts at boot and the db, app, worker and proxy services have `restart: unless-stopped`. Without automatic reboots, check that file now and then and
+  reboot by hand (`sudo reboot`) at a quiet time.
 - Base images (Node, PostgreSQL, Caddy) are pinned to exact versions in `Dockerfile` and `docker-compose.yml`. They change only through a
   new release of the code, never silently.
 
@@ -652,7 +683,18 @@ Connect as `postgres` only when you must, and preferably turn on the tool's read
 | Root certificate for PCs | `/home/administrator/Documents/ABIG-PMS-root-certificate.crt`, SHA-256 `88:23:11:22:ED:63:D4:D4:1B:02:89:27:51:8D:72:F5:9F:D6:36:99:82:2B:53:2E:F8:BC:E8:4D:D6:05:93:A2` |
 | Backups | Nightly at 02:00 (administrator's crontab) into `/home/administrator/abig-backups`, restore drill after each run, 30 days kept. Manifest key: `/home/administrator/.config/abig-backup-keys/manifest.key` (**copy to the vault**). Off-server copy and encryption: **not yet set up** (section 7.4) |
 | Email | Not yet configured (*Administration → Email*) |
+| Ubuntu updates | `unattended-upgrades` on; daily run about 03:00, automatic reboot at 03:30 when one is needed (section 8.4) |
+| Version running | Next.js 16.4.6, commit `eb2135d` on `treasury-phase1` (3 December 2026) |
 
 Updates: `git pull` in the application folder needs no GitHub login (the repository is public); then section 8. Changes are pushed to GitHub
 from a developer's own computer, never from this server. The Compose project is fixed as `abig`, so the folder could also be moved to
 `/opt/abig-finance` (stop the stack first, move, update the crontab path) without losing data.
+
+Update history:
+
+| Date | Change |
+|---|---|
+| 2 Dec 2026 | First installation (Next.js 15.5.29); nightly backups set up |
+| 3 Dec 2026 | Update to Next.js 16.4.6 that also moved the application into an `abig-finance/` subfolder (PR #11). Rolled back to `04894fc` the same morning with the procedure in section 8.3; PR #11 was removed from GitHub. No migrations; backup and restore drill passed at every step |
+| 3 Dec 2026 | Update to Next.js 16.4.6 in the normal layout (PR #12, lockfile fix PR #13), commit `eb2135d`. No migrations |
+| 3 Dec 2026 | Automatic reboots at 03:30 and the daily update run moved to 03:00 |
