@@ -1260,7 +1260,7 @@ The following are **not** part of the application today. Do not look for them.
 
 | Function | Status |
 |---|---|
-| **Payment recoveries** (recovering money paid in error or reversing an authenticated payment) | Not implemented. A mistake after authentication needs a correction by Finance outside the application. |
+| **Recovering money paid in error** (asking a payee to pay money back) | Not handled by the application; Finance arranges it outside. When the money comes back, record it on the paid payment with **Record returned funds**. A transfer that never went out is undone with **Reverse debit**. Both are described under "Can I undo an authentication?" in section 23. |
 | Connection to banks, automatic import of statements or automatic reconciliation | Not implemented. Balances and statements are typed in. |
 | Sending money from the application | Not part of the system by design. |
 | Deleting a draft request | Not available. Use Cancel. |
