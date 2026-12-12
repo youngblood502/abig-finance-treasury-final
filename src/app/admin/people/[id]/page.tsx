@@ -12,6 +12,7 @@ import { companyLabel, companyList, companyStatus, deactivationImpact, isUuid, j
 import { withUser } from "@/lib/db";
 import { requireAccess } from "@/lib/rbac";
 import { requireMe } from "@/lib/session";
+import { Form } from "@/components/ui/form";
 
 const Card = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="form-modern mb-4 rounded-xl border bg-card p-4"><h2 className="m-0 mb-3 text-base font-semibold">{title}</h2>{children}</section>;
 const RoleChoices = ({ roles, chosen }: { roles: AdminRole[]; chosen: string[] }) => (
@@ -40,10 +41,10 @@ export default async function Person({ params, searchParams }: { params: Promise
 
       <Card title="Name and email">
         <p className="mt-0 text-sm text-muted-foreground">{self ? "Changing your email address changes what you sign in with and signs out your other sessions." : `Changing the email address changes what ${u.full_name} signs in with and signs them out everywhere.`} The password, two-step sign-in, roles and company access stay as they are. Each change is recorded with the previous and new value.</p>
-        <form action={updateUserIdentity} className="grid gap-3 sm:grid-cols-2"><input type="hidden" name="user" value={u.id} />
+        <Form action={updateUserIdentity} className="grid gap-3 sm:grid-cols-2"><input type="hidden" name="user" value={u.id} />
           <label className="f">Full name<input name="name" defaultValue={u.full_name} required maxLength={120} autoComplete="off" /></label>
           <label className="f">Email address (used to sign in)<input name="email" type="email" defaultValue={u.email} required maxLength={254} autoComplete="off" /></label>
-          <div className="sm:col-span-2"><SubmitButton variant="outline">Save name and email</SubmitButton></div></form>
+          <div className="sm:col-span-2"><SubmitButton variant="outline">Save name and email</SubmitButton></div></Form>
       </Card>
 
       <Card title="Company access">
@@ -59,9 +60,9 @@ export default async function Person({ params, searchParams }: { params: Promise
           ))}</ul>
         )}
         {open.length > 0 && active.length > 0 && (
-          <form action={setMembershipRoles} className="flex flex-col gap-3 border-t pt-3"><input type="hidden" name="user" value={u.id} />
+          <Form action={setMembershipRoles} className="flex flex-col gap-3 border-t pt-3"><input type="hidden" name="user" value={u.id} />
             <label className="f">Add to company<select name="company">{open.map((c) => <option key={c.id} value={c.id}>{companyLabel(c)}</option>)}</select></label>
-            <RoleChoices roles={active} chosen={[]} /><div><SubmitButton variant="outline">Add to company</SubmitButton></div></form>
+            <RoleChoices roles={active} chosen={[]} /><div><SubmitButton variant="outline">Add to company</SubmitButton></div></Form>
         )}
       </Card>
 
@@ -71,8 +72,8 @@ export default async function Person({ params, searchParams }: { params: Promise
           <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background p-3 text-sm"><b>{g.company}</b>
             <ConfirmDialog title={`Remove group reporting for ${g.company}?`} description={`${u.full_name} will no longer see this company in reports.`} confirmLabel="Remove" cancelLabel="Keep it" destructive action={revokeGroupGrant} fields={{ id: g.id, user: u.id }} trigger={<Button variant="outline" size="sm">Remove</Button>} /></li>
         ))}</ul>}
-        <form action={addGroupGrant} className="flex flex-wrap items-end gap-2"><input type="hidden" name="user" value={u.id} />
-          <label className="f">Allow reporting for<select name="company">{d.companies.filter((c) => c.is_active).map((c) => <option key={c.id} value={c.id}>{c.legal_name}</option>)}</select></label><SubmitButton variant="outline" size="sm">Allow read-only reporting</SubmitButton></form>
+        <Form action={addGroupGrant} className="flex flex-wrap items-end gap-2"><input type="hidden" name="user" value={u.id} />
+          <label className="f">Allow reporting for<select name="company">{d.companies.filter((c) => c.is_active).map((c) => <option key={c.id} value={c.id}>{c.legal_name}</option>)}</select></label><SubmitButton variant="outline" size="sm">Allow read-only reporting</SubmitButton></Form>
       </Card>
 
       <Card title="Sign-in and status">

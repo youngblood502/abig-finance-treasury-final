@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { Form } from "@/components/ui/form";
 
 /**
  * Filters that live in the address (a GET form), for lists the server filters. The search box is always shown; the other fields sit under
@@ -15,7 +16,7 @@ export function FilterBar({ label, search, children, active, clearHref, filterCo
   label: string; search: { name: string; value?: string | null; placeholder: string }; children: React.ReactNode; active: ActiveFilter[]; clearHref: string; filterCount: number;
 }) {
   return (
-    <form method="get" aria-label={label} data-slot="filter-bar" className="mb-3 flex flex-col gap-3 rounded-xl border bg-card p-4">
+    <Form method="get" aria-label={label} data-slot="filter-bar" className="mb-3 flex flex-col gap-3 rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative min-w-52 flex-1">
           <span className="sr-only">Search</span>
@@ -44,7 +45,7 @@ export function FilterBar({ label, search, children, active, clearHref, filterCo
           ))}
         </ul>
       )}
-    </form>
+    </Form>
   );
 }
 

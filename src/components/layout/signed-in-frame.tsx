@@ -5,6 +5,7 @@ import { withUser } from "@/lib/db";
 import { loadBell } from "@/lib/notifications";
 import { devUsers, getMe, type Me } from "@/lib/session";
 import { navFor, ROLE_LABEL } from "@/lib/rbac";
+import { FormMessageFallback } from "@/components/ui/form";
 
 /** The lines under a person's name in the account menu. */
 export const accessLines = (me: Me) => [
@@ -35,6 +36,6 @@ export async function SignedInFrame({ children }: { children: React.ReactNode })
   const items = nav.map((m) => ({ path: m.path, label: m.label, count: (counts as Record<string, number> | null)?.[m.path] ?? 0 }));
   // The bell: only this person's own notifications (row-level security), once they have finished signing in.
   const bell = signedIn ? await withUser(signedIn.id, (tx) => loadBell(tx)).catch(() => null) : null;
-  if (!me) return <main className="mx-auto max-w-[900px] p-4 md:px-7 md:py-6">{children}</main>;
-  return <AppShell items={items} name={me.name} details={accessLines(me)} companies={companies} company={company} devUsers={users} userId={me.id} bell={bell}>{children}</AppShell>;
+  if (!me) return <main className="mx-auto max-w-[900px] p-4 md:px-7 md:py-6"><FormMessageFallback />{children}</main>;
+  return <AppShell items={items} name={me.name} details={accessLines(me)} companies={companies} company={company} devUsers={users} userId={me.id} bell={bell}><FormMessageFallback />{children}</AppShell>;
 }

@@ -1,14 +1,15 @@
 import { SubmitButton } from "@/components/ui/submit-button";
 import { layoutExtras, TEMPLATE_FIELDS } from "@/lib/letter-templates";
 import type { LetterLayout } from "@/lib/transfer-letter-pdf";
+import { Form } from "@/components/ui/form";
 
 /** The template's fields, one per text; the same form creates and edits. Settings it does not show (text letterhead lines, widths) travel unchanged in `extras`. */
 export function TemplateForm({ action, layout, name = "", description = "", hidden, submit, children }: {
-  action: (f: FormData) => Promise<void>; layout: Partial<LetterLayout> | null; name?: string; description?: string; hidden: Record<string, string>; submit: string; children?: React.ReactNode;
+  action: (f: FormData) => Promise<unknown>; layout: Partial<LetterLayout> | null; name?: string; description?: string; hidden: Record<string, string>; submit: string; children?: React.ReactNode;
 }) {
   const extras = layoutExtras(layout);
   return (
-    <form action={action} className="grid max-w-3xl gap-3">
+    <Form action={action} className="grid max-w-3xl gap-3">
       {Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       {Object.keys(extras).length > 0 && <input type="hidden" name="extras" value={JSON.stringify(extras)} />}
       {children}
@@ -26,6 +27,6 @@ export function TemplateForm({ action, layout, name = "", description = "", hidd
         <label className="f"><span lang="en">Copy to (optional, one line each)</span><textarea name="copyTo" defaultValue={(layout?.copyTo ?? []).join("\n")} rows={3} /></label>
       </fieldset>
       <div><SubmitButton>{submit}</SubmitButton></div>
-    </form>
+    </Form>
   );
 }

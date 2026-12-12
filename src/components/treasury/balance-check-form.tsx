@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ANOMALIES, etb, PAYMENT_METHODS } from "@/lib/format";
 import { previewFigure } from "@/lib/treasury-screens";
+import { Form } from "@/components/ui/form";
 
 export interface CheckPayment { id: string; requestNo: string; company: string; payee: string | null; method: string; amount: number; chequeNo: string | null; carried: boolean; overdue: boolean; ageDays: number; startsTicked: boolean; tickUndone: boolean; stopped: string | null; version: number | null }
 export interface BalanceCheckFormProps { accountId: string; opening: boolean; hadOpening: boolean; fieldLabel: string; previous: number; reserved: number; threshold: number; payments: CheckPayment[] }
@@ -20,7 +21,7 @@ export function BalanceCheckForm({ accountId, opening, hadOpening, fieldLabel, p
   const toggle = (id: string, on: boolean) => setTicked((s) => { const next = new Set(s); if (on) next.add(id); else next.delete(id); return next; });
   const p = previewFigure({ figure: Number(figure) || 0, previous, reserved, threshold, opening, hadOpening }, payments.filter((x) => !ticked.has(x.id)).map((x) => x.amount));
   return (
-    <form action={recordFigure} className="form-modern grid items-start gap-4 rounded-xl border bg-card p-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+    <Form action={recordFigure} className="form-modern grid items-start gap-4 rounded-xl border bg-card p-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
       {/* The figure and the payments; beside them on a wide screen, what saving will record and the button. */}
       <div className="flex min-w-0 flex-col gap-3">
       <h2 className="m-0 text-base font-semibold">{opening ? "Opening balance for this week" : "Balance check"}</h2>
@@ -66,6 +67,6 @@ export function BalanceCheckForm({ accountId, opening, hadOpening, fieldLabel, p
       </div>
       <div><SubmitButton disabled={figure === ""}>{opening ? "Record opening balance" : "Save balance check"}</SubmitButton></div>
       </div>
-    </form>
+    </Form>
   );
 }

@@ -1,4 +1,8 @@
 export class WorkflowError extends Error { constructor(public status: number, message: string) { super(message); } }
+/** A rule broken by one field of the form: the form shows the message under that field (named as the form posts it) and focuses it. */
+export class FieldError extends WorkflowError { constructor(public field: string, message: string, status = 422) { super(status, message); } }
+/** The form field an error belongs to, if it names one. */
+export const fieldOf = (e: unknown) => (e instanceof FieldError ? e.field : undefined);
 
 // Rules are written in the database; their messages are ours and safe to show. Built-in database errors are masked.
 export function translate(e: unknown): never {

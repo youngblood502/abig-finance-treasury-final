@@ -155,6 +155,14 @@ export class Page {
   }
   /** The field of that name on the page itself or its open panel, not the company switcher around it. */
   private field = (name: string) => `((all) => all.find((e) => e.closest("[role=dialog], [role=alertdialog]")) ?? all.find((e) => e.closest("main")) ?? all[0])((${FIND})('[name="${name}"]', null))`;
+  /** Presses a key on the keyboard as a person does (Tab, Enter, Space...): the browser's own handling follows, as for a real key. */
+  async press(key: "Tab" | "Enter" | " " | "Escape", opt: { shift?: boolean } = {}) {
+    const k = { Tab: { code: "Tab", vk: 9 }, Enter: { code: "Enter", vk: 13, text: "\r" }, " ": { code: "Space", vk: 32, text: " " }, Escape: { code: "Escape", vk: 27 } }[key];
+    const base = { key, code: k.code, windowsVirtualKeyCode: k.vk, nativeVirtualKeyCode: k.vk, modifiers: opt.shift ? 8 : 0 };
+    await this.send("Input.dispatchKeyEvent", { type: "keyDown", ...base, ...("text" in k ? { text: k.text } : {}) });
+    await this.send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
+    await pause(150);
+  }
   /** Types into a field: clicks it, selects what is there and types over it. */
   async fill(name: string, value: string) {
     await this.until(`the ${name} field`, () => this.js<boolean>(`!!${this.field(name)}`));

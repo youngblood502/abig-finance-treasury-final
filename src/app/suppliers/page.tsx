@@ -18,6 +18,7 @@ import { withUser } from "@/lib/db";
 import { canChangeSupplierStatus, currentVersions, LIST_FILTERS, listFilters, supplierList, type SupplierRow } from "@/lib/payee-screens";
 import { can, canAccess, requireAccess } from "@/lib/rbac";
 import { currentUserId, requireMe } from "@/lib/session";
+import { Form } from "@/components/ui/form";
 
 const COLUMNS: DataColumn[] = [{ key: "name", header: "Supplier", primary: true, sortable: true }, { key: "tin", header: "TIN", sortable: true }, { key: "phone", header: "Phone" }, { key: "companies", header: "Your companies" }, { key: "bank", header: "Current payment details" }, { key: "open", header: "" }];
 const NameField = ({ value }: { value?: string }) => <label className="f">Legal name<input name="name" defaultValue={value} required /></label>;
@@ -37,9 +38,9 @@ function SupplierPanel({ s, userId, canVerify, canEdit, canSetStatus, entering, 
         <VersionList userId={userId} activation={{ canDeactivate: canEdit || canVerify, canReactivate: canVerify, deactivate: deactivateBankDetail, reactivate: reactivateBankDetail }}
           versions={s.versions.map((v) => ({ ...v, noActivation: v.kind === "BANK", label: detailLabel(v), branch: [v.branch_name_en, v.branch_name_am].filter(Boolean).join(" · ") || null, display: v.kind === "BANK" ? <>{v.bank_name} <AccountNumber kind="supplier" id={v.id} last4={v.account_last4} state={v.number_state} /></> : undefined }))} />
         {canEdit && (
-          <form action={addBankDetail} className="mt-3 flex flex-col gap-3 rounded-md border border-dashed p-3"><input type="hidden" name="supplier" value={s.id} />
+          <Form action={addBankDetail} className="mt-3 flex flex-col gap-3 rounded-md border border-dashed p-3"><input type="hidden" name="supplier" value={s.id} />
             <DetailFields payee="SUPPLIER" telebirrOnly />
-            <div><SubmitButton variant="outline">Save payment details</SubmitButton></div></form>
+            <div><SubmitButton variant="outline">Save payment details</SubmitButton></div></Form>
         )}
       </Section>
       {s.statusEvents.length > 0 && (
@@ -52,16 +53,16 @@ function SupplierPanel({ s, userId, canVerify, canEdit, canSetStatus, entering, 
       <Section title="Your companies that use this supplier">
         {s.links.length === 0 ? <p className="m-0 text-sm text-muted-foreground">None of your companies use this supplier yet.</p> : <ul className="m-0 flex list-none flex-wrap gap-1 p-0">{s.links.map((l) => <li key={l.company_id}><Badge variant="outline">{l.company}{l.status === "ACTIVE" ? "" : ` (${l.status.toLowerCase()})`}</Badge></li>)}</ul>}
         {canEdit && linkable.length > 0 && (
-          <form action={linkSupplier} className="mt-3 flex flex-wrap items-end gap-2"><input type="hidden" name="supplier" value={s.id} />
-            <label className="f">Use for company<select name="company">{linkable.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><SubmitButton variant="outline" size="sm">Link</SubmitButton></form>
+          <Form action={linkSupplier} className="mt-3 flex flex-wrap items-end gap-2"><input type="hidden" name="supplier" value={s.id} />
+            <label className="f">Use for company<select name="company">{linkable.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><SubmitButton variant="outline" size="sm">Link</SubmitButton></Form>
         )}
       </Section>
       <Section title="Latest payments"><PaymentHistory lines={s.history} /></Section>
       {canEdit && (
         <Section title={canSetStatus ? "Correct name, TIN, phone or status" : "Correct name, TIN or phone"}>
-          <form action={updateSupplier} className="flex flex-col gap-3"><input type="hidden" name="id" value={s.id} /><NameField value={s.legal_name} /><TinField value={s.tin} /><PhoneField value={s.phone} />
+          <Form action={updateSupplier} className="flex flex-col gap-3"><input type="hidden" name="id" value={s.id} /><NameField value={s.legal_name} /><TinField value={s.tin} /><PhoneField value={s.phone} />
             {canSetStatus && <><input type="hidden" name="status_shown" value="1" /><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={s.is_active} />Active</label></>}
-            <p className="m-0 text-sm text-muted-foreground">Name, TIN and status cannot change while this supplier has requests in progress. The phone can.</p><div><SubmitButton variant="outline">Save</SubmitButton></div></form>
+            <p className="m-0 text-sm text-muted-foreground">Name, TIN and status cannot change while this supplier has requests in progress. The phone can.</p><div><SubmitButton variant="outline">Save</SubmitButton></div></Form>
         </Section>
       )}
     </SidePanel>
@@ -95,11 +96,11 @@ export default async function Suppliers({ searchParams }: { searchParams: Promis
           <div className="flex flex-wrap items-center gap-2">
             {canNameBanks && d.banks.length > 0 && (<SidePanel title="Bank names in Amharic" description="One list for the whole group, used where a name is printed in Amharic. Every change is recorded." trigger={<Button variant="outline">Bank names in Amharic</Button>}>
           <ul className="m-0 mt-3 flex list-none flex-col gap-3 p-0">{d.banks.map((b) => (
-            <li key={b.name}><form action={setBankAmharicName} className="flex flex-wrap items-end gap-2"><input type="hidden" name="bank" value={b.name} /><label className="f">{b.name}<input name="name_am" required maxLength={120} lang="am" defaultValue={b.name_am ?? ""} /></label><SubmitButton variant="outline" size="sm">Save</SubmitButton></form></li>))}</ul>
+            <li key={b.name}><Form action={setBankAmharicName} className="flex flex-wrap items-end gap-2"><input type="hidden" name="bank" value={b.name} /><label className="f">{b.name}<input name="name_am" required maxLength={120} lang="am" defaultValue={b.name_am ?? ""} /></label><SubmitButton variant="outline" size="sm">Save</SubmitButton></Form></li>))}</ul>
         </SidePanel>)}
             {canEdit && (<SidePanel title="Add a supplier" description="Payment details are optional. Transfers and Telebirr need them; cash and cheque need none." trigger={<Button>Add a supplier</Button>}>
-            <form action={addSupplier} className="mt-3 flex flex-col gap-3"><NameField /><TinField /><PhoneField />
-              <label className="f">Use for company<select name="company">{entering.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label><div><SubmitButton>Add supplier</SubmitButton></div></form>
+            <Form action={addSupplier} className="mt-3 flex flex-col gap-3"><NameField /><TinField /><PhoneField />
+              <label className="f">Use for company<select name="company">{entering.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label><div><SubmitButton>Add supplier</SubmitButton></div></Form>
           </SidePanel>)}
           </div>
         ) : undefined} />

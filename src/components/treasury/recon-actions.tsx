@@ -6,17 +6,18 @@ import { SidePanel } from "@/components/ui/side-panel";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { dstr, etb } from "@/lib/format";
 import { isZero, type ReconPayment, type ReconSummary } from "@/lib/reconciliation";
+import { Form } from "@/components/ui/form";
 
 /** While preparing, the statement's two figures can still be corrected. */
 export function CorrectStatement({ s }: { s: ReconSummary }) {
   return (
     <SidePanel title="Correct the statement figures" description={`${s.account_label}, week of ${dstr(s.week_start)}.`} trigger={<Button variant="outline" size="sm">Correct the statement figures</Button>}>
-      <form action={startReconciliation} className="flex flex-col gap-3">
+      <Form action={startReconciliation} className="flex flex-col gap-3">
         <input type="hidden" name="account" value={s.account_id} /><input type="hidden" name="week" value={dstr(s.week_start)} /><input type="hidden" name="return_week" value={s.week_id} />
         <AmountInput name="closing" label="Statement closing balance" defaultValue={Number(s.closing)} required />
         <AmountInput name="deposits" label="Statement deposits" defaultValue={Number(s.deposits)} required />
         <div><SubmitButton>Save statement figures</SubmitButton></div>
-      </form>
+      </Form>
     </SidePanel>
   );
 }

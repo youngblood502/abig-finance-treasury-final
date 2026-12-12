@@ -9,6 +9,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { accountPlace, etb, METHODS_FOR_KIND, PAYMENT_METHODS } from "@/lib/format";
 import type { FormAccount, FormCompany, FormPayee } from "@/lib/requests";
 import { centsToPlain, etbCents, type TaxOptions } from "@/lib/tax";
+import { Form } from "@/components/ui/form";
 
 /** One numbered part of the form. */
 const Step = ({ n, title, children }: { n?: number; title: string; children: React.ReactNode }) => (
@@ -44,7 +45,7 @@ export default function NewRequestForm({ payees, accounts, companies: allowed, s
   const over = account !== undefined && net !== null && Number(centsToPlain(net)) > account.available_balance;
 
   return (
-    <form action={createRequest} className="form-modern">
+    <Form action={createRequest} className="form-modern">
       <Step n={1} title="Who is paid">
         <div className="grid gap-3 md:grid-cols-2">
           <fieldset className="md:col-span-2 m-0 flex flex-wrap gap-4 border-0 p-0">
@@ -96,6 +97,6 @@ export default function NewRequestForm({ payees, accounts, companies: allowed, s
         <SubmitButton variant="outline" disabled={!ready}>Save as draft</SubmitButton>
       </div>
       {!ready && <p className="m-0 mt-2 text-sm text-muted-foreground">{mode === "one_time" ? "Enter the payee's name to continue." : "Choose a payee to continue."}</p>}
-    </form>
+    </Form>
   );
 }

@@ -1,5 +1,6 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { INLINE_COOKIE } from "./form-validation";
 
 // How a form action ends (finding 8). A save that returns to the page it was made on does NOT redirect: the message goes into a short-lived cookie for that
 // page, and the action's response carries the page re-rendered with fresh data (the action has already called revalidatePath). Redirecting to the same page
@@ -9,7 +10,8 @@ import { redirect } from "next/navigation";
 export const FLASH_COOKIE = "abig_flash";
 /** Long enough for the response to arrive and the page to read it; short, so a reload a little later does not show it again. */
 export const FLASH_SECONDS = 10;
-export type Flash = { msg: string; err?: undefined } | { err: string; msg?: undefined };
+export type Flash = { msg: string; err?: undefined; field?: undefined } | { err: string; msg?: undefined; field?: string };
+export { INLINE_COOKIE } from "./form-validation";
 
 /** True when `back` names the page the request came from: the same path, and every query value of `back` as it is there. */
 export function samePage(referer: string | null | undefined, back: string): boolean {
@@ -21,14 +23,20 @@ export function samePage(referer: string | null | undefined, back: string): bool
   return true;
 }
 
-/** Ends a form action: a message on the same page without a redirect, or a redirect with ?msg= / ?err= as before. */
-export async function finish(back: string, flash: Flash): Promise<void> {
+/**
+ * Ends a form action: a message on the same page without a redirect, or a redirect with ?msg= / ?err= as before. It also returns the message,
+ * which the browser's Form reads: an error on the same page from a Form is returned only, to be shown inside that form.
+ */
+export async function finish(back: string, flash: Flash): Promise<Flash> {
   let referer: string | null = null;
   try { referer = (await headers()).get("referer"); } catch { /* not in a request (tests): redirect */ }
   if (samePage(referer, back)) {
-    const path = new URL(back, referer!).pathname;
-    (await cookies()).set(FLASH_COOKIE, JSON.stringify({ ...flash, path }), { httpOnly: true, sameSite: "strict", path, maxAge: FLASH_SECONDS, secure: process.env.NODE_ENV === "production" });
-    return;
+    const path = new URL(back, referer!).pathname, jar = await cookies();
+    const inline = !!jar.get(INLINE_COOKIE);
+    if (inline) jar.delete(INLINE_COOKIE);
+    if (flash.err !== undefined && inline) return flash;
+    jar.set(FLASH_COOKIE, JSON.stringify({ msg: flash.msg, err: flash.err, path }), { httpOnly: true, sameSite: "strict", path, maxAge: FLASH_SECONDS, secure: process.env.NODE_ENV === "production" });
+    return flash;
   }
   redirect(`${back}${back.includes("?") ? "&" : "?"}${flash.err !== undefined ? "err=" + encodeURIComponent(flash.err) : "msg=" + encodeURIComponent(flash.msg)}`);
 }

@@ -14,6 +14,7 @@ import { SidePanel } from "@/components/ui/side-panel";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { roleLimit, type AdminCompany, type AdminPermission, type AdminRole } from "@/lib/admin";
 import { roleCannotHold } from "@/lib/rbac";
+import { Form } from "@/components/ui/form";
 
 /** A temporary password, which the server keeps for a moment after it is made so it can be handed over. */
 export async function SecretNotice() {
@@ -25,11 +26,11 @@ export async function SecretNotice() {
 export function CompanyPanel({ c, logo = null, letters = null }: { c: AdminCompany; logo?: CurrentLogo | null; letters?: CompanyLetterConfig | null }) {
   return (
     <SidePanel wide title={c.legal_name} description={`Code ${c.code}. The code never changes.`} trigger={<Button variant="outline" size="sm">Edit</Button>}>
-      <form action={updateCompany} className="mt-3 flex flex-col gap-3"><input type="hidden" name="id" value={c.id} />
+      <Form action={updateCompany} className="mt-3 flex flex-col gap-3"><input type="hidden" name="id" value={c.id} />
         <label className="f">Company name<input name="name" defaultValue={c.legal_name} required /></label>
         <label className="f">TIN number<input name="tin" defaultValue={c.tin_number ?? ""} required pattern="[0-9A-Za-z\-]{6,20}" /></label>
         <label className="f">Phone<input name="phone" defaultValue={c.phone ?? ""} required /></label>
-        <div><SubmitButton>Save</SubmitButton></div></form>
+        <div><SubmitButton>Save</SubmitButton></div></Form>
       <section className="mt-4 border-t pt-3" aria-labelledby={`logo-${c.id}`}><h3 id={`logo-${c.id}`} className="m-0 mb-2 text-base font-semibold">Logo</h3>
         <div className="flex items-start gap-3">
           <CompanyMark companyId={c.id} code={c.code} logo={logo} size={72} />
@@ -37,11 +38,11 @@ export function CompanyPanel({ c, logo = null, letters = null }: { c: AdminCompa
             ? `Shown on this company's payment vouchers. ${logo.width} × ${logo.height} pixels, ${(logo.size_bytes / 1024).toFixed(0)} KB, uploaded ${dtime(logo.uploaded_at)}.`
             : "No logo yet. This company's payment vouchers show its code instead."}</p>
         </div>
-        <form action={setCompanyLogo} className="mt-3 flex flex-col gap-2"><input type="hidden" name="company" value={c.id} />
+        <Form action={setCompanyLogo} className="mt-3 flex flex-col gap-2"><input type="hidden" name="company" value={c.id} />
           <label className="f">{logo ? "Replace the logo" : "Upload a logo"}<input type="file" name="logo" accept="image/png,image/jpeg" required /></label>
           <span className="text-xs text-muted-foreground">PNG or JPEG, at most 1 MB, {LOGO_MIN_PX} to {LOGO_MAX_PX} pixels on each side. A square image with a plain background prints best.</span>
           <div><SubmitButton>{logo ? "Replace logo" : "Upload logo"}</SubmitButton></div>
-        </form>
+        </Form>
         {logo && <div className="mt-2"><ConfirmDialog title={`Remove ${c.legal_name}'s logo?`} description="Its payment vouchers will show the company code instead. The logo's history is kept." confirmLabel="Remove logo" cancelLabel="Keep it" action={removeCompanyLogo} fields={{ company: c.id }} trigger={<Button variant="outline" size="sm">Remove logo</Button>} /></div>}
       </section>
       <CompanyLetterSettings companyId={c.id} name={c.legal_name} cfg={letters} />

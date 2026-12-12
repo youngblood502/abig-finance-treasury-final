@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { finish } from "@/lib/flash";
 import { isUuid } from "@/lib/admin";
 import { withUser } from "@/lib/db";
-import { message, translate, WorkflowError } from "@/lib/errors";
+import { fieldOf, message, translate, WorkflowError } from "@/lib/errors";
 import { layoutFromForm } from "@/lib/letter-templates";
 import { wordingBase, wordingFromForm, wordingList } from "@/lib/letter-wording";
 import { currentUserId } from "@/lib/session";
@@ -13,11 +13,11 @@ import { generateLetter } from "@/lib/transfer-letter";
 // the form, call it, and return with a message.
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
-async function act(back: string, ok: string | (() => string), fn: (uid: string) => Promise<unknown>): Promise<void> {
-  let err: string | null = null;
-  try { await fn(await currentUserId()); } catch (e) { err = message(e); }
+async function act(back: string, ok: string | (() => string), fn: (uid: string) => Promise<unknown>) {
+  let err: string | null = null, field: string | undefined;
+  try { await fn(await currentUserId()); } catch (e) { err = message(e); field = fieldOf(e); }
   revalidatePath("/", "layout");
-  await finish(back, err ? { err } : { msg: typeof ok === "string" ? ok : ok() });   // same page: no redirect (finding 8); otherwise as before
+  return finish(back, err ? { err, field } : { msg: typeof ok === "string" ? ok : ok() });   // same page: no redirect (finding 8); otherwise as before
 }
 const q = (uid: string, sql: string, p: unknown[]) => withUser(uid, (tx) => tx.q(sql, p)).catch(translate);
 
@@ -38,15 +38,15 @@ const LIST = "/letters";
 /** A new template; the editor then opens it. */
 export async function createLetterTemplate(f: FormData) {
   const company = str(f, "company");
-  let err: string | null = null;
+  let err: string | null = null, field: string | undefined;
   try {
     if (!isUuid(company)) throw new WorkflowError(400, "Choose a company.");
     const layout = layoutFromForm(f), uid = await currentUserId();
     await q(uid, "SELECT letter_template_create($1,$2,$3,$4)", [company, str(f, "name"), str(f, "description"), JSON.stringify(layout)]);
-  } catch (e) { err = message(e); }
+  } catch (e) { err = message(e); field = fieldOf(e); }
   revalidatePath("/letters", "layout");
-  // A refusal stays on the form (what was typed is kept by the browser's history only, so the message says what to fix); success goes to the list.
-  if (err) return finish(`/letters/new?company=${isUuid(company) ? company : ""}`, { err });
+  // A refusal stays on the form, which keeps what was typed and shows the message there; success goes to the list.
+  if (err) return finish(`/letters/new?company=${isUuid(company) ? company : ""}`, { err, field });
   return finish(LIST, { msg: "Template created. It can be used for letters now." });
 }
 

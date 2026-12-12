@@ -9,6 +9,7 @@ import { myCompanies } from "@/lib/company-scope";
 import { LETTER_STARTERS } from "@/lib/letter-starters";
 import { requireAccess } from "@/lib/rbac";
 import { currentUserId, hasPermission, requireMe } from "@/lib/session";
+import { Form } from "@/components/ui/form";
 
 /** A new template: for one of the companies the person may manage, optionally started from one of the Finance-approved sample letters. */
 export default async function NewTemplate({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -23,11 +24,11 @@ export default async function NewTemplate({ searchParams }: { searchParams: Prom
       <Flash sp={sp} />
       {companies.length === 0 ? <p className="text-sm">You do not manage letter templates for any company.</p> : (
         <>
-          <form method="get" className="mb-3 flex max-w-3xl flex-wrap items-end gap-2 rounded-xl border bg-card p-4">
+          <Form method="get" className="mb-3 flex max-w-3xl flex-wrap items-end gap-2 rounded-xl border bg-card p-4">
             <label className="f">Company<select name="company" defaultValue={company}>{companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
             <label className="f">Start from a Finance sample letter<select name="starter" defaultValue={sp.starter ?? ""}><option value="">Empty</option>{Object.entries(LETTER_STARTERS).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}</select></label>
             <SubmitButton variant="outline">Fill the form</SubmitButton>
-          </form>
+          </Form>
           <TemplateForm action={createLetterTemplate} layout={starter?.layout ?? null} name={starter ? "Bank transfer letter" : ""} hidden={{ company }} submit="Create template" />
         </>
       )}

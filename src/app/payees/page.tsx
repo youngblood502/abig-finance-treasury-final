@@ -20,6 +20,7 @@ import { LIST_FILTERS, listFilters, personList, readyMethods, type PersonRow } f
 import { maskId } from "@/lib/payees";
 import { canAccess, requireAccess } from "@/lib/rbac";
 import { currentUserId, hasPermission, requireMe } from "@/lib/session";
+import { Form } from "@/components/ui/form";
 
 const COLUMNS: DataColumn[] = [{ key: "name", header: "Person", primary: true, sortable: true }, { key: "company", header: "Company", sortable: true }, { key: "phone", header: "Phone" }, { key: "ready", header: "Can be paid by" }, { key: "open", header: "" }];
 const Line = ({ label, value }: { label: string; value: React.ReactNode }) => <div className="flex justify-between gap-3 py-0.5 text-sm"><dt className="text-muted-foreground">{label}</dt><dd className="m-0 text-right">{value}</dd></div>;
@@ -48,12 +49,12 @@ function PersonPanel({ p, userId, canManage, canVerify, banks }: { p: PersonRow;
       <Section title="Latest payments"><PaymentHistory lines={p.history} /></Section>
       {canManage && (
         <Section title="Correct name, phone, ID number or status">
-          <form action={updatePerson} className="flex flex-col gap-3"><input type="hidden" name="id" value={p.id} /><input type="hidden" name="company" value={p.company_id} />
+          <Form action={updatePerson} className="flex flex-col gap-3"><input type="hidden" name="id" value={p.id} /><input type="hidden" name="company" value={p.company_id} />
             <label className="f">Full name<input name="name" defaultValue={p.full_name} required /></label><label className="f">Phone (optional)<input name="phone" type="tel" defaultValue={p.phone ?? ""} placeholder="0911 234 567" /></label>
             <label className="f">New ID number (leave empty to keep it)<input name="id_number" autoComplete="off" /></label>
             <label className="f">Usually paid by<select name="preferred" defaultValue={p.preferred_method}>{Object.entries(PAYMENT_METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={p.is_active} />Active</label>
-            <p className="m-0 text-sm text-muted-foreground">Name, phone, ID and status cannot change while this person has requests in progress.</p><div><SubmitButton variant="outline">Save</SubmitButton></div></form>
+            <p className="m-0 text-sm text-muted-foreground">Name, phone, ID and status cannot change while this person has requests in progress.</p><div><SubmitButton variant="outline">Save</SubmitButton></div></Form>
         </Section>
       )}
     </SidePanel>

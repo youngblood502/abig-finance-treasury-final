@@ -6,6 +6,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { etb } from "@/lib/format";
 import { centsToPlain, computeTax, etbCents, parseCents, percentLabel, sumCents, type AmountInputMode, type TaxOption } from "@/lib/tax";
 import { TaxBreakdown } from "./amount-entry";
+import { Form } from "@/components/ui/form";
 
 /** A request's recorded tax snapshot: the reviewer changes its inputs; the withholding rate and threshold stay those the request recorded. */
 export interface AdjustTax { mode: AmountInputMode; entered: string; vatRateId: string; vatRateName: string; vatPercent: string; withholding: boolean; whtPercent: string; whtThreshold: string | null }
@@ -30,7 +31,7 @@ export function AdjustForm({ id, version, priority, invoiceRef, description, tot
   const split = sumCents(amounts);
   const legacyTotal = split;
   return (
-    <form action={adjustRequest} className="flex flex-col gap-3">
+    <Form action={adjustRequest} className="flex flex-col gap-3">
       <input type="hidden" name="id" value={id} /><input type="hidden" name="version" value={version} />
       <input type="hidden" name="orig_priority" value={priority} /><input type="hidden" name="orig_invoice_ref" value={invoiceRef} /><input type="hidden" name="orig_description" value={description} />
       <p className="m-0 text-sm text-muted-foreground">Changing an amount, the VAT rate or withholding sends the request back to verification. Every change is recorded with your reason.</p>
@@ -64,6 +65,6 @@ export function AdjustForm({ id, version, priority, invoiceRef, description, tot
       {!tax && <div className="rounded-md border bg-card p-3 text-sm">New total: <b>{etbCents(legacyTotal)}</b> (was {etb(totalAmount)})</div>}
       <label className="f">Reason (required)<textarea name="reason" rows={2} required minLength={3} /></label>
       <div><SubmitButton>Save adjustment</SubmitButton></div>
-    </form>
+    </Form>
   );
 }

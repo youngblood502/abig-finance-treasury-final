@@ -16,6 +16,7 @@ import { canAccess, requireAccess } from "@/lib/rbac";
 import { AGE_BUCKETS, ageBucket, AUDIT_LIMIT, auditRows, BUCKETS, cashRows, filterQuery, outstandingRows, paymentRows, pendingRows, REPORT_TABS, reportFilters, sumText, taxRows, totalOf, totalsBy, weekRows, type AuditRow, type CashRow, type OutstandingRow, type PaymentRow, type PendingRow, type ReportFilters, type TaxRow, type WeekRow } from "@/lib/reports";
 import { percentLabel } from "@/lib/tax";
 import { requireMe } from "@/lib/session";
+import { Form } from "@/components/ui/form";
 
 const hidden = <span className="text-muted-foreground">Not shown</span>;
 const Totals = ({ title, rows }: { title: string; rows: { label: string; total: number }[] }) => (
@@ -28,7 +29,7 @@ const Panel = ({ children }: { children: React.ReactNode }) => <div className="m
 const Download = ({ kind, query }: { kind: string; query?: string }) => <ExportButton href={`/reports/export/${kind}${query ? `?${query}` : ""}`} />;
 function FilterBar({ tab, f, kind, search, payments }: { tab: string; f: ReportFilters; kind: string; search?: string; payments?: boolean }) {
   return (
-    <form method="get" action="/reports" className="form-modern mb-3 grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Filter this report">
+    <Form method="get" action="/reports" className="form-modern mb-3 grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Filter this report">
       <input type="hidden" name="r" value={tab} />
       <label className="f">From<input type="date" name="from" defaultValue={f.from} /></label>
       <label className="f">To<input type="date" name="to" defaultValue={f.to} /></label>
@@ -36,7 +37,7 @@ function FilterBar({ tab, f, kind, search, payments }: { tab: string; f: ReportF
       {payments && <label className="f">Method<select name="method" defaultValue={f.method ?? ""}><option value="">All</option>{Object.entries(PAYMENT_METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
       {payments && <label className="f">Status<select name="state" defaultValue={f.state ?? ""}><option value="">All</option><option value="AUTHENTICATED">{STATE_LABEL.AUTHENTICATED}</option><option value="PAID">{STATE_LABEL.PAID}</option></select></label>}
       <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-4"><Button type="submit">Apply filters</Button><Download kind={kind} query={filterQuery(f)} /></div>
-    </form>
+    </Form>
   );
 }
 

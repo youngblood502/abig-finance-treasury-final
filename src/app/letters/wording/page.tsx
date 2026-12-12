@@ -11,6 +11,7 @@ import { scaleLimit, scaleName, wordingScales } from "@/lib/ethiopian";
 import { listText, scaleRows, WORDING_LISTS, WORDING_TEXTS, wordingBase, wordingList } from "@/lib/letter-wording";
 import { requireAccess } from "@/lib/rbac";
 import { currentUserId, requireMe } from "@/lib/session";
+import { Form } from "@/components/ui/form";
 
 interface HistoryRow { id: string; version: number; status: string; note: string | null; saved_by: string | null; saved_at: Date; retired_at: Date | null; approved_by: string | null; approved_at: Date | null; approval_record: string | null; letters: string }
 const STATUS: Record<string, { label: string; variant: "default" | "outline" | "warning" }> = {
@@ -32,7 +33,7 @@ export default async function StandardWording({ searchParams }: { searchParams: 
       <Flash sp={sp} />
       {current ? <p className="max-w-3xl text-sm">Version {current.version} is in use. Saving makes a new version for letters generated from then on; letters already issued keep the wording they were made with.</p>
         : <p role="status" className="max-w-3xl rounded-md border border-warning/40 bg-warning/5 p-3 text-sm"><b>No standard wording is set.</b> No letter can be generated until it is saved.{base ? ` The form shows version ${base.version}, as recorded.` : ""}</p>}
-      <form action={saveLetterWording} className="grid max-w-3xl gap-3">
+      <Form action={saveLetterWording} className="grid max-w-3xl gap-3">
         <input type="hidden" name="base" value={current ? String(current.version) : ""} />
         <fieldset className="grid gap-3 rounded-xl border bg-card p-4" lang="am"><legend className="px-1 font-semibold" lang="en">Dates and amounts</legend>
           {WORDING_TEXTS.map((t) => (
@@ -54,7 +55,7 @@ export default async function StandardWording({ searchParams }: { searchParams: 
         <label className="f">What changed (optional, kept in the history)<input name="note" maxLength={500} /></label>
         <p role="note" className="m-0 rounded-md border border-warning/40 bg-warning/5 p-3 text-sm"><b>This is the standard wording of every company in the group.</b> Saving changes the letters all companies generate from then on. Letters already issued keep their wording and PDF.</p>
         <div><SubmitButton>Save standard wording for all companies</SubmitButton></div>
-      </form>
+      </Form>
       <section className="mt-4 max-w-3xl rounded-xl border bg-card p-4"><h2 className="mt-0">History</h2>
         <ul className="m-0 list-none p-0 text-sm">{history.map((h) => (
           <li key={h.id} className="mb-2 border-b pb-2">

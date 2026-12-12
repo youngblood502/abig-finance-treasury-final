@@ -31,6 +31,7 @@ import { requireAccess } from "@/lib/rbac";
 import { creditTotals, loadRequest, requestActions, requestHistory, stopReason, type CreditRow } from "@/lib/requests";
 import { currentUserId, hasPermission, requireMe } from "@/lib/session";
 import { lettersOf } from "@/lib/transfer-letter";
+import { Form } from "@/components/ui/form";
 
 const Card = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="rounded-xl border bg-card p-4"><h2 className="m-0 mb-3 text-base font-semibold">{title}</h2>{children}</section>;
 const Fact = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="min-w-0"><dt className="text-xs font-semibold text-muted-foreground">{label}</dt><dd className="m-0 text-sm break-words">{children}</dd></div>;
@@ -98,12 +99,12 @@ export default async function RequestDetail({ params, searchParams }: { params: 
   const mayCorrect = oneTime && !d.restricted && (r.payment_method === "TRANSFER" || r.payment_method === "TELEBIRR") && !everSent && ["SCHEDULED", "RESERVED", "VERIFIED", "AUTHENTICATED"].includes(r.workflow_state) && hasPermission(me, "payment_request:update", r.debtor_company_id);
   const correct = mayCorrect && (
     <SidePanel title="Correct where this payment goes" description={r.workflow_state === "AUTHENTICATED" ? "The debit stays as it is. The payment is held until someone else verifies the corrected details and an Owner authorizes it." : r.workflow_state === "SCHEDULED" ? "It stays scheduled for the same date." : "The request goes back to verification. Its funds stay reserved."} trigger={<Button size="sm" variant="outline">Correct the payee&apos;s details</Button>}>
-      <form action={correctOneTime} className="mt-3 flex flex-col gap-3"><input type="hidden" name="id" value={id} /><input type="hidden" name="version" value={r.version} />
+      <Form action={correctOneTime} className="mt-3 flex flex-col gap-3"><input type="hidden" name="id" value={id} /><input type="hidden" name="version" value={r.version} />
         <label className="f">Payee name<input name="ot_name" required maxLength={200} defaultValue={r.ot_name ?? ""} /></label>
         <OneTimeFields method={r.payment_method} initial={{ payeeClass: r.ot_class, type: r.destination_type, phone: r.ot_phone, bank: r.ot_bank, last4: r.ot_last4, branchEn: r.branch_en, branchAm: r.branch_am, mobile: r.ot_mobile, code: r.ot_short_code }} />
         <label className="f">Reason (required)<textarea name="reason" rows={2} required minLength={3} /></label>
         <p className="m-0 text-sm text-muted-foreground">What was entered before stays on record. Nothing is changed on it.</p>
-        <div><SubmitButton>Save the corrected details</SubmitButton></div></form>
+        <div><SubmitButton>Save the corrected details</SubmitButton></div></Form>
     </SidePanel>
   );
   const change = mayChange && (
@@ -229,11 +230,11 @@ export default async function RequestDetail({ params, searchParams }: { params: 
                 <label className="f">Reason<textarea name="reason" minLength={3} maxLength={1000} required /></label>
               </ConfirmDialog>}
               {mayRecord && (
-                <form action={recordExecution} className="mt-3 grid gap-3 border-t pt-3"><input type="hidden" name="id" value={id} />
+                <Form action={recordExecution} className="mt-3 grid gap-3 border-t pt-3"><input type="hidden" name="id" value={id} />
                   {r.payment_method === "CHEQUE" && <label className="f">Cheque number (optional)<input name="cheque_no" maxLength={64} defaultValue={r.cheque_no ?? ""} /></label>}
                   <label className="f">Bank reference (optional)<input name="bank_reference" maxLength={128} defaultValue={r.bank_reference ?? ""} /></label>
                   <div><SubmitButton variant="outline">Save payment details</SubmitButton></div>
-                  <p className="m-0 text-xs text-muted-foreground">Once saved, where this payment goes can no longer be changed, even if the record is corrected or removed.</p></form>
+                  <p className="m-0 text-xs text-muted-foreground">Once saved, where this payment goes can no longer be changed, even if the record is corrected or removed.</p></Form>
               )}
             </Card>
           )}

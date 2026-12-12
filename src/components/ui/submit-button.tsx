@@ -3,6 +3,7 @@ import * as React from "react";
 import { useFormStatus } from "react-dom";
 import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useFormRunner } from "@/components/ui/form";
 import { claimSubmission, lockFor, pendingLabel } from "@/lib/submit-lock";
 
 /**
@@ -49,7 +50,9 @@ export function useSubmitGuard(onClick?: React.MouseEventHandler<HTMLButtonEleme
   return { pending: status.pending, pressed, guard };
 }
 
-export type SubmitButtonProps = React.ComponentProps<typeof Button> & {
+export type SubmitButtonProps = Omit<React.ComponentProps<typeof Button>, "formAction"> & {
+  /** An action of this button's own, instead of the form's. It may return the action's result, which the Form shows. */
+  formAction?: string | ((formData: FormData) => unknown);
   /** What the button says while its action runs. By default it is worked out from the label ("Save" → "Saving…"). */
   pendingText?: string;
   /** Pending state given directly, for a button that is not driven by its form (and for tests). */
@@ -59,12 +62,15 @@ export type SubmitButtonProps = React.ComponentProps<typeof Button> & {
 };
 
 /** A form's submit button: every button in the form is disabled while it is pending, and the one that was pressed shows a spinner and its loading text. */
-export function SubmitButton({ children, disabled, pendingText, pending: given, plain = false, onClick, className, ...props }: SubmitButtonProps) {
+export function SubmitButton({ children, disabled, pendingText, pending: given, plain = false, onClick, className, formAction: own, ...props }: SubmitButtonProps) {
   const g = useSubmitGuard(onClick);
+  // A button with an action of its own sends it through its Form, which shows the result the same way as the form's own action.
+  const runner = useFormRunner();
+  const formAction = (typeof own === "function" && runner ? (fd: FormData) => runner.run(own, fd) : own) as React.ComponentProps<"button">["formAction"];
   const pending = given ?? g.pending;
   const busy = pending && (g.pressed || given !== undefined);
   const content = <>{busy && <LoaderCircle className="animate-spin" aria-hidden="true" />}{busy ? (pendingText ?? pendingLabel(children)) : children}</>;
-  const common = { type: "submit" as const, disabled: pending || disabled, "aria-busy": busy || undefined, onClick: g.guard, className };
+  const common = { type: "submit" as const, disabled: pending || disabled, "aria-busy": busy || undefined, onClick: g.guard, className, formAction };
   if (plain) {
     const { variant: _v, size: _s, asChild: _a, ...rest } = props as typeof props & { variant?: unknown; size?: unknown; asChild?: unknown };
     return <button {...rest} {...common}>{content}</button>;

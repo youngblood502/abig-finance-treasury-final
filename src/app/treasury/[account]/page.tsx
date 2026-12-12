@@ -18,6 +18,7 @@ import { dstr, etb, PAYMENT_METHODS, WEEK_STATUS } from "@/lib/format";
 import { requireAccess } from "@/lib/rbac";
 import { currentUserId, requireMe } from "@/lib/session";
 import { ACCESS_NOTE, accountDetail, outstandingScope, startsTicked, type OutstandingRow } from "@/lib/treasury-screens";
+import { Form } from "@/components/ui/form";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const Card = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="rounded-xl border bg-card p-4"><h2 className="m-0 mb-3 text-base font-semibold">{title}</h2>{children}</section>;
@@ -78,9 +79,9 @@ export default async function TreasuryAccount({ params, searchParams }: { params
             <li key={w.id} className="flex flex-wrap items-end justify-between gap-3 border-t py-2 text-sm first:border-t-0">
               <span>{dstr(w.week_start)}, {w.status === "OPEN" ? WEEK_STATUS.OPEN.toLowerCase() : <Link href={`/treasury/week/${w.id}`}>{WEEK_STATUS[w.status].toLowerCase()}</Link>}</span>
               {w.status === "OPEN" && w.opening_entry_id && s.can_prepare && (
-                <form action={startReconciliation} className="form-modern flex flex-wrap items-end gap-2"><input type="hidden" name="account" value={account} /><input type="hidden" name="week" value={dstr(w.week_start)} />
+                <Form action={startReconciliation} className="form-modern flex flex-wrap items-end gap-2"><input type="hidden" name="account" value={account} /><input type="hidden" name="week" value={dstr(w.week_start)} />
                   <label className="f">Statement closing balance<input name="closing" type="number" step="0.01" min="0" required /></label><label className="f">Statement deposits<input name="deposits" type="number" step="0.01" min="0" required /></label>
-                  <SubmitButton variant="outline">Start reconciliation</SubmitButton></form>
+                  <SubmitButton variant="outline">Start reconciliation</SubmitButton></Form>
               )}
             </li>
           ))}</ul>

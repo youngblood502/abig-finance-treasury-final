@@ -23,7 +23,7 @@ export const Section = ({ title, children }: { title: string; children: React.Re
 /** label is plain text for dialogs; display, when given, is what the list shows instead (for example the account number with its eye button). */
 export interface VersionItem { id: string; version: number; label: string; display?: React.ReactNode; status: string | null; is_current: boolean; shared?: boolean | null; branch?: string | null; created_by: string; entered_by?: string | null; created_at?: Date; rejection_reason: string | null; is_active?: boolean; deactivation_reason?: string | null; /** Bank account versions: deactivated and reactivated as a whole account, under Bank accounts. */ noActivation?: boolean }
 /** Deactivating and reactivating a version (supplier bank details). Deactivating: whoever manages the supplier or verifies; reactivating: verifiers only. */
-export interface VersionActivation { canDeactivate: boolean; canReactivate: boolean; deactivate: (f: FormData) => Promise<void>; reactivate: (f: FormData) => Promise<void> }
+export interface VersionActivation { canDeactivate: boolean; canReactivate: boolean; deactivate: (f: FormData) => Promise<unknown>; reactivate: (f: FormData) => Promise<unknown> }
 /**
  * Every version of a payee's payment details. One of each kind is current; entering new ones makes them current and keeps these. What a version's verification was before
  * 25 November 2026 stays visible, and decides nothing.

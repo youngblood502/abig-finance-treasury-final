@@ -7,6 +7,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { dstr, etb, PAYMENT_METHODS } from "@/lib/format";
 import { carriedIn, isZero, type ReconLine, type ReconPayment } from "@/lib/reconciliation";
 import { cn } from "@/lib/utils";
+import { Form } from "@/components/ui/form";
 
 const Line = ({ label, value }: { label: string; value: React.ReactNode }) => <div className="flex justify-between gap-3 py-0.5 text-sm"><dt className="text-muted-foreground">{label}</dt><dd className="m-0 tabular-nums">{value}</dd></div>;
 
@@ -61,12 +62,12 @@ export function PaymentColumns({ week, weekStart, matched, outstanding, matchedT
             <PaymentIdentity p={p} weekStart={weekStart} />
             {p.carry_reason && <div className="mt-1 text-sm">Carrying over: {p.carry_reason}</div>}
             {prepare && (
-              <form action={matchPayment} className="form-modern mt-3 flex flex-wrap items-end gap-2 border-t pt-3">
+              <Form action={matchPayment} className="form-modern mt-3 flex flex-wrap items-end gap-2 border-t pt-3">
                 <input type="hidden" name="week" value={week} /><input type="hidden" name="id" value={p.id} />
                 <label className="f">Statement date<input name="date" type="date" defaultValue={statementDate} required /></label>
                 <label className="f">Reference<input name="reference" /></label>
                 <SubmitButton size="sm">Match</SubmitButton>
-              </form>
+              </Form>
             )}
           </li>
         ))}
@@ -114,7 +115,7 @@ export function OtherLines({ week, lines, prepare }: { week: string; lines: Reco
       <h2 className="m-0 mb-3 text-base font-semibold">Bank charges and other items</h2>
       <DataTable caption="Bank charges and other items" columns={LINE_COLUMNS} rows={rows} pageSize={20} emptyMessage="No bank charges or other items." />
       {prepare && (
-        <form action={addReconciliationLine} className="form-modern mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2">
+        <Form action={addReconciliationLine} className="form-modern mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2">
           <input type="hidden" name="week" value={week} />
           <label className="f">Type<select name="kind" defaultValue="BANK_CHARGE"><option value="BANK_CHARGE">Bank charge</option><option value="OTHER">Other item</option></select></label>
           <label className="f">Amount (a charge is positive; on other items, minus takes money out)<input name="amount" type="number" step="0.01" required /></label>
@@ -123,7 +124,7 @@ export function OtherLines({ week, lines, prepare }: { week: string; lines: Reco
           <label className="f">Reference<input name="reference" /></label>
           <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="known" />A balance check already picked this up</label>
           <div className="sm:col-span-2"><SubmitButton variant="outline">Add line</SubmitButton></div>
-        </form>
+        </Form>
       )}
     </section>
   );

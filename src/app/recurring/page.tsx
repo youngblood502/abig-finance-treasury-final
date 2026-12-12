@@ -17,6 +17,7 @@ import { can, requireAccess } from "@/lib/rbac";
 import { FREQUENCIES, templateList, templateStatus, type RecurringTemplate } from "@/lib/recurring";
 import { requestFormOptions, type FormAccount, type FormPayee } from "@/lib/requests";
 import { currentUserId, hasPermission, requireMe } from "@/lib/session";
+import { Form } from "@/components/ui/form";
 
 type Template = RecurringTemplate & { generated: Awaited<ReturnType<typeof templateList>>[number]["generated"] };
 const COLUMNS: DataColumn[] = [
@@ -31,7 +32,7 @@ const Amount = ({ t }: { t: Pick<Template, "amount" | "amount_is_estimate"> }) =
 function TemplateForm({ t, payees, accounts }: { t?: Template; payees: FormPayee[]; accounts: FormAccount[] }) {
   const target = t ? `${t.company_id}|${t.payee_type}|${t.supplier_id ?? t.person_payee_id}` : "";
   return (
-    <form action={saveRecurringTemplate} className="mt-3 flex flex-col gap-3">
+    <Form action={saveRecurringTemplate} className="mt-3 flex flex-col gap-3">
       {t && <input type="hidden" name="id" value={t.id} />}
       <label className="f">Name<input name="name" required defaultValue={t?.name} placeholder="Office rent" /></label>
       {t ? <><input type="hidden" name="target" value={target} /><p className="m-0 text-sm">{t.company} · pays <b>{t.payee}</b></p></>
@@ -57,7 +58,7 @@ function TemplateForm({ t, payees, accounts }: { t?: Template; payees: FormPayee
       <label className="f">Notes (optional)<textarea name="description" rows={2} defaultValue={t?.description ?? ""} /></label>
       <p className="m-0 text-sm text-muted-foreground">On each date a Draft is created in {t?.creator ? `${t.creator}'s` : "your"} name. Nothing is submitted, scheduled or reserved automatically, and no email is sent.</p>
       <div><SubmitButton>{t ? "Save changes" : "Add recurring payment"}</SubmitButton></div>
-    </form>
+    </Form>
   );
 }
 

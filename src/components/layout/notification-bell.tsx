@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { ageSince } from "@/lib/format";
 import type { Bell } from "@/lib/notifications";
 import { SubmitButton, useSubmitGuard } from "@/components/ui/submit-button";
+import { Form } from "@/components/ui/form";
 
 /** One notification in the menu: a submit button that opens it, guarded like every other submit button and showing "Opening…" while it runs. */
 const OpenButton = React.forwardRef<HTMLButtonElement, React.ComponentProps<"button">>(function OpenButton({ children, onClick, className, ...props }, ref) {
@@ -37,16 +38,16 @@ export function NotificationBell({ bell }: { bell: Bell }) {
         <DropdownMenuLabel className="flex items-center justify-between gap-2">
           <span>Notifications</span>
           {bell.unread > 0 && (
-            <form action={markAllNotificationsRead}>
+            <Form action={markAllNotificationsRead}>
               <input type="hidden" name="back" value={path} />
               <SubmitButton plain data-slot="text-button" pendingText="Marking…" className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs font-normal text-primary underline-offset-4 hover:underline disabled:opacity-60 [&_svg]:size-3">Mark all as read</SubmitButton>
-            </form>
+            </Form>
           )}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {bell.items.length === 0 ? <p className="m-0 px-2 py-3 text-sm text-muted-foreground">Nothing needs your attention.</p>
           : bell.items.map((n) => (
-            <form key={n.id} action={openNotification}>
+            <Form key={n.id} action={openNotification}>
               <input type="hidden" name="id" value={n.id} />
               <DropdownMenuItem asChild onSelect={(e) => e.preventDefault()}>
                 <OpenButton className="flex w-full items-start gap-2 text-left disabled:opacity-60">
@@ -57,7 +58,7 @@ export function NotificationBell({ bell }: { bell: Bell }) {
                   </span>
                 </OpenButton>
               </DropdownMenuItem>
-            </form>
+            </Form>
           ))}
       </DropdownMenuContent>
     </DropdownMenu>

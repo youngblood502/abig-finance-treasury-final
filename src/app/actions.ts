@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { finish } from "@/lib/flash";
 import { withUser, type Tx } from "@/lib/db";
 import { saveAttachment } from "@/lib/attachments";
-import { message, translate, WorkflowError } from "@/lib/errors";
+import { FieldError, fieldOf, message, translate, WorkflowError } from "@/lib/errors";
 import { currentUserId, requireMe } from "@/lib/session";
 import { assertCan } from "@/lib/rbac";
 import * as t from "@/lib/treasury";
@@ -24,16 +24,24 @@ import { runWorkflow, type WorkflowAction } from "@/lib/workflow";
 import { centsToPlain, parseCents, taxFields } from "@/lib/tax";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
-const num = (f: FormData, k: string) => { const v = Number(str(f, k)); if (!Number.isFinite(v)) throw new WorkflowError(400, "Please check the numbers you entered."); return v; };
+const num = (f: FormData, k: string) => { const v = Number(str(f, k)); if (!Number.isFinite(v)) throw new FieldError(k, "Please check the numbers you entered.", 400); return v; };
 const dbl = async <T,>(p: Promise<T>) => p.catch(translate);
+/** Translates a database refusal like translate(), and names the form field it is about when its message matches one of `fields`. */
+const translateFor = (fields: [RegExp, string][]) => (e: unknown): never => {
+  try { return translate(e); } catch (t) {
+    const hit = t instanceof WorkflowError && !(t instanceof FieldError) ? fields.find(([re]) => re.test(t.message)) : undefined;
+    throw hit ? new FieldError(hit[1], (t as WorkflowError).message, (t as WorkflowError).status) : t;
+  }
+};
+const CREDIT_FIELDS: [RegExp, string][] = [[/^Confirm the amount/, "amount"], [/return reference has already been recorded/, "reference"], [/enter a reason/, "reason"]];
 
 /** Runs the action, then returns to `back` with a success or error message. */
 /** `okLater`, when given, words the success message from what the action found (read after it ran). */
-async function act(back: string, ok: string, fn: (uid: string) => Promise<unknown>, okLater?: () => string): Promise<void> {
-  let err: string | null = null;
-  try { await fn(await currentUserId()); } catch (e) { err = message(e); }
+async function act(back: string, ok: string, fn: (uid: string) => Promise<unknown>, okLater?: () => string) {
+  let err: string | null = null, field: string | undefined;
+  try { await fn(await currentUserId()); } catch (e) { err = message(e); field = fieldOf(e); }
   revalidatePath("/", "layout");
-  await finish(back, err ? { err } : { msg: okLater ? okLater() : ok });   // same page: no redirect (finding 8); otherwise as before
+  return finish(back, err ? { err, field } : { msg: okLater ? okLater() : ok });   // same page: no redirect (finding 8); otherwise as before
 }
 
 /** Wraps an action so the person's role is checked first (the database checks again; this gives a clear message and stops early). */
@@ -138,7 +146,7 @@ export async function createAndSubmitRequest(f: FormData) { return saveNewReques
 export async function createAndScheduleRequest(f: FormData) { return saveNewRequest(f, "schedule"); }
 async function saveNewRequest(f: FormData, mode: SaveMode) {
   const uid = await currentUserId();
-  let id: string | null = null; let err: string | null = null; let notSubmitted: string | null = null;
+  let id: string | null = null; let err: string | null = null; let notSubmitted: string | null = null; let field: string | undefined;
   try {
     assertCan(await requireMe(), "payment_request:create");
     // A one-time payee is entered on the request: no supplier or person record is created for it.
@@ -165,9 +173,10 @@ async function saveNewRequest(f: FormData, mode: SaveMode) {
     }));
     // Saved first, submitted (or scheduled) second: a refusal (for example, not enough available balance) must not throw the draft away.
     if (id) notSubmitted = await afterSave(uid, id, mode, f);
-  } catch (e) { err = message(e); }
+  } catch (e) { err = message(e); field = fieldOf(e); }
   revalidatePath("/", "layout");
-  if (err || !id) redirect(`/requests/new?err=${encodeURIComponent(err ?? "Something went wrong.")}`);
+  // A refusal stays on the form, which keeps what was typed and shows the message there (or, without the Form, on the page as before).
+  if (err || !id) return finish("/requests/new", { err: err ?? "Something went wrong.", field });
   if (notSubmitted) redirect(`/requests/${id}?err=${encodeURIComponent(notSubmittedMsg(notSubmitted, mode))}`);
   redirect(`/requests/${id}?msg=${encodeURIComponent(savedMsg(mode, "Draft saved."))}`);
 }
@@ -263,7 +272,7 @@ export async function creditPayment(f: FormData) {
           str(f, "reference"), str(f, "reason"), str(f, "in_balance") === "on"]));
     } catch (e) {
       if ((e as { code?: string }).code === "42501") await withUser(uid, (tx) => tx.q("SELECT log_payment_reversal_denied($1,$2)", [id, kind])).catch(() => undefined);
-      translate(e);
+      translateFor(CREDIT_FIELDS)(e);
     }
   });
 }
@@ -455,14 +464,14 @@ async function applyDraftEdits(tx: Tx, uid: string, f: FormData, id: string) {
 }
 
 async function saveExistingDraft(f: FormData, mode: SaveMode) {
-  const id = str(f, "id"); const uid = await currentUserId(); let err: string | null = null; let notSubmitted: string | null = null;
+  const id = str(f, "id"); const uid = await currentUserId(); let err: string | null = null; let notSubmitted: string | null = null; let field: string | undefined;
   try {
     assertCan(await requireMe(), "payment_request:create");
     await dbl(withUser(uid, (tx) => applyDraftEdits(tx, uid, f, id)));
     notSubmitted = await afterSave(uid, id, mode, f);
-  } catch (e) { err = message(e); }
+  } catch (e) { err = message(e); field = fieldOf(e); }
   revalidatePath("/", "layout");
-  if (err) redirect(`/requests/${id}/edit?err=${encodeURIComponent(err)}`);
+  if (err) return finish(`/requests/${id}/edit`, { err, field });
   if (notSubmitted) redirect(`/requests/${id}?err=${encodeURIComponent(notSubmittedMsg(notSubmitted, mode))}`);
   redirect(`/requests/${id}?msg=${encodeURIComponent(savedMsg(mode, "Changes saved."))}`);
 }
@@ -472,7 +481,7 @@ async function saveExistingDraft(f: FormData, mode: SaveMode) {
  * date, a supplier no longer verified...) nothing changes and it stays Scheduled as it was. The database records the details before and after.
  */
 export async function saveScheduledChanges(f: FormData) {
-  const id = str(f, "id"); const uid = await currentUserId(); let err: string | null = null;
+  const id = str(f, "id"); const uid = await currentUserId(); let err: string | null = null; let field: string | undefined;
   try {
     assertCan(await requireMe(), "payment_request:create");
     await dbl(withUser(uid, async (tx) => {
@@ -480,9 +489,9 @@ export async function saveScheduledChanges(f: FormData) {
       await applyDraftEdits(tx, uid, f, id);
       await tx.q("SELECT wf_schedule($1,$2::date)", [id, str(f, "scheduled_for") || null]);
     }));
-  } catch (e) { err = message(e); }
+  } catch (e) { err = message(e); field = fieldOf(e); }
   revalidatePath("/", "layout");
-  if (err) redirect(`/requests/${id}/edit?err=${encodeURIComponent(err)}`);
+  if (err) return finish(`/requests/${id}/edit`, { err, field });
   redirect(`/requests/${id}?msg=${encodeURIComponent("Changes saved. It is still scheduled, and is submitted automatically on its date.")}`);
 }
 

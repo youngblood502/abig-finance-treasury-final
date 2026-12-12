@@ -11,6 +11,7 @@ import { SidePanel } from "@/components/ui/side-panel";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { accountPlace, dtime, etb } from "@/lib/format";
 import { ACCESS_LABEL, type AccountRow, type AccountUser } from "@/lib/treasury-screens";
+import { Form } from "@/components/ui/form";
 
 const Line = ({ label, value }: { label: string; value: React.ReactNode }) => <div className="flex justify-between gap-3 py-0.5 text-sm"><dt className="text-muted-foreground">{label}</dt><dd className="m-0 text-right tabular-nums">{value}</dd></div>;
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="mt-4"><h3 className="m-0 mb-2 text-base">{title}</h3>{children}</section>;
@@ -37,9 +38,9 @@ export function AccountPanel({ a, openWeek, companies, canSetBranch = false }: {
       <AccountStatus a={a} />
       {a.account_kind === "BANK" && (a.can_manage || canSetBranch) && (
         <Section title="Branch">
-          <form action={setAccountBranch} className="flex flex-col gap-2"><input type="hidden" name="account" value={a.id} />
+          <Form action={setAccountBranch} className="flex flex-col gap-2"><input type="hidden" name="account" value={a.id} />
             <label className="f">In English<input name="branch_en" maxLength={120} defaultValue={a.branch_name_en ?? ""} /></label><label className="f">In Amharic<input name="branch_am" maxLength={120} lang="am" defaultValue={a.branch_name_am ?? ""} /></label>
-            <p className="m-0 text-xs text-muted-foreground">Leave both empty for the Head Office.</p><div><SubmitButton variant="outline" size="sm">Save branch</SubmitButton></div></form>
+            <p className="m-0 text-xs text-muted-foreground">Leave both empty for the Head Office.</p><div><SubmitButton variant="outline" size="sm">Save branch</SubmitButton></div></Form>
         </Section>
       )}
 
@@ -65,20 +66,20 @@ export function AccountPanel({ a, openWeek, companies, canSetBranch = false }: {
         <Section title="Settings">
           <div className="flex flex-col gap-3">
             {a.account_kind === "BANK" && (
-              <form action={setAccountNumber} className="flex flex-col gap-2"><input type="hidden" name="account" value={a.id} />
+              <Form action={setAccountNumber} className="flex flex-col gap-2"><input type="hidden" name="account" value={a.id} />
                 <label className="f">{a.number_state === "RECORDED" ? "Correct the full account number" : "Enter the full account number"}<input name="account_number" required minLength={6} maxLength={40} inputMode="numeric" autoComplete="off" spellCheck={false} /><span className="text-xs font-normal text-muted-foreground">Encrypted when saved. The account, its access and its history stay as they are.</span></label>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="replace_last4" />The number no longer ends in {a.account_last4}</label>
                 <div><SubmitButton variant="outline" size="sm">Save account number</SubmitButton></div>
-              </form>
+              </Form>
             )}
-            <form action={setAccountPolicy} className="flex flex-wrap items-end gap-2"><input type="hidden" name="account" value={a.id} /><AmountInput name="buffer" label="Minimum buffer to keep" defaultValue={Number(a.min_buffer)} /><SubmitButton variant="outline" size="sm">Save buffer</SubmitButton></form>
-            <form action={setDepositAlert} className="flex flex-wrap items-end gap-2"><input type="hidden" name="account" value={a.id} /><AmountInput name="threshold" label="Flag an implied deposit above" defaultValue={Number(a.large_deposit_threshold)} required /><SubmitButton variant="outline" size="sm">Save limit</SubmitButton></form>
+            <Form action={setAccountPolicy} className="flex flex-wrap items-end gap-2"><input type="hidden" name="account" value={a.id} /><AmountInput name="buffer" label="Minimum buffer to keep" defaultValue={Number(a.min_buffer)} /><SubmitButton variant="outline" size="sm">Save buffer</SubmitButton></Form>
+            <Form action={setDepositAlert} className="flex flex-wrap items-end gap-2"><input type="hidden" name="account" value={a.id} /><AmountInput name="threshold" label="Flag an implied deposit above" defaultValue={Number(a.large_deposit_threshold)} required /><SubmitButton variant="outline" size="sm">Save limit</SubmitButton></Form>
             {canGrant.length > 0 && (
-              <form action={grantAccess} className="flex flex-col gap-2 border-t pt-3"><input type="hidden" name="account" value={a.id} />
+              <Form action={grantAccess} className="flex flex-col gap-2 border-t pt-3"><input type="hidden" name="account" value={a.id} />
                 <label className="f">Give access to<select name="company">{canGrant.map((c) => <option key={c.id} value={c.id}>{c.legal_name}</option>)}</select></label>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="snapshot" />May also enter the balance</label>
                 <div><SubmitButton variant="outline" size="sm">Grant access</SubmitButton></div>
-              </form>
+              </Form>
             )}
           </div>
         </Section>

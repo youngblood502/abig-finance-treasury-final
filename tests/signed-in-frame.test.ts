@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isValidElement, type ReactElement } from "react";
 import type { Me } from "@/lib/session";
 import { AppShell } from "@/components/layout/app-shell";
+import { FormMessageFallback } from "@/components/ui/form";
 
 // The frame moved out of the root layout so the loading screen can show while it loads. These tests pin down that the move kept the
 // sign-in rules: signed out → the plain frame, no menu; signed in → the shell with only what the roles allow; not yet finished signing in
@@ -26,7 +27,10 @@ beforeEach(() => { state.me = null; state.queried = []; });
 describe("the frame around a page", () => {
   it("signed out: the plain frame with the page, and nothing about anyone is read", async () => {
     const el = await render();
-    expect(isValidElement(el)).toBe(true); expect(el.type).toBe("main"); expect(el.props.children).toBe("page");
+    expect(isValidElement(el)).toBe(true); expect(el.type).toBe("main");
+    // The page, after the place where a refusal whose form has left the page is shown (components/ui/form.tsx).
+    const [fallback, page] = el.props.children as [ReactElement, string];
+    expect(fallback.type).toBe(FormMessageFallback); expect(page).toBe("page");
     expect(state.queried).toEqual([]);
   });
 
