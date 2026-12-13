@@ -684,7 +684,7 @@ Connect as `postgres` only when you must, and preferably turn on the tool's read
 | Backups | Nightly at 02:00 (administrator's crontab) into `/home/administrator/abig-backups`, restore drill after each run, 30 days kept. Manifest key: `/home/administrator/.config/abig-backup-keys/manifest.key` (**copy to the vault**). Off-server copy and encryption: **not yet set up** (section 7.4) |
 | Email | Not yet configured (*Administration → Email*) |
 | Ubuntu updates | `unattended-upgrades` on; daily run about 03:00, automatic reboot at 03:30 when one is needed (section 8.4) |
-| Version running | Next.js 16.4.6, commit `eb2135d` on `treasury-phase1` (3 December 2026) |
+| Version running | Next.js 16.4.6, commit `efc80db` on `treasury-phase1` (13 December 2026, PR #15); last migration `20261213000200_notification_search_fields` |
 
 Updates: `git pull` in the application folder needs no GitHub login (the repository is public); then section 8. Changes are pushed to GitHub
 from a developer's own computer, never from this server. The Compose project is fixed as `abig`, so the folder could also be moved to
@@ -698,3 +698,33 @@ Update history:
 | 3 Dec 2026 | Update to Next.js 16.4.6 that also moved the application into an `abig-finance/` subfolder (PR #11). Rolled back to `04894fc` the same morning with the procedure in section 8.3; PR #11 was removed from GitHub. No migrations; backup and restore drill passed at every step |
 | 3 Dec 2026 | Update to Next.js 16.4.6 in the normal layout (PR #12, lockfile fix PR #13), commit `eb2135d`. No migrations |
 | 3 Dec 2026 | Automatic reboots at 03:30 and the daily update run moved to 03:00 |
+| 13 Dec 2026 | Update from `eb2135d` to `efc80db` (release below), with the procedure in section 8. Six migrations; no change to Docker, Compose, dependencies or `.env.production` |
+
+Release history:
+
+**`efc80db`, deployed 13 December 2026** (PR #15, which also brought the `feature/payment-controls-forms-validation` work). The code is
+identical to the tested commit `153b2e2` (same file tree).
+
+- Payment reversals and returned funds: a Finance Manager or Owner reverses the debit of an authenticated payment that was never sent, or
+  records money returned on a paid one. Accountants cannot do either directly; they ask, and a Finance Manager or Owner other than the
+  requester approves or rejects the request (*Approvals → Reversal and returned-funds requests*).
+- Rejection at verification: a Finance Manager can reject a request waiting for verification, with a reason, as an Owner can at authentication.
+- Notification Center and bell: Inbox, Unread, Action required and Archived; search and filters; grouped by day with what needs action first;
+  opening marks a notification read and keeps it; clear, restore, mark all as read, clear all read. Counts and lists refresh on their own
+  about every 30 seconds without keeping an idle session signed in. Clearing a notification never removes the work from the approval queue.
+- Reports: payments show the original, reversed, returned and net amounts, with a *Came back* filter.
+- Inline form validation across the application, and a show/hide control on password fields.
+
+Migrations applied, in order (`ops/migrate.mjs`, one transaction each; none deletes data):
+
+| # | Migration | Change |
+|---|---|---|
+| 1 | `20261211000000_payment_credit_values` | Enum values `REVERSED` (request status) and `DEBIT_REVERSAL`, `FUNDS_RETURNED` (balance entries) |
+| 2 | `20261211000100_payment_credits` | Credit entries in the balance log; reversing a debit and recording returned funds |
+| 3 | `20261211000200_payment_reversal_controls` | Permissions `payment_request:reverse` and `payment_request:record_return` (Finance Managers and Owners only) and their controls |
+| 4 | `20261213000000_notification_center_credit_requests` | Rejection at verification; credit requests (`payment_credit:request` for Accountants, `payment_credit:approve` for Finance Managers and Owners); the notification centre; company of existing in-app notifications filled in |
+| 5 | `20261213000100_notification_inbox` | Archive and restore of notifications (`user_notifications.archived_at`), views, counts, refresh state |
+| 6 | `20261213000200_notification_search_fields` | Notification search limited to the fields people can read (a forward correction of 5) |
+
+Going back from this release: the migrations cannot be undone, so the previous code must not run on this database. Fix forward, or restore
+the backup taken before the update into a new database and run `eb2135d` on it (section 8.3, `docs/RECOVERY.md`).
