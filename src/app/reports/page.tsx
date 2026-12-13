@@ -13,8 +13,9 @@ import { companyScope } from "@/lib/company-scope";
 import { withUser } from "@/lib/db";
 import { accountPlace, dstr, dtime, etb, etbOrBlank, PAYMENT_METHODS, STATE_LABEL, WEEK_STATUS } from "@/lib/format";
 import { canAccess, requireAccess } from "@/lib/rbac";
-import { AGE_BUCKETS, ageBucket, AUDIT_LIMIT, auditRows, BUCKETS, cashRows, filterQuery, outstandingRows, paymentRows, pendingRows, REPORT_TABS, reportFilters, sumText, taxRows, totalOf, totalsBy, weekRows, type AuditRow, type CashRow, type OutstandingRow, type PaymentRow, type PendingRow, type ReportFilters, type TaxRow, type WeekRow } from "@/lib/reports";
+import { AGE_BUCKETS, ageBucket, AUDIT_LIMIT, auditRows, BUCKETS, CREDIT_FILTERS, cashRows, filterQuery, outstandingRows, paymentRows, pendingRows, REPORT_TABS, reportFilters, sumText, taxRows, totalOf, totalsBy, weekRows, type AuditRow, type CashRow, type OutstandingRow, type PaymentRow, type PendingRow, type ReportFilters, type TaxRow, type WeekRow } from "@/lib/reports";
 import { percentLabel } from "@/lib/tax";
+import { FLAG_LABEL } from "@/lib/notifications";
 import { requireMe } from "@/lib/session";
 import { Form } from "@/components/ui/form";
 
@@ -35,7 +36,8 @@ function FilterBar({ tab, f, kind, search, payments }: { tab: string; f: ReportF
       <label className="f">To<input type="date" name="to" defaultValue={f.to} /></label>
       {search && <label className="f">{search}<input type="search" name="q" defaultValue={f.q ?? ""} /></label>}
       {payments && <label className="f">Method<select name="method" defaultValue={f.method ?? ""}><option value="">All</option>{Object.entries(PAYMENT_METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
-      {payments && <label className="f">Status<select name="state" defaultValue={f.state ?? ""}><option value="">All</option><option value="AUTHENTICATED">{STATE_LABEL.AUTHENTICATED}</option><option value="PAID">{STATE_LABEL.PAID}</option></select></label>}
+      {payments && <label className="f">Status<select name="state" defaultValue={f.state ?? ""}><option value="">All</option><option value="AUTHENTICATED">{STATE_LABEL.AUTHENTICATED}</option><option value="PAID">{STATE_LABEL.PAID}</option><option value="REVERSED">{STATE_LABEL.REVERSED}</option></select></label>}
+      {payments && <label className="f">Reversals and returns<select name="credit" defaultValue={f.credit ?? ""}><option value="">All</option>{Object.entries(CREDIT_FILTERS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
       <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-4"><Button type="submit">Apply filters</Button><Download kind={kind} query={filterQuery(f)} /></div>
     </Form>
   );
@@ -54,14 +56,26 @@ function Pending({ rows }: { rows: PendingRow[] }) {
 }
 
 function Payments({ rows, f }: { rows: PaymentRow[]; f: ReportFilters }) {
-  const columns: DataColumn[] = [{ key: "when", header: "Authenticated", primary: true, sortable: true }, { key: "status", header: "Status" }, { key: "method", header: "Method" }, { key: "request", header: "Request", sortable: true }, { key: "company", header: "Company", sortable: true }, { key: "payee", header: "Payee" }, { key: "account", header: "Debit account" }, { key: "amount", header: "Amount", align: "right", sortable: true }, { key: "verified", header: "Verified by" }, { key: "authenticated", header: "Authenticated by" }];
-  const table: DataRow[] = rows.map((r) => ({ id: r.request_no, sort: { when: r.authenticated_at.getTime(), request: r.request_no, company: r.company_name, amount: Number(r.amount) },
-    cells: { when: dtime(r.authenticated_at), status: <StatusBadge state={r.workflow_state} />, method: PAYMENT_METHODS[r.payment_method], request: r.request_no, company: r.company_name, payee: r.payee_name ?? hidden, account: r.account_label ?? "None", amount: etb(r.amount), verified: r.verified_by ?? hidden, authenticated: r.authenticated_by ?? hidden } }));
+  const columns: DataColumn[] = [{ key: "when", header: "Authenticated", primary: true, sortable: true }, { key: "status", header: "Status" }, { key: "method", header: "Method" }, { key: "request", header: "Request", sortable: true }, { key: "company", header: "Company", sortable: true }, { key: "payee", header: "Payee" }, { key: "account", header: "Debit account" },
+    { key: "amount", header: "Original amount", align: "right", sortable: true }, { key: "reversed", header: "Reversed", align: "right" }, { key: "returned", header: "Returned", align: "right" }, { key: "net", header: "Net payment", align: "right", sortable: true },
+    { key: "verified", header: "Verified by" }, { key: "authenticated", header: "Authenticated by" }];
+  const table: DataRow[] = rows.map((r) => ({ id: r.request_no, sort: { when: r.authenticated_at.getTime(), request: r.request_no, company: r.company_name, amount: Number(r.amount), reversed: Number(r.reversed_amount), returned: Number(r.returned_amount), net: Number(r.net_amount) }, filters: { credit: r.credit_flag ?? "NONE" },
+    cells: { when: dtime(r.authenticated_at), status: <><StatusBadge state={r.workflow_state} />{r.credit_flag && r.credit_flag !== "REVERSED" && <Badge variant="warning" className="ml-1">{FLAG_LABEL[r.credit_flag]}</Badge>}</>, method: PAYMENT_METHODS[r.payment_method], request: r.request_no, company: r.company_name, payee: r.payee_name ?? hidden, account: r.account_label ?? "None",
+      amount: etb(r.amount), reversed: Number(r.reversed_amount) > 0 ? etb(r.reversed_amount) : "", returned: Number(r.returned_amount) > 0 ? etb(r.returned_amount) : "", net: etb(r.net_amount), verified: r.verified_by ?? hidden, authenticated: r.authenticated_by ?? hidden } }));
+  const returned = rows.filter((r) => Number(r.returned_amount) > 0);
   return (<>
     <FilterBar tab="payments" kind="payments" f={f} search="Request, company or payee" payments />
-    <StatGrid><StatTile label="Debited in this period" value={etb(totalOf(rows, (r) => r.amount))} hint={`${rows.length} payment${rows.length === 1 ? "" : "s"}`} /><StatTile label="Confirmed Paid" value={etb(totalOf(rows.filter((r) => r.workflow_state === "PAID"), (r) => r.amount))} /><StatTile label="Not yet Paid" value={etb(totalOf(rows.filter((r) => r.workflow_state !== "PAID"), (r) => r.amount))} /></StatGrid>
+    <StatGrid>
+      <StatTile label="Debited in this period" value={etb(totalOf(rows, (r) => r.amount))} hint={`${rows.length} payment${rows.length === 1 ? "" : "s"}, original amounts`} />
+      <StatTile label="Confirmed Paid" value={etb(totalOf(rows.filter((r) => r.workflow_state === "PAID"), (r) => r.amount))} hint={returned.length ? `Stays Paid when funds come back: ${returned.length} with returns` : undefined} />
+      <StatTile label="Not yet Paid" value={etb(totalOf(rows.filter((r) => r.workflow_state === "AUTHENTICATED"), (r) => r.amount))} />
+      <StatTile label="Debits reversed" value={etb(sumText(rows.map((r) => r.reversed_amount)))} hint={`${rows.filter((r) => r.credit_flag === "REVERSED").length} payment(s)`} tone={rows.some((r) => r.credit_flag === "REVERSED") ? "warning" : "default"} />
+      <StatTile label="Funds returned" value={etb(sumText(rows.map((r) => r.returned_amount)))} hint={`${rows.filter((r) => r.credit_flag === "PARTIALLY_RETURNED").length} partly, ${rows.filter((r) => r.credit_flag === "FULLY_RETURNED").length} fully`} />
+      <StatTile label="Net payments" value={etb(sumText(rows.map((r) => r.net_amount)))} hint="Original amounts less reversals and returns" />
+    </StatGrid>
     <div className="mb-3 grid gap-3 md:grid-cols-2"><Totals title="By company" rows={totalsBy(rows, (r) => r.company_name, (r) => r.amount)} /><Totals title="By method" rows={totalsBy(rows, (r) => PAYMENT_METHODS[r.payment_method], (r) => r.amount)} /></div>
-    <Panel><DataTable caption="Payments" columns={columns} rows={table} totals={{ when: "Total" }} sumColumns={["amount"]} emptyMessage="No payments in this period." /></Panel>
+    <Panel><DataTable caption="Payments" columns={columns} rows={table} totals={{ when: "Total" }} sumColumns={["amount", "reversed", "returned", "net"]} emptyMessage="No payments in this period."
+      filters={[{ key: "credit", label: "Came back", options: [{ value: "REVERSED", label: "Debit reversed" }, { value: "PARTIALLY_RETURNED", label: "Partly returned" }, { value: "FULLY_RETURNED", label: "Fully returned" }, { value: "NONE", label: "Nothing" }] }]} /></Panel>
   </>);
 }
 

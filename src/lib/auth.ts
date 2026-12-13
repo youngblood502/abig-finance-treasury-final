@@ -37,12 +37,13 @@ export async function login(p: { email: string; password: string; code?: string;
 }
 
 export interface SessionUser { id: string; mustChange: boolean; totpEnabled: boolean }
-export async function validateSession(token: string): Promise<SessionUser | null> {
+/** `touch: false` checks the session without counting it as activity: for background polling, which must not keep an idle session alive. */
+export async function validateSession(token: string, { touch = true }: { touch?: boolean } = {}): Promise<SessionUser | null> {
   const r = await pool().query(
     `SELECT u.id, u.must_change_password, u.totp_enabled, s.last_seen_at FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = $1 AND u.is_active AND s.expires_at > now() AND s.last_seen_at > now() - ($2 || ' minutes')::interval`, [sha256(token), String(IDLE_MINUTES)]);
   if (!r.rows[0]) return null;
-  if (Date.now() - new Date(r.rows[0].last_seen_at).getTime() > 60_000) await pool().query("UPDATE sessions SET last_seen_at = now() WHERE token_hash = $1", [sha256(token)]);
+  if (touch && Date.now() - new Date(r.rows[0].last_seen_at).getTime() > 60_000) await pool().query("UPDATE sessions SET last_seen_at = now() WHERE token_hash = $1", [sha256(token)]);
   return { id: r.rows[0].id, mustChange: r.rows[0].must_change_password, totpEnabled: r.rows[0].totp_enabled };
 }
 export async function endSession(token: string, userId?: string) {

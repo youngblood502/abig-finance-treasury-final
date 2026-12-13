@@ -19,15 +19,17 @@ export const AUDIT_LIMIT = 200;
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const validDate = (v: string | null | undefined) => !!v && DATE.test(v) && !Number.isNaN(Date.parse(v));
-export interface ReportFilters { from: string; to: string; q: string | null; method: string | null; state: string | null }
+export interface ReportFilters { from: string; to: string; q: string | null; method: string | null; state: string | null; credit: string | null }
+/** The Payments report's filter on what came back: a reversed debit, a partial return, a full return, or any return. */
+export const CREDIT_FILTERS: Record<string, string> = { reversed: "Debit reversed", partial: "Partly returned", full: "Fully returned", returned: "Any funds returned", none: "Nothing came back" };
 /** The filters from a URL, for the page and the export. Anything invalid falls back to the last 30 days and no filter. */
 export function reportFilters(get: (key: string) => string | null | undefined, now = new Date()): ReportFilters {
-  const from = get("from"), to = get("to"), method = get("method"), state = get("state");
+  const from = get("from"), to = get("to"), method = get("method"), state = get("state"), credit = get("credit");
   const dates = [validDate(from) ? from! : addisDate(new Date(now.getTime() - 30 * 864e5)), validDate(to) ? to! : addisDate(now)];
-  return { from: dates[0] <= dates[1] ? dates[0] : dates[1], to: dates[0] <= dates[1] ? dates[1] : dates[0], q: (get("q") ?? "").trim().slice(0, 100) || null, method: method && method in PAYMENT_METHODS ? method : null, state: state === "AUTHENTICATED" || state === "PAID" ? state : null };
+  return { from: dates[0] <= dates[1] ? dates[0] : dates[1], to: dates[0] <= dates[1] ? dates[1] : dates[0], q: (get("q") ?? "").trim().slice(0, 100) || null, method: method && method in PAYMENT_METHODS ? method : null, state: state === "AUTHENTICATED" || state === "PAID" || state === "REVERSED" ? state : null, credit: credit && credit in CREDIT_FILTERS ? credit : null };
 }
 /** The same filters as a query string, so a download matches the screen. */
-export const filterQuery = (f: ReportFilters) => { const p = new URLSearchParams({ from: f.from, to: f.to }); if (f.q) p.set("q", f.q); if (f.method) p.set("method", f.method); if (f.state) p.set("state", f.state); return p.toString(); };
+export const filterQuery = (f: ReportFilters) => { const p = new URLSearchParams({ from: f.from, to: f.to }); if (f.q) p.set("q", f.q); if (f.method) p.set("method", f.method); if (f.state) p.set("state", f.state); if (f.credit) p.set("credit", f.credit); return p.toString(); };
 
 export interface PendingRow { request_no: string; company_name: string; payee_name: string | null; workflow_state: string; priority: string; seq: number; due_date: string; amount: string; account_label: string | null; bucket: string }
 /** Requests that have reserved funds and are not yet authenticated, one row per instalment. */
@@ -57,19 +59,28 @@ export const taxRows = (tx: Tx, f: Pick<ReportFilters, "from" | "to" | "q">, com
 export const sumText = (values: (string | null)[]) => { const c = values.reduce((s, v) => s + (parseCents(v) ?? 0n), 0n); return centsToPlain(c); };
 
 export interface PaymentRow { authenticated_at: Date; request_no: string; company_name: string; payee_name: string | null; account_label: string | null; amount: string; workflow_state: string; payment_method: string; verified_by: string | null; authenticated_by: string | null;
+  /** What came back on it (payment_credit_summary): the reversed debit, every return so far, the net cost, and its flag. A Paid payment stays Paid. */
+  reversed_amount: string; returned_amount: string; net_amount: string; credit_flag: string | null;
   /** The tax snapshot, for the export's last columns. Null for requests from before tax configuration. */
   gross_amount: string | null; vat_amount: string | null; withholding_amount: string | null }
-/** Authenticated and Paid requests: the account was debited. Authenticated ones are not yet confirmed by the bank. A search cannot reach a payee the person may not see. */
-export const paymentRows = (tx: Tx, f: Pick<ReportFilters, "from" | "to" | "q" | "method" | "state">, company: string | null = null) => tx.q<PaymentRow>(
+/**
+ * Every debited payment: Authenticated (not yet confirmed by the bank), Paid, and Debit reversed (the debit was credited back). "Amount" stays the
+ * original debit; what came back and the net show beside it. A search cannot reach a payee the person may not see.
+ */
+export const paymentRows = (tx: Tx, f: Pick<ReportFilters, "from" | "to" | "q" | "method" | "state"> & Partial<Pick<ReportFilters, "credit">>, company: string | null = null) => tx.q<PaymentRow>(
   `SELECT r.authenticated_at, r.request_no, c.legal_name AS company_name, CASE WHEN ${member("r.debtor_company_id")} THEN COALESCE(s.legal_name, p.full_name, ot.full_name) END AS payee_name, da.account_label AS account_label, r.total_amount AS amount, r.workflow_state::text AS workflow_state, r.payment_method::text AS payment_method,
           CASE WHEN ${member("r.debtor_company_id")} THEN vu.full_name END AS verified_by, CASE WHEN ${member("r.debtor_company_id")} THEN au.full_name END AS authenticated_by,
-          r.gross_amount::text AS gross_amount, r.vat_amount::text AS vat_amount, r.withholding_amount::text AS withholding_amount
+          r.gross_amount::text AS gross_amount, r.vat_amount::text AS vat_amount, r.withholding_amount::text AS withholding_amount,
+          COALESCE(cs.reversed, 0)::text AS reversed_amount, COALESCE(cs.returned, 0)::text AS returned_amount, COALESCE(cs.net, r.total_amount)::text AS net_amount, cs.flag AS credit_flag
      FROM payment_requests r JOIN companies c ON c.id = r.debtor_company_id LEFT JOIN suppliers s ON s.id = r.supplier_id LEFT JOIN person_payees p ON p.id = r.person_payee_id LEFT JOIN one_time_payees ot ON ot.id = r.one_time_payee_id
      LEFT JOIN company_bank_accounts da ON da.id = r.debit_account_id LEFT JOIN users vu ON vu.id = r.verified_by LEFT JOIN users au ON au.id = r.authenticated_by
-    WHERE r.workflow_state IN ('AUTHENTICATED', 'PAID') AND r.authenticated_at >= $1::date AND r.authenticated_at < $2::date + 1 AND ($3::uuid IS NULL OR r.debtor_company_id = $3)
+     LEFT JOIN LATERAL payment_credit_summary(r.id) cs ON true
+    WHERE r.workflow_state IN ('AUTHENTICATED', 'PAID', 'REVERSED') AND r.authenticated_at >= $1::date AND r.authenticated_at < $2::date + 1 AND ($3::uuid IS NULL OR r.debtor_company_id = $3)
       AND ($4::text IS NULL OR r.payment_method::text = $4) AND ($5::text IS NULL OR r.workflow_state::text = $5)
       AND ($6::text IS NULL OR r.request_no ILIKE '%' || $6 || '%' OR c.legal_name ILIKE '%' || $6 || '%' OR (${member("r.debtor_company_id")} AND COALESCE(s.legal_name, p.full_name, ot.full_name) ILIKE '%' || $6 || '%'))
-    ORDER BY r.authenticated_at DESC`, [f.from, f.to, company, f.method, f.state, f.q]);
+      AND ($7::text IS NULL OR ($7 = 'reversed' AND cs.flag = 'REVERSED') OR ($7 = 'partial' AND cs.flag = 'PARTIALLY_RETURNED') OR ($7 = 'full' AND cs.flag = 'FULLY_RETURNED')
+           OR ($7 = 'returned' AND cs.returned > 0) OR ($7 = 'none' AND cs.flag IS NULL))
+    ORDER BY r.authenticated_at DESC`, [f.from, f.to, company, f.method, f.state, f.q, f.credit ?? null]);
 
 export interface OutstandingRow { id: string; account_label: string; access: AccessLevel; request_no: string; company_name: string; payee_name: string | null; payment_method: string; amount: string; age_days: number; overdue: boolean; ticked: boolean }
 /**
@@ -101,7 +112,7 @@ export interface AuditRow { occurred_at: Date; actor: string | null; company: st
  * The audit trail. A company's entries can hold bank figures and statement totals that the balance log hides, so who did it and the details show only to the person who did it,
  * that company's Finance Managers and administrators. A group reporter sees that it happened, and when.
  */
-const CREDIT_AUDIT = "'DEBIT_REVERSAL', 'FUNDS_RETURNED'";
+const CREDIT_AUDIT = "'DEBIT_REVERSAL', 'FUNDS_RETURNED', 'CREDIT_REQUESTED', 'CREDIT_REQUEST_APPROVED', 'CREDIT_REQUEST_REJECTED'";
 export const auditRows = (tx: Tx, f: Pick<ReportFilters, "q"> & Partial<Pick<ReportFilters, "from" | "to">>, limit = AUDIT_LIMIT, company: string | null = null) => {
   // Administrators read every company's detail, a deactivated one's included: app_member_companies('FINANCE_MANAGER') gives them active companies only.
   // A company's Owners read its debit reversals and recorded returns in full too. On those entries the account's balances show only to

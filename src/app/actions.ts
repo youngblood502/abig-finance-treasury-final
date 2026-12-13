@@ -50,7 +50,7 @@ const guard = (perms: string[], fn: (uid: string) => Promise<unknown>) => async 
 const WORKFLOW_PERMS: Record<WorkflowAction, string[]> = {
   submit: ["payment_request:create"], cancel: ["payment_request:create"],
   verify: ["payment_request:verify"], authorize: ["payment_request:authenticate"],
-  return: ["payment_request:verify", "payment_request:authenticate"], reject: ["payment_request:authenticate"],
+  return: ["payment_request:verify", "payment_request:authenticate"], reject: ["payment_request:verify", "payment_request:authenticate"],
   adjust: ["payment_request:verify", "payment_request:authenticate"],
 };
 
@@ -274,6 +274,30 @@ export async function creditPayment(f: FormData) {
       if ((e as { code?: string }).code === "42501") await withUser(uid, (tx) => tx.q("SELECT log_payment_reversal_denied($1,$2)", [id, kind])).catch(() => undefined);
       translateFor(CREDIT_FIELDS)(e);
     }
+  });
+}
+
+/**
+ * An Accountant asks for a debit reversal or for returned funds to be recorded. Nothing moves until someone else approves it: the database checks the
+ * permission (payment_credit:request in the paying company), the payment, the amount and that no other request is waiting.
+ */
+export async function requestCredit(f: FormData) {
+  const id = str(f, "id"), kind = str(f, "kind");
+  return act(`/requests/${id}`, "Request sent. A Finance Manager or Owner other than you approves or rejects it; nothing moves until then.", async (uid) => {
+    if (!isUuid(id)) throw new WorkflowError(404, "Payment request not found.");
+    await withUser(uid, (tx) => tx.q("SELECT request_payment_credit($1,$2,$3,$4,$5,$6,$7,$8)",
+      [id, num(f, "version"), kind, str(f, "amount") || null, str(f, "date") || null, str(f, "reference") || null, str(f, "reason"), kind === "FUNDS_RETURNED" ? str(f, "in_balance") === "on" : null]))
+      .catch(translateFor([...CREDIT_FIELDS, [/already waiting for approval/, "reason"]]));
+  });
+}
+/** A Finance Manager or Owner approves (the credit is made now, with every check made again) or rejects (with a reason) a request they did not make. */
+export async function decideCredit(f: FormData) {
+  const id = str(f, "id"), credit = str(f, "credit"), approve = str(f, "decision") === "approve";
+  const back = f.get("back") === "approvals" ? "/approvals" : `/requests/${id}`;
+  return act(back, approve ? "Approved. The payment was credited and the requester told." : "Request rejected. Nothing was credited; the requester was told.", async (uid) => {
+    if (!isUuid(credit)) throw new WorkflowError(404, "Request not found.");
+    await withUser(uid, (tx) => tx.q("SELECT decide_payment_credit($1,$2,$3)", [credit, approve, str(f, "reason") || null]))
+      .catch(translateFor([...CREDIT_FIELDS, [/rejected \(3 to 1000/, "reason"]]));
   });
 }
 
@@ -614,9 +638,27 @@ export async function openNotification(f: FormData) {
   revalidatePath("/", "layout");
   redirect(to.startsWith("/") && !to.startsWith("//") ? to : "/");
 }
+/** Marks one of the person's own notifications read and stays where they are (the notification centre). */
+export async function markNotificationRead(f: FormData) {
+  const back = str(f, "back"); const uid = await currentUserId();
+  await dbl(withUser(uid, (tx) => tx.q("SELECT mark_notification_read($1)", [str(f, "id")]))).catch(() => {});
+  revalidatePath("/", "layout");
+  redirect(back.startsWith("/") && !back.startsWith("//") ? back : "/notifications");
+}
 export async function markAllNotificationsRead(f: FormData) {
   const back = str(f, "back"); const uid = await currentUserId();
   await dbl(withUser(uid, (tx) => tx.q("SELECT mark_all_notifications_read()"))).catch(() => {});
   revalidatePath("/", "layout");
   redirect(back.startsWith("/") && !back.startsWith("//") ? back : "/");
 }
+/** Clearing, restoring and "clear all read" (notifications archive): only the person's own notifications, by the database functions. Each comes
+ *  back to the page it was used on, so the bell and the Notifications page show the same state at once. */
+async function notificationChange(f: FormData, sql: string, args: unknown[]) {
+  const back = str(f, "back"); const uid = await currentUserId();
+  await dbl(withUser(uid, (tx) => tx.q(sql, args))).catch(() => {});
+  revalidatePath("/", "layout");
+  redirect(back.startsWith("/") && !back.startsWith("//") ? back : "/notifications");
+}
+export async function archiveNotification(f: FormData) { await notificationChange(f, "SELECT archive_notification($1)", [str(f, "id")]); }
+export async function restoreNotification(f: FormData) { await notificationChange(f, "SELECT restore_notification($1)", [str(f, "id")]); }
+export async function clearReadNotifications(f: FormData) { await notificationChange(f, "SELECT archive_read_notifications()", []); }

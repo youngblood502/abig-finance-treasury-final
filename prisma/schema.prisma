@@ -60,6 +60,8 @@ model Company {
   recurringPaymentTemplates   RecurringPaymentTemplate[]
   transferLetterDebtorCompany TransferLetter[]          @relation("TransferLetter_debtor_company_id")
   transferLetterIssuerCompany TransferLetter[]          @relation("TransferLetter_issuer_company_id")
+  paymentCreditRequests       PaymentCreditRequest[]
+  userNotifications           UserNotification[]
   // SQL: CHECK companies_activated_by_chk, companies_activation_chk, companies_letter_abbrev_chk, companies_name_chk, companies_phone_chk, companies_tin_chk
   // SQL: triggers companies_activation
   // SQL: row-level security
@@ -145,6 +147,8 @@ model User {
   treasuryWeekPreparedBy                   TreasuryWeek[]            @relation("TreasuryWeek_prepared_by")
   treasuryWeekStartedBy                    TreasuryWeek[]            @relation("TreasuryWeek_started_by")
   userNotifications                        UserNotification[]
+  creditRequestsMade                       PaymentCreditRequest[] @relation("PaymentCreditRequest_requested_by")
+  creditRequestsDecided                    PaymentCreditRequest[] @relation("PaymentCreditRequest_decided_by")
   // SQL: CHECK users_email_check
   // SQL: triggers users_aa_keep_an_admin, users_companies_deactivated, users_identity_guard, users_notify, users_setup_lock, users_system_guard
   // SQL: row-level security
@@ -299,6 +303,7 @@ model BankAccount {
   recurringPaymentTemplates    RecurringPaymentTemplate[]
   removedOwnerApprovalSettings RemovedOwnerApprovalSettings?
   treasuryWeeks                TreasuryWeek[]
+  paymentCreditRequests        PaymentCreditRequest[]
   @@index([bankId])
   // SQL: CHECK company_bank_accounts_active_chk, company_bank_accounts_branch_chk, company_bank_accounts_currency_check, company_bank_accounts_kind_chk, company_bank_accounts_large_deposit_threshold_check, company_bank_accounts_min_buffer_check, company_bank_accounts_number_enc_chk, company_bank_accounts_other_reason_chk, company_bank_accounts_reserved_chk, company_bank_accounts_short_code_chk
   // SQL: unique index company_bank_accounts_wallet_phone btree (wallet_phone) WHERE (wallet_phone IS NOT NULL)
@@ -336,6 +341,7 @@ model BankBalanceHistory {
   balanceCheckItems          BalanceCheckItem[]
   paymentRequestBalanceCheck PaymentRequest[]   @relation("PaymentRequest_balance_check_id")
   treasuryWeekOpeningEntry   TreasuryWeek[]     @relation("TreasuryWeek_opening_entry_id")
+  creditRequestApproval      PaymentCreditRequest?
   @@index([accountId, updatedAt(sort: Desc)])
   @@index([weekId, updatedAt(sort: Desc)], map: "bank_balance_history_week_idx")
   // SQL: bank_balance_history_credits, bank_balance_history_credit_chk, one_debit_reversal, one_return_reference
@@ -664,6 +670,7 @@ model PaymentRequest {
   attachments                 Attachment[]
   balanceCheckItems           BalanceCheckItem[]
   credits                      BankBalanceHistory[] @relation("PaymentCredit")
+  creditRequests               PaymentCreditRequest[]
   bankBalanceHistoryRequest   BankBalanceHistory[]      @relation("BankBalanceHistory_request_id")
   outbox                      NotificationOutbox[]
   installments                PaymentInstallment[]
@@ -1217,12 +1224,19 @@ model UserNotification {
   payload   Json                @default(dbgenerated("'{}'::jsonb"))
   createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   readAt    DateTime?           @map("read_at") @db.Timestamptz(6)
+  companyId String?             @map("company_id") @db.Uuid
+  archivedAt DateTime?          @map("archived_at") @db.Timestamptz(6)
   event     NotificationOutbox? @relation(fields: [eventId], references: [id], onUpdate: NoAction)
   request   PaymentRequest?     @relation(fields: [requestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   user      User                @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  company   Company?            @relation(fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   @@unique([eventId, userId])
+  @@index([userId, companyId, createdAt(sort: Desc)], map: "user_notifications_company_idx")
   @@index([userId, createdAt(sort: Desc)], map: "user_notifications_user_idx")
   // SQL: index user_notifications_unread_idx btree (user_id) WHERE (read_at IS NULL)
+  // SQL: index user_notifications_inbox_idx btree (user_id, created_at DESC) WHERE (archived_at IS NULL)
+  // SQL: index user_notifications_archived_idx btree (user_id, archived_at DESC) WHERE (archived_at IS NOT NULL)
+  // SQL: CHECK user_notifications_archived_read_chk
   // SQL: row-level security
   @@map("user_notifications")
 }
@@ -1548,4 +1562,42 @@ model PersonPaymentDetailStatusEvent {
   // SQL: triggers person_payment_detail_status_events_no_change, person_payment_detail_status_events_no_truncate
   // SQL: row-level security
   @@map("person_payment_detail_status_events")
+}
+
+// A reversal or returned-funds request: an Accountant asks, a Finance Manager or Owner decides once (approval runs wf_credit_payment). Written only by
+// request_payment_credit and decide_payment_credit; never edited after the decision, never removed.
+model PaymentCreditRequest {
+  id              String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId       String              @map("request_id") @db.Uuid
+  companyId       String              @map("company_id") @db.Uuid
+  accountId       String              @map("account_id") @db.Uuid
+  kind            String
+  amount          Decimal             @db.Decimal(19, 4)
+  creditDate      DateTime?           @map("credit_date") @db.Date
+  reference       String?
+  inBalance       Boolean?            @map("in_balance")
+  reason          String
+  paymentVersion  Int                 @map("payment_version")
+  status          String              @default("PENDING")
+  requestedById   String              @map("requested_by") @db.Uuid
+  requestedRole   String              @map("requested_role")
+  requestedAt     DateTime            @default(dbgenerated("clock_timestamp()")) @map("requested_at") @db.Timestamptz(6)
+  decidedById     String?             @map("decided_by") @db.Uuid
+  decidedRole     String?             @map("decided_role")
+  decidedAt       DateTime?           @map("decided_at") @db.Timestamptz(6)
+  decisionReason  String?             @map("decision_reason")
+  balanceEntryId  String?             @unique @map("balance_entry_id") @db.Uuid
+  request         PaymentRequest      @relation(fields: [requestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  company         Company             @relation(fields: [companyId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  account         BankAccount         @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  requestedBy     User                @relation("PaymentCreditRequest_requested_by", fields: [requestedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  decidedBy       User?               @relation("PaymentCreditRequest_decided_by", fields: [decidedById], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  balanceEntry    BankBalanceHistory? @relation(fields: [balanceEntryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  @@index([requestId, requestedAt], map: "payment_credit_requests_request_idx")
+  // SQL: CHECK payment_credit_requests_kind_check, payment_credit_requests_amount_check, payment_credit_requests_reason_check, payment_credit_requests_status_check, payment_credit_requests_kind_fields_chk, payment_credit_requests_decision_chk, payment_credit_requests_not_own_chk
+  // SQL: unique index payment_credit_requests_one_pending btree (request_id) WHERE (status = 'PENDING'::text)
+  // SQL: index payment_credit_requests_pending_idx btree (company_id, requested_at) WHERE (status = 'PENDING'::text)
+  // SQL: triggers payment_credit_requests_guard, payment_credit_requests_no_truncate
+  // SQL: row-level security
+  @@map("payment_credit_requests")
 }

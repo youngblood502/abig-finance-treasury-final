@@ -7,8 +7,8 @@ import { hasPermission, type Me } from "./session";
  * database itself enforces with row-level security and the wf_* functions; this file decides what the SCREENS and ROUTES offer,
  * so a person is never shown, or let into, something the database would refuse anyway.
  *
- *   Accountant       one company only; payment requests, balances, vendors, recurring. No verification, authentication or admin.
- *   Finance Manager  one or several companies (set on the role); verifies. Cannot authenticate or manage users.
+ *   Accountant       one company only; payment requests, balances, vendors, recurring; asks for debit reversals and returned funds. No verification, authentication or admin.
+ *   Finance Manager  one or several companies (set on the role); verifies or rejects; reverses, records returns, decides reversal and return requests. Cannot authenticate or manage users.
  *   Owner            several companies; every module except user administration; authenticates (final approval).
  *   Administrator    everything, including user administration (not tied to a company).
  */
@@ -19,6 +19,7 @@ export const canAny = (me: Me, ...permissions: string[]): boolean => permissions
 export interface Module { path: string; label: string; nav: boolean; allow: (me: Me) => boolean; why: string }
 export const MODULES: Module[] = [
   { path: "/", label: "Dashboard", nav: true, allow: () => true, why: "" },
+  { path: "/notifications", label: "Notifications", nav: true, allow: () => true, why: "" },
   { path: "/requests/new", label: "New payment request", nav: false, allow: (me) => can(me, "payment_request:create"), why: "Only Accountants create payment requests." },
   { path: "/requests", label: "Payment requests", nav: true, allow: (me) => can(me, "payment_request:view") || me.groupReport, why: "Your role cannot see payment requests." },
   { path: "/approvals", label: "Approvals", nav: true, allow: (me) => canAny(me, "payment_request:verify", "payment_request:authenticate"), why: "Approvals are for Finance Managers and Owners." },
@@ -62,6 +63,7 @@ export function roleCannotHold(roleCode: string, permissionCode: string): string
   if (roleCode === "ACCOUNTANT" && ["payment_request:verify", "payment_request:authenticate", "payment_request:reject", "approval:view"].includes(permissionCode)) return "Accountants cannot approve";
   if (roleCode === "ACCOUNTANT" && permissionCode === "payment_request:reverse") return "Accountants cannot reverse payments";
   if (roleCode === "ACCOUNTANT" && permissionCode === "payment_request:record_return") return "Accountants cannot record returned funds";
+  if (roleCode === "ACCOUNTANT" && permissionCode === "payment_credit:approve") return "Accountants cannot approve reversal or returned-funds requests";
   if (roleCode === "FINANCE_MANAGER" && permissionCode === "payment_request:authenticate") return "Finance Managers cannot authenticate";
   return null;
 }

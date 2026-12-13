@@ -198,7 +198,7 @@ export const requestActions = (state: string, mine: boolean, stage: ApprovalStag
   verify: stage === "VERIFICATION",
   authenticate: stage === "AUTHORIZATION",
   returnForCorrection: stage !== null,
-  reject: stage === "AUTHORIZATION",
+  reject: stage !== null,
   adjust: stage !== null,
   record: canRecord && state === "AUTHENTICATED",
 });
@@ -210,7 +210,7 @@ export const authenticateEffect = (current: unknown, reserved: unknown, amount: 
 ];
 
 const ACTION_LABEL: Record<string, string> = { SUBMIT: "Submitted", VERIFY: "Verified", AUTHORIZE: "Authenticated, account debited", RETURN: "Returned for correction", REJECT: "Rejected", CANCEL: "Cancelled", ADJUST: "Adjusted", INVALIDATE: "Earlier approvals cancelled",
-  REVERSE_DEBIT: "Debit reversed, account credited", RECORD_RETURN: "Returned funds recorded" };
+  REVERSE_DEBIT: "Debit reversed, account credited", RECORD_RETURN: "Returned funds recorded", CREDIT_REQUESTED: "Reversal or returned funds requested", CREDIT_REJECTED: "Reversal or returned-funds request rejected" };
 const FIELD_LABEL: Record<string, string> = { total_amount: "Net payment", amount: "Installment amount", entered_amount_before_vat: "Amount before VAT (entered)", entered_amount_total: "Total including VAT (entered)",
   vat_rate: "VAT rate", withholding_applied: "Withholding tax applied", amount_before_vat: "Amount before VAT", vat_amount: "VAT", gross_amount: "Total including VAT", withholding_amount: "Withholding tax", due_date: "Installment due date", priority: "Priority", invoice_ref: "Invoice reference", description: "Notes", supplier_id: "Supplier", supplier_bank_detail_id: "Payment destination", person_payment_detail_id: "Payment destination", one_time_payee_id: "One-time payee details" };
 /** Which version of a payee's details: an id, which tells a reader nothing. The audit trail has both in words. */
@@ -220,6 +220,8 @@ const MONEY_FIELDS = new Set(["total_amount", "amount", "entered_amount_before_v
 export interface HistoryEntry { key: string; when: Date; who: string; role: string | null; title: string; detail: string | null; reason: string | null; tone: "default" | "warning" | "destructive" }
 
 /** A payment credit as payment_credits() returns it: the balance entry a reversal or return wrote. */
+export interface CreditRequestRow { id: string; kind: string; amount: string; credit_date: string | null; reference: string | null; in_balance: boolean | null; reason: string; status: "PENDING" | "APPROVED" | "REJECTED";
+  requested_by: string; requested_by_name: string; requested_role: string; requested_at: Date; decided_by_name: string | null; decided_role: string | null; decided_at: Date | null; decision_reason: string | null; can_decide: boolean }
 export interface CreditRow { entry_id: string; kind: string; amount: string; posted: string; received: string; reference: string | null; reason: string }
 const CREDIT_ACTIONS = new Set(["REVERSE_DEBIT", "RECORD_RETURN"]);
 

@@ -2,7 +2,10 @@ import { branding } from "./branding";
 import { dstr, etb } from "./format";
 
 // What each notification says: the email subject and body, and the same title and link for the in-app bell. No sending happens here.
-export interface OutboxEvent { id: string; event_type: string; request_id: string | null; lease_token?: string | null; payload: { path?: string; week_start?: string; supplier_name?: string; person_name?: string; company_name?: string; request_no?: string; reason?: string; overdue_amount?: number | string; account_label?: string; balance?: number | string; reserved?: number | string; shortfall_amount?: number | string; destination_changed?: boolean; company_inactive?: boolean; scheduled_for?: string; first?: boolean; actor_name?: string } }
+export interface OutboxEvent { id: string; event_type: string; request_id: string | null; lease_token?: string | null; payload: { path?: string; week_start?: string; supplier_name?: string; person_name?: string; company_name?: string; request_no?: string; reason?: string; overdue_amount?: number | string; account_label?: string; balance?: number | string; reserved?: number | string; shortfall_amount?: number | string; destination_changed?: boolean; company_inactive?: boolean; scheduled_for?: string; first?: boolean; actor_name?: string; stage?: string; credit_kind?: string; credit_request_id?: string; requested_by_name?: string } }
+
+/** A credit request's kind, in words. */
+const creditWords = (kind: string | undefined) => (kind === "FUNDS_RETURNED" ? "record returned funds" : "reverse the debit");
 
 const SUBJECTS: Record<string, (e: OutboxEvent) => string> = {
   REQUEST_SUBMITTED: (e) => `${e.payload.request_no} is waiting for verification`,
@@ -11,14 +14,16 @@ const SUBJECTS: Record<string, (e: OutboxEvent) => string> = {
   REQUEST_AUTHORIZED: (e) => e.payload.destination_changed ? `${e.payload.request_no}: its payment details are authorized again and the payment can be sent` : `${e.payload.request_no} is authenticated and ready to be paid`,
   REQUEST_RESCHEDULE_NEEDED: (e) => `${e.payload.request_no}: a due date was changed`,
   REQUEST_RETURNED: (e) => `${e.payload.request_no} was returned for correction`,
-  REQUEST_REJECTED: (e) => `${e.payload.request_no} was rejected`,
+  REQUEST_REJECTED: (e) => `${e.payload.request_no} was rejected${e.payload.stage === "VERIFICATION" ? " at verification" : e.payload.stage === "AUTHORIZATION" ? " at authentication" : ""}${e.payload.actor_name ? ` by ${e.payload.actor_name}` : ""}`,
   REQUEST_ADJUSTED: (e) => `${e.payload.request_no} was adjusted`,
   REQUEST_CANCELLED: (e) => `${e.payload.request_no} was cancelled`,
   REQUEST_OVERDUE: (e) => `${e.payload.request_no} has overdue payments`,
   ACCOUNT_SHORTFALL: (e) => `${e.payload.account_label} is in shortfall by ${etb(e.payload.shortfall_amount)}`,
   REQUEST_PAID: (e) => `${e.payload.request_no} is paid`,
-  PAYMENT_REVERSED: (e) => `${e.payload.request_no}: the debit was reversed${e.payload.actor_name ? ` by ${e.payload.actor_name}` : ""}`,
-  PAYMENT_FUNDS_RETURNED: (e) => `${e.payload.request_no}: returned funds were recorded${e.payload.actor_name ? ` by ${e.payload.actor_name}` : ""}`,
+  PAYMENT_REVERSED: (e) => `${e.payload.request_no}: the debit was reversed${e.payload.actor_name ? ` by ${e.payload.actor_name}` : ""}${e.payload.credit_request_id ? `, approving ${e.payload.requested_by_name ? `${e.payload.requested_by_name}'s` : "a"} request` : ""}`,
+  PAYMENT_FUNDS_RETURNED: (e) => `${e.payload.request_no}: returned funds were recorded${e.payload.actor_name ? ` by ${e.payload.actor_name}` : ""}${e.payload.credit_request_id ? `, approving ${e.payload.requested_by_name ? `${e.payload.requested_by_name}'s` : "a"} request` : ""}`,
+  CREDIT_REQUEST_SUBMITTED: (e) => `${e.payload.request_no}: ${e.payload.actor_name ?? "an Accountant"} asks to ${creditWords(e.payload.credit_kind)}, waiting for your approval`,
+  CREDIT_REQUEST_REJECTED: (e) => `${e.payload.request_no}: your request to ${creditWords(e.payload.credit_kind)} was rejected${e.payload.actor_name ? ` by ${e.payload.actor_name}` : ""}`,
   REQUEST_SCHEDULE_BLOCKED: (e) => `${e.payload.request_no}${e.payload.company_name ? ` (${e.payload.company_name})` : ""} was not submitted on its scheduled date`,
   COMPANY_DEACTIVATED: (e) => `${e.payload.company_name} was deactivated`,
   RECONCILIATION_SUBMITTED: (e) => `${e.payload.account_label}: the reconciliation for the week of ${dstr(e.payload.week_start)} is waiting for your review`,
@@ -43,6 +48,8 @@ const NOTES: Record<string, string[]> = {
   REQUEST_AUTHORIZED: ["The amount is now deducted from the account's system balance. It is marked Paid when the weekly reconciliation matches it to the bank statement."],
   PAYMENT_REVERSED: ["The transfer never went out. The full amount was credited back to the debit account and the request is closed as Debit reversed."],
   PAYMENT_FUNDS_RETURNED: ["The payment stays Paid. The returned amount is listed under Payment credits on the request."],
+  CREDIT_REQUEST_SUBMITTED: ["Nothing has moved yet. The balance changes only when a Finance Manager or Owner other than the requester approves it; every check is made again then."],
+  CREDIT_REQUEST_REJECTED: ["Nothing was credited and the payment is unchanged. You can ask again with corrected details."],
   REQUEST_SCHEDULE_BLOCKED: ["It stays Scheduled and nothing is reserved. It is tried again automatically; you can also change it or cancel it. You are not told again."],
   REQUEST_RESCHEDULE_NEEDED: ["Only the due date changed: the request keeps its approvals and its reserved funds, and nothing else is needed."],
   USER_LOCKED: ["It unlocks by itself after a few minutes. If it was not you trying to sign in, tell a system administrator."],

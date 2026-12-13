@@ -25,7 +25,7 @@ describe("the filters from the URL", () => {
 
 describe("what a person is offered on a request", () => {
   it("the creator of a draft may edit, submit and cancel, and approve nothing", () => { expect(requestActions("DRAFT", true, null, true)).toMatchObject({ edit: true, submit: true, cancel: true, verify: false, authenticate: false, adjust: false, reject: false }); });
-  it("a verifier may verify, return and adjust, but never authenticate or reject", () => { expect(requestActions("RESERVED", false, "VERIFICATION", false)).toEqual({ edit: false, submit: false, cancel: false, verify: true, authenticate: false, returnForCorrection: true, reject: false, adjust: true, record: false }); });
+  it("a verifier may verify, return, reject and adjust, but never authenticate", () => { expect(requestActions("RESERVED", false, "VERIFICATION", false)).toEqual({ edit: false, submit: false, cancel: false, verify: true, authenticate: false, returnForCorrection: true, reject: true, adjust: true, record: false }); });
   it("an authenticator may authenticate, return, reject and adjust, but never verify", () => { expect(requestActions("VERIFIED", false, "AUTHORIZATION", false)).toEqual({ edit: false, submit: false, cancel: false, verify: false, authenticate: true, returnForCorrection: true, reject: true, adjust: true, record: false }); });
   it("the creator can cancel while it holds money, not after it is debited", () => {
     expect(requestActions("VERIFIED", true, null, true).cancel).toBe(true);

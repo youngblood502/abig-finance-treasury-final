@@ -100,11 +100,12 @@ describe("return, reject and cancel", () => {
       await actAs(c, user.meron); expect((await state(c, id)).s).toBe("DRAFT");
     });
   });
-  it("only an authenticator can reject, and only a verified request, with a reason", async () => {
+  it("each stage rejects with its own authority (verification: a verifier, not an Owner; authentication: an Owner), with a reason", async () => {
     await as(user.meron, async (c) => {
       const [id, v1] = await submitted(c);
+      await actAs(c, user.kebede);
+      expect(await fails(c, "SELECT wf_reject($1,$2,'Not valid')", [id, v1])).toMatch(/payment_request:verify/);
       await actAs(c, user.dawit);
-      expect(await fails(c, "SELECT wf_reject($1,$2,'Not valid')", [id, v1])).toMatch(/payment_request:authenticate/);
       const v2 = await fn(c, "wf_verify", id, v1);
       await actAs(c, user.kebede);
       expect(await fails(c, "SELECT wf_reject($1,$2,' ')", [id, v2])).toMatch(/reason is required/);

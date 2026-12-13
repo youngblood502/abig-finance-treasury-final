@@ -20,7 +20,7 @@ const allOpen = (m: Me) => flatLinks(groupsFor(m)).every((l) => canAccess(m, l.h
 describe("the grouped navigation, by role", () => {
   it("Accountant: Vendors opens Suppliers; no Approvals, no Companies, no Settings", () => {
     const m = me({ perms: ACCOUNTANT });
-    expect(keys(m)).toEqual(["/", "/requests", "/recurring", "/accounts", "/treasury", "vendors", "/reports"]);
+    expect(keys(m)).toEqual(["/", "/notifications", "/requests", "/recurring", "/accounts", "/treasury", "vendors", "/reports"]);
     expect(link(m, "vendors")).toMatchObject({ href: "/suppliers", match: ["/suppliers"] });
     expect(groupsFor(m).map((g) => g.key)).toEqual(["overview", "payments", "treasury", "directory", "insights"]);
     expect(allOpen(m)).toBe(true);
@@ -34,7 +34,7 @@ describe("the grouped navigation, by role", () => {
   });
   it("Administrator: everything, with Companies pointing at the Companies tab of Administration", () => {
     const m = me({ isAdmin: true });
-    expect(keys(m)).toEqual(["/", "/requests", "/approvals", "/recurring", "/accounts", "/treasury", "vendors", "companies", "/reports", "/letters", "/admin"]);
+    expect(keys(m)).toEqual(["/", "/notifications", "/requests", "/approvals", "/recurring", "/accounts", "/treasury", "vendors", "companies", "/reports", "/letters", "/admin"]);
     expect(link(m, "companies")).toMatchObject({ href: "/admin?tab=companies", label: "Companies" });
     expect(link(m, "vendors")).toMatchObject({ href: "/suppliers", match: ["/suppliers", "/payees"] });
     expect(allOpen(m)).toBe(true);
@@ -49,11 +49,11 @@ describe("the grouped navigation, by role", () => {
   });
   it("no supplier or individual permission: no Vendors and no empty Directory group", () => {
     const m = me({ groupReport: true });
-    expect(keys(m)).toEqual(["/", "/requests", "/accounts", "/reports"]);
+    expect(keys(m)).toEqual(["/", "/notifications", "/requests", "/accounts", "/reports"]);
     expect(groupsFor(m).map((g) => g.key)).not.toContain("directory");
   });
-  it("only the dashboard: a single group, without a heading", () => {
-    expect(groupsFor(me({ perms: ["dashboard:view"] }))).toEqual([{ key: "overview", label: null, links: [expect.objectContaining({ key: "/" })] }]);
+  it("only the dashboard: a single group, without a heading, with Notifications (everyone has their own)", () => {
+    expect(groupsFor(me({ perms: ["dashboard:view"] }))).toEqual([{ key: "overview", label: null, links: [expect.objectContaining({ key: "/" }), expect.objectContaining({ key: "/notifications" })] }]);
   });
   it("keeps the badges: waiting approvals and accounts to check", () => {
     const g = groupNav([{ path: "/", label: "Dashboard", count: 0 }, { path: "/approvals", label: "Approvals", count: 4 }, { path: "/treasury", label: "Weekly treasury", count: 2 }]);

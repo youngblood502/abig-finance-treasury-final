@@ -39,7 +39,7 @@ describe("the frame around a page", () => {
     const el = await render();
     expect(el.type).toBe(AppShell);
     const items = (el.props.items as { path: string }[]).map((i) => i.path);
-    expect(items).toEqual(["/", "/requests", "/accounts", "/recurring", "/suppliers", "/reports"]);
+    expect(items).toEqual(["/", "/notifications", "/requests", "/accounts", "/recurring", "/suppliers", "/reports"]);
     expect(items).not.toContain("/admin"); expect(items).not.toContain("/approvals");
     expect(el.props.companies).toEqual([{ id: "c1", name: "ASKU PLC" }]); expect(el.props.bell).toEqual({ unread: 1, items: [] });
     expect(el.props.details).toEqual(["ASKU PLC: accountant"]);
