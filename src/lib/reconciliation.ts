@@ -10,7 +10,7 @@ import type { AccessLevel } from "./treasury-screens";
 export interface ReconSummary {
   week_id: string; account_id: string; account_label: string; week_start: string; status: string; revision: number; closing: string | null; deposits: string | null; deposit_explanation: string | null; return_reason: string | null;
   prepared_by: string | null; prepared_by_name: string | null; prepared_at: Date | null; locked_by_name: string | null; locked_at: Date | null; system_balance: string | null; unmatched_total: string | null; implied_total: string | null;
-  adjust_total: string | null; known_total: string | null; balance_difference: string | null; deposit_difference: string | null; can_prepare: boolean; can_review: boolean;
+  returned_total: string | null; adjust_total: string | null; known_total: string | null; balance_difference: string | null; deposit_difference: string | null; can_prepare: boolean; can_review: boolean;
 }
 export interface ReconPayment {
   id: string; request_no: string; company: string; payee: string | null; method: string; amount: string; cheque_no: string | null; bank_reference: string | null; authenticated_at: Date; age_days: number; overdue: boolean;
@@ -22,7 +22,8 @@ export interface ReconLine { id: string; kind: string; statement_date: string | 
 export const reconciliationWeek = async (tx: Tx, week: string, userId: string) => {
   const summary = (await tx.q<ReconSummary>(
     `SELECT week_id, account_id, account_label, week_start::text AS week_start, status, revision, closing, deposits, deposit_explanation, return_reason, prepared_by, prepared_by_name, prepared_at, locked_by_name, locked_at,
-            system_balance, unmatched_total, implied_total, adjust_total, known_total, balance_difference, deposit_difference, can_prepare, can_review
+            system_balance, unmatched_total, implied_total, adjust_total, known_total, balance_difference, deposit_difference,
+            deposits - implied_total + known_total - deposit_difference AS returned_total, can_prepare, can_review
        FROM reconciliation_summary($1)`, [week]))[0];
   if (!summary) return null;
   const payments = await tx.q<Omit<ReconPayment, "carried_from" | "carried_reason">>(
@@ -105,7 +106,7 @@ export const weekOverview = (tx: Tx, company: string | null, week: string) => tx
      CROSS JOIN LATERAL (
        SELECT max(l.new_balance) FILTER (WHERE l.in_week AND l.entry_kind = 'OPENING') AS opening,
               (count(*) FILTER (WHERE l.in_week AND l.entry_kind = 'PAYMENT'))::int AS payment_count,
-              COALESCE(sum(l.previous_balance - l.new_balance) FILTER (WHERE l.in_week AND l.entry_kind IN ('PAYMENT','CANCEL_RELEASE')), 0) AS payments,
+              COALESCE(sum(l.previous_balance - l.new_balance) FILTER (WHERE l.in_week AND l.entry_kind IN ('PAYMENT','CANCEL_RELEASE','DEBIT_REVERSAL')), 0) AS payments,
               sum(l.implied_deposit) FILTER (WHERE l.in_week AND l.entry_kind = 'CHECK') AS implied,
               count(*) = 100 AND min(l.day) >= $2::date AS truncated
          FROM (SELECT b.*, (b.updated_at AT TIME ZONE 'Africa/Addis_Ababa')::date AS day, (b.updated_at AT TIME ZONE 'Africa/Addis_Ababa')::date BETWEEN $2::date AND $2::date + 6 AS in_week

@@ -66,6 +66,66 @@ const prepared = async (account: string, closing: number, reasons: Record<string
 };
 
 describe("two people on one account at once", () => {
+  it("credits only once when two sessions reverse the same debit", async () => {
+    const account = await newAccount(10000);
+    const id = await authenticated(account, 500);
+    const version = (await rows(owner, "SELECT version FROM payment_requests WHERE id=$1", [id]))[0].version;
+    const sql = "SELECT wf_credit_payment($1,$2,'DEBIT_REVERSAL',500,NULL,NULL,'Bank confirmed it was never sent',false)";
+    const { result, waiting } = await raced(user.dawit, sql, [id, version], user.dawit, sql, [id, version]);
+    expect(waiting).toBeGreaterThan(0);
+    expect(result).toMatch(/request changed/);
+    expect(await balance(account)).toBe(10000);
+    expect(await rows(owner, "SELECT id FROM bank_balance_history WHERE credit_request_id=$1", [id])).toHaveLength(1);
+  });
+
+  it("a Finance Manager and the authenticating Owner reversing at once: one reversal, one audit record, one timeline entry, one notification", async () => {
+    const account = await newAccount(10000);
+    const id = await authenticated(account, 500);
+    const version = (await rows(owner, "SELECT version FROM payment_requests WHERE id=$1", [id]))[0].version;
+    const sql = "SELECT wf_credit_payment($1,$2,'DEBIT_REVERSAL',500,NULL,NULL,$3,false)";
+    const { result, waiting } = await raced(user.dawit, sql, [id, version, "Finance Manager: never sent"], user.kebede, sql, [id, version, "Owner: never sent"]);
+    expect(waiting).toBeGreaterThan(0);
+    expect(result).toMatch(/request changed/);
+    expect(await balance(account)).toBe(10000);
+    const count = async (q: string) => (await rows(owner, q, [id]))[0].n;
+    expect(await count("SELECT count(*)::int n FROM bank_balance_history WHERE credit_request_id=$1")).toBe(1);
+    expect(await count("SELECT count(*)::int n FROM audit_events WHERE entity_id=$1 AND action='DEBIT_REVERSAL'")).toBe(1);
+    expect(await count("SELECT count(*)::int n FROM approval_events WHERE request_id=$1 AND action='REVERSE_DEBIT'")).toBe(1);
+    expect(await count("SELECT count(*)::int n FROM notification_outbox WHERE request_id=$1 AND event_type='PAYMENT_REVERSED'")).toBe(1);
+    expect((await rows(owner, "SELECT metadata->>'reversed_by' AS who FROM audit_events WHERE entity_id=$1 AND action='DEBIT_REVERSAL'", [id]))[0].who).toBe(user.dawit);
+  });
+
+  it("serializes two different returns that together exceed the original debit", async () => {
+    const account = await newAccount(10000);
+    const id = await authenticated(account, 500);
+    const week = await prepared(account, 9500, {}, [id]);
+    expect(await once(user.dawit, "SELECT lock_week($1,$2)", [week.id, week.revision])).toBeInstanceOf(Array);
+    const version = (await rows(owner, "SELECT version FROM payment_requests WHERE id=$1", [id]))[0].version;
+    const sql = "SELECT wf_credit_payment($1,$2,'FUNDS_RETURNED',300,addis_day(now()),$3,'Confirmed on statement',false)";
+    const { result, waiting } = await raced(user.dawit, sql, [id, version, "A"], user.dawit, sql, [id, version, "B"]);
+    expect(waiting).toBeGreaterThan(0);
+    expect(result).toMatch(/amount remaining/);
+    expect(await balance(account)).toBe(9800);
+  });
+
+  it("two people recording the same return reference at once: it is recorded once, credited once and audited once", async () => {
+    const account = await newAccount(10000);
+    const id = await authenticated(account, 500);
+    const week = await prepared(account, 9500, {}, [id]);
+    expect(await once(user.dawit, "SELECT lock_week($1,$2)", [week.id, week.revision])).toBeInstanceOf(Array);
+    const version = (await rows(owner, "SELECT version FROM payment_requests WHERE id=$1", [id]))[0].version;
+    const sql = "SELECT wf_credit_payment($1,$2,'FUNDS_RETURNED',200,addis_day(now()),'SAME-REF',$3,false)";
+    const { result, waiting } = await raced(user.dawit, sql, [id, version, "Finance Manager records it"], user.kebede, sql, [id, version, "Owner records it too"]);
+    expect(waiting).toBeGreaterThan(0);
+    expect(result).toMatch(/already been recorded/);
+    expect(await balance(account)).toBe(9700);
+    const count = async (q: string) => (await rows(owner, q, [id]))[0].n;
+    expect(await count("SELECT count(*)::int n FROM bank_balance_history WHERE credit_request_id=$1")).toBe(1);
+    expect(await count("SELECT count(*)::int n FROM audit_events WHERE entity_id=$1 AND action='FUNDS_RETURNED'")).toBe(1);
+    expect(await count("SELECT count(*)::int n FROM notification_outbox WHERE request_id=$1 AND event_type='PAYMENT_FUNDS_RETURNED'")).toBe(1);
+    expect((await rows(owner, "SELECT workflow_state::text s FROM payment_requests WHERE id=$1", [id]))[0].s).toBe("PAID");
+  });
+
   it("two balance checks run one after the other, and the second builds on the first", async () => {
     const acct = await newAccount(1000000);
     const { result, waiting } = await raced(user.meron, "SELECT record_balance_check($1, 1100000)", [acct], user.lidya, "SELECT * FROM record_balance_check($1, 1250000)", [acct]);

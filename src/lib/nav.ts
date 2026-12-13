@@ -13,7 +13,7 @@ export interface NavLink { key: string; href: string; label: string; count: numb
 export interface NavGroup { key: string; label: string | null; links: NavLink[] }
 
 const GROUPS: { key: string; label: string | null; keys: string[] }[] = [
-  { key: "overview", label: null, keys: ["/"] },
+  { key: "overview", label: null, keys: ["/", "/notifications"] },
   { key: "payments", label: "Payments", keys: ["/requests", "/approvals", "/recurring"] },
   { key: "treasury", label: "Cash & treasury", keys: ["/accounts", "/treasury"] },
   { key: "directory", label: "Directory", keys: ["vendors", "companies"] },

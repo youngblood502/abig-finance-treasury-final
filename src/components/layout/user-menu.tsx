@@ -5,6 +5,7 @@ import { logoutAction } from "@/app/auth-actions";
 import { Button } from "@/components/ui/button";
 import { ThemeMenuItem } from "./theme-toggle";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Form } from "@/components/ui/form";
 
 const initials = (name: string) => (name.match(/\p{L}+/gu) ?? []).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
 
@@ -29,9 +30,9 @@ export function UserMenu({ name, details }: { name: string; details: string[] })
         <ThemeMenuItem />
         <DropdownMenuSeparator />
         {/* The menu stays open here, so the form is still on the page when the sign-out request goes out. */}
-        <form action={logoutAction}>
+        <Form action={logoutAction}>
           <DropdownMenuItem asChild onSelect={(e) => e.preventDefault()}><button type="submit"><LogOut />Sign out</button></DropdownMenuItem>
-        </form>
+        </Form>
       </DropdownMenuContent>
     </DropdownMenu>
   );

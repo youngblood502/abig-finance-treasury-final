@@ -7,7 +7,7 @@ import type { ApprovalStage } from "@/lib/workflow";
 
 export interface ReviewTarget { id: string; requestNo: string; version: number; amount: string; current: string | null; reserved: string | null }
 
-const Reason = ({ label }: { label: string }) => <label className="f">{label}<textarea name="reason" rows={3} required minLength={3} /></label>;
+const Reason = ({ label }: { label: string }) => <label className="f">{label}<textarea name="reason" rows={3} required minLength={3} maxLength={1000} /></label>;
 
 /**
  * The verifier's and the authenticator's decisions. `stage` comes from app_actionable_requests(), so a person only ever sees the step that is theirs.
@@ -28,11 +28,10 @@ export function ReviewActions({ target: t, stage, back }: { target: ReviewTarget
       <ConfirmDialog title={`Return ${t.requestNo}?`} description="It goes back to its creator as a draft, and the reserved funds are released." confirmLabel="Return for correction" action={workflowAction} fields={fields("return")} trigger={<Button variant="outline">Return for correction</Button>}>
         <Reason label="What needs correcting" />
       </ConfirmDialog>
-      {stage === "AUTHORIZATION" && (
-        <ConfirmDialog title={`Reject ${t.requestNo}?`} description="This is final, and the reserved funds are released." confirmLabel="Reject" destructive action={workflowAction} fields={fields("reject")} trigger={<Button variant="destructive">Reject</Button>}>
-          <Reason label="Why it is rejected" />
-        </ConfirmDialog>
-      )}
+      <ConfirmDialog title={`Reject ${t.requestNo}?`} description={`This is final: it cannot be corrected and submitted again. The reserved funds are released${stage === "VERIFICATION" ? " and it never reaches an Owner" : ""}. Its creator is told, with your reason.`}
+        confirmLabel="Reject" destructive action={workflowAction} fields={fields("reject")} effect={[{ label: "Released", value: etb(t.amount) }]} trigger={<Button variant="destructive">Reject</Button>}>
+        <Reason label="Why it is rejected" />
+      </ConfirmDialog>
     </div>
   );
 }

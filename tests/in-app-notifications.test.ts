@@ -23,22 +23,23 @@ describe("who gets a notification", () => {
     expect(await forRequest(id)).toEqual(["REQUEST_SUBMITTED:dawit", "REQUEST_SUBMITTED:yared"]);
     await committed(async (c) => { await actAs(c, user.dawit); const v = (await rows(c, "SELECT version FROM payment_requests WHERE id = $1", [id]))[0].version; await fn(c, "wf_verify", id, v); });
     await fanOut();
-    // Authentication is offered to Owners who did not verify it; Dawit verified, so he is not asked again.
-    expect((await forRequest(id)).filter((x) => x.startsWith("REQUEST_VERIFIED"))).toEqual(["REQUEST_VERIFIED:kebede", "REQUEST_VERIFIED:yared"]);
+    // Authentication is offered to Owners who did not verify it; Dawit verified, so he is not asked again. The creator learns it was verified
+    // (in the app only: the email still goes to the Owners alone, see notification-center.test.ts).
+    expect((await forRequest(id)).filter((x) => x.startsWith("REQUEST_VERIFIED"))).toEqual(["REQUEST_VERIFIED:kebede", "REQUEST_VERIFIED:meron", "REQUEST_VERIFIED:yared"]);
     await committed(async (c) => { await actAs(c, user.kebede); const v = (await rows(c, "SELECT version FROM payment_requests WHERE id = $1", [id]))[0].version; await fn(c, "wf_return", id, v, "Wrong invoice"); });
     await fanOut();
     expect((await forRequest(id)).filter((x) => x.startsWith("REQUEST_RETURNED"))).toEqual(["REQUEST_RETURNED:meron"]);
     const returned = (await mine(user.meron)).find((n) => n.request_id === id && n.event_type === "REQUEST_RETURNED")!;
-    expect(returned.payload).toEqual({ request_no: expect.stringMatching(/^PR-/), reason: "Wrong invoice" });   // only the fields the bell shows
+    expect(returned.payload).toEqual({ request_no: expect.stringMatching(/^PR-/), reason: "Wrong invoice", actor_name: expect.stringMatching(/^Kebede/) });   // only the fields the bell shows
   });
-  it("company-wide and informational events stay email only, and are not offered again", async () => {
+  it("authentication reaches the payment's participants in the app; account access and sign-in events stay email only, and are not offered again", async () => {
     const { id } = await committed((c) => authorized(c, { amounts: [700] }));   // submitted, verified, authenticated
     await committed(async (c) => { await actAs(c, user.abebe); await c.query("INSERT INTO company_bank_account_access (account_id, company_id, permissions, granted_by) VALUES ('b0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000004', '{USE}', $1)", [user.abebe]); });
     await committed((c) => c.query("UPDATE users SET failed_logins = 4 WHERE id = $1", [user.lidya]).then(() => c.query("UPDATE users SET failed_logins = 5, locked_until = now() + interval '15 minutes' WHERE id = $1", [user.lidya])));
     await fanOut();
-    expect(await forRequest(id)).not.toContain(expect.stringMatching(/REQUEST_AUTHORIZED/));
-    expect((await forRequest(id)).filter((x) => x.startsWith("REQUEST_AUTHORIZED"))).toEqual([]);
-    expect(await rows(owner, "SELECT 1 FROM user_notifications WHERE event_type IN ('REQUEST_AUTHORIZED','ACCOUNT_ACCESS_GRANTED','USER_LOCKED')")).toHaveLength(0);
+    // The creator (also an email recipient), the company's Accountants who send payments (the email's recipients) and the verifier, never the Owner who authenticated it.
+    expect((await forRequest(id)).filter((x) => x.startsWith("REQUEST_AUTHORIZED"))).toEqual(["REQUEST_AUTHORIZED:dawit", "REQUEST_AUTHORIZED:lidya", "REQUEST_AUTHORIZED:meron", "REQUEST_AUTHORIZED:yared"]);
+    expect(await rows(owner, "SELECT 1 FROM user_notifications WHERE event_type IN ('ACCOUNT_ACCESS_GRANTED','USER_LOCKED')")).toHaveLength(0);
     expect(await rows(owner, "SELECT 1 FROM notification_outbox WHERE in_app_at IS NULL")).toHaveLength(0);   // all handled, so never looked at again
     expect(await fanOut()).toBe(0);
   });

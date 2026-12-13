@@ -8,11 +8,11 @@ import { actAs, ASKU, authorized, AWASH, BD_ETHIO, BERBERO, CBE, fails, fn, mk, 
 describe("report filters", () => {
   const now = new Date("2026-11-07T12:00:00Z");
   it("fall back to the last 30 days and refuse anything invalid", () => {
-    expect(reportFilters(() => null, now)).toEqual({ from: "2026-10-08", to: "2026-11-07", q: null, method: null, state: null });
-    expect(reportFilters((k) => ({ from: "nope", to: "2026-99-99", method: "BITCOIN", state: "DRAFT" }[k]), now)).toEqual({ from: "2026-10-08", to: "2026-11-07", q: null, method: null, state: null });
+    expect(reportFilters(() => null, now)).toEqual({ from: "2026-10-08", to: "2026-11-07", q: null, method: null, state: null, credit: null });
+    expect(reportFilters((k) => ({ from: "nope", to: "2026-99-99", method: "BITCOIN", state: "DRAFT", credit: "everything" }[k]), now)).toEqual({ from: "2026-10-08", to: "2026-11-07", q: null, method: null, state: null, credit: null });
   });
   it("accept valid values, and put reversed dates in order", () => {
-    expect(reportFilters((k) => ({ from: "2026-11-05", to: "2026-11-01", method: "CASH", state: "PAID", q: "  PR-1 " }[k]), now)).toEqual({ from: "2026-11-01", to: "2026-11-05", q: "PR-1", method: "CASH", state: "PAID" });
+    expect(reportFilters((k) => ({ from: "2026-11-05", to: "2026-11-01", method: "CASH", state: "PAID", q: "  PR-1 " }[k]), now)).toEqual({ from: "2026-11-01", to: "2026-11-05", q: "PR-1", method: "CASH", state: "PAID", credit: null });
   });
   it("carry into the download link, encoded", () => { expect(filterQuery({ from: "2026-11-01", to: "2026-11-05", q: "a&b", method: "CASH", state: null })).toBe("from=2026-11-01&to=2026-11-05&q=a%26b&method=CASH"); });
   it("sort payments by age", () => { expect([0, 6, 7, 13, 14, 30, 31].map(ageBucket)).toEqual(["Under 7 days", "Under 7 days", "7 to 13 days", "7 to 13 days", "14 to 30 days", "14 to 30 days", "Over 30 days"]); });

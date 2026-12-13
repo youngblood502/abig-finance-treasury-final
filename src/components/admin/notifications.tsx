@@ -8,6 +8,7 @@ import { SidePanel } from "@/components/ui/side-panel";
 import { StatGrid, StatTile } from "@/components/ui/stat-tile";
 import { NOTIFICATION_EVENTS, NOTIFICATION_STATUSES, notificationSubject, RETRYABLE, type NotificationFilters, type NotificationRow, type NotificationSummary } from "@/lib/admin";
 import { ageSince, dtime } from "@/lib/format";
+import { Form } from "@/components/ui/form";
 
 const STATUS_VARIANT: Record<string, "default" | "destructive" | "warning" | "outline" | "secondary"> = { DELIVERED: "default", DEAD: "destructive", NO_RECIPIENTS: "warning", RETRYING: "warning", WAITING: "outline" };
 const DELIVERY_LABEL: Record<string, string> = { SENT: "Sent", FAILED: "Failed", SENDING: "Sending", PENDING: "Not tried" };
@@ -76,7 +77,7 @@ export function NotificationMonitor({ summary, rows, filters, now = new Date() }
         <StatTile label="Nobody to send to" value={summary.no_recipients} tone={summary.no_recipients > 0 ? "warning" : "default"} />
         <StatTile label="Delivered in 24 hours" value={summary.delivered_24h} />
       </StatGrid>
-      <form method="get" action="/admin" className="mb-3 flex flex-wrap items-end gap-2 rounded-xl border bg-card p-4">
+      <Form method="get" action="/admin" className="mb-3 flex flex-wrap items-end gap-2 rounded-xl border bg-card p-4">
         <input type="hidden" name="tab" value="system" />
         <label className="f">Status<select name="nstatus" defaultValue={filters.status ?? ""}><option value="">Any</option>{Object.entries(NOTIFICATION_STATUSES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="f">Notification<select name="ntype" defaultValue={filters.type ?? ""}><option value="">Any</option>{Object.entries(NOTIFICATION_EVENTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
@@ -85,7 +86,7 @@ export function NotificationMonitor({ summary, rows, filters, now = new Date() }
         <label className="f">To<input type="date" name="nto" defaultValue={filters.to ?? ""} /></label>
         <Button type="submit" variant="outline">Filter</Button>
         <Button asChild variant="ghost"><Link href="/admin?tab=system">Clear</Link></Button>
-      </form>
+      </Form>
       <div className="rounded-xl border bg-card p-4">
         <DataTable caption="Notifications" columns={COLUMNS} rows={tableRows} pageSize={25} emptyMessage="No notifications match." />
         {rows.length === 200 && <p className="m-0 mt-2 text-sm text-muted-foreground">Showing the newest 200. Narrow the filters to see older ones.</p>}

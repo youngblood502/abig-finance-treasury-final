@@ -10,11 +10,16 @@ const UUID = /^[0-9a-f-]{36}$/i;
 // Two-step verification is optional in every environment. Nobody is sent to set it up, and nothing here depends on NODE_ENV or REQUIRE_MFA.
 // Whoever has turned it on cannot get a session without a valid code: lib/auth.ts login() checks it for every user with totp_enabled.
 export interface SessionInfo { id: string; mustChange: boolean }
-/** The signed-in person, or null. In development only, the "Acting as" cookie or DEV_USER_ID stands in for a session. */
-export async function getSession(): Promise<SessionInfo | null> {
+/** Set by the browser for a moment around an automatic redraw (components/notifications/notification-store.ts): that request is not activity. */
+export const PASSIVE_COOKIE = "abig_passive";
+/**
+ * The signed-in person, or null. In development only, the "Acting as" cookie or DEV_USER_ID stands in for a session.
+ * touch: false, or the passive cookie, checks the session without moving its idle clock. Either can only shorten a session, never extend one.
+ */
+export async function getSession({ touch = true }: { touch?: boolean } = {}): Promise<SessionInfo | null> {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
-  const s = token ? await validateSession(token) : null;
+  const s = token ? await validateSession(token, { touch: touch && jar.get(PASSIVE_COOKIE)?.value !== "1" }) : null;
   if (s) return { id: s.id, mustChange: s.mustChange };
   if (process.env.NODE_ENV !== "production") {
     const c = jar.get("abig_dev_user")?.value;

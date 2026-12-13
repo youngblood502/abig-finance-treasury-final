@@ -8,7 +8,7 @@ import { adminBackPath, isUuid } from "@/lib/admin";
 import { adminResetTotp, adminSetPassword, adminUnlock, revokeSessions } from "@/lib/auth";
 import { encryptMailSecret, mailKeyProblem, temporaryPassword } from "@/lib/crypto";
 import { withUser } from "@/lib/db";
-import { message, translate, WorkflowError } from "@/lib/errors";
+import { fieldOf, message, translate, WorkflowError } from "@/lib/errors";
 import { emailSettingsProblem, isEmail, sendTestEmail, type EmailSettingsRow } from "@/lib/mail-settings";
 import { COOKIE, currentUserId } from "@/lib/session";
 import { validateLogo } from "@/lib/company-logo";
@@ -24,12 +24,12 @@ async function admin<T>(fn: (tx: import("@/lib/db").Tx, uid: string) => Promise<
     return fn(tx, uid);
   }).catch(translate);
 }
-async function done(back: string, ok: string | (() => string), fn: () => Promise<unknown>, secret?: () => string | undefined): Promise<void> {
-  let err: string | null = null;
-  try { await fn(); } catch (e) { err = message(e); }
+async function done(back: string, ok: string | (() => string), fn: () => Promise<unknown>, secret?: () => string | undefined) {
+  let err: string | null = null, field: string | undefined;
+  try { await fn(); } catch (e) { err = message(e); field = fieldOf(e); }
   const s = secret?.(); if (s && !err) (await cookies()).set("abig_flash_secret", s, { httpOnly: true, sameSite: "strict", path: "/admin", maxAge: 60, secure: process.env.NODE_ENV === "production" });
   revalidatePath("/admin", "layout");
-  await finish(back, err ? { err } : { msg: typeof ok === "string" ? ok : ok() });   // same page: no redirect (finding 8); otherwise as before
+  return finish(back, err ? { err, field } : { msg: typeof ok === "string" ? ok : ok() });   // same page: no redirect (finding 8); otherwise as before
 }
 const audit = (tx: import("@/lib/db").Tx, uid: string, action: string, entity: string | null, meta: object, type = "USER") =>
   tx.q("INSERT INTO audit_events (actor_id, action, entity_type, entity_id, metadata) VALUES ($1,$2,$3,$4,$5)", [uid, action, type, entity, JSON.stringify(meta)]);

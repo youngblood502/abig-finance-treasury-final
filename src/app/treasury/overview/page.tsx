@@ -16,6 +16,7 @@ import { addisDate, dstr, etb, etbOrBlank } from "@/lib/format";
 import { requireAccess } from "@/lib/rbac";
 import { byOwner, isZero, mondayOf, overviewWeeks, partialFigures, reconStage, STAGE_LABEL, weekOverview, type WeekOverviewRow } from "@/lib/reconciliation";
 import { currentUserId, requireMe } from "@/lib/session";
+import { Form } from "@/components/ui/form";
 
 const COLUMNS: DataColumn[] = [
   { key: "account", header: "Account", primary: true, sortable: true }, { key: "opening", header: "Opening", align: "right" }, { key: "payments", header: "Payments", align: "right" },
@@ -52,10 +53,10 @@ export default async function WeekOverview({ searchParams }: { searchParams: Pro
       <PageHeader title="Week overview" description={`Week of ${dstr(week)}, by the company that owns each account.`} />
       <TreasuryTabs active="overview" />
       <Flash sp={sp} />
-      <form method="get" className="mb-4 flex flex-wrap items-end gap-2 rounded-xl border bg-card p-4" aria-label="Choose a week">
+      <Form method="get" className="mb-4 flex flex-wrap items-end gap-2 rounded-xl border bg-card p-4" aria-label="Choose a week">
         <label className="flex min-w-48 flex-col gap-1 text-xs font-medium text-muted-foreground">Week of<select name="week" defaultValue={week} className={cn(controlClass, "h-9 cursor-pointer pr-8")}>{choices.map((w) => <option key={w} value={w}>{dstr(w)}</option>)}</select></label>
         <Button type="submit" variant="outline">Show week</Button>
-      </form>
+      </Form>
       {anyPartial && <Alert variant="warning" role="note" className="mb-4"><Badge variant="warning" className="mr-2">Partial</Badge>This page reads only the latest 100 balance log entries for each account. Figures marked Partial may leave out earlier entries from this week, so they are not the week&apos;s totals.</Alert>}
       {d.rows.length === 0 && <EmptyState title="No accounts are available to you." className="bg-card" />}
       {byOwner(d.rows).map((g) => (

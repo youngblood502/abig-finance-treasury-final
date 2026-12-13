@@ -106,7 +106,7 @@ describe("authenticating pays: the account is debited and the lock released", ()
       await actAs(c, user.dawit); const v2 = await fn(c, "wf_verify", id, v1);
       await actAs(c, user.kebede); const v3 = await fn(c, "wf_authorize", id, v2);
       expect(await fails(c, "SELECT wf_authorize($1,$2)", [id, v3])).toMatch(/not waiting for authentication/);
-      expect(await fails(c, "SELECT wf_reject($1,$2,'too late')", [id, v3])).toMatch(/only a verified request/);
+      expect(await fails(c, "SELECT wf_reject($1,$2,'too late')", [id, v3])).toMatch(/only a request waiting for verification/);
     });
   });
 });

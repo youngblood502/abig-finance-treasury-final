@@ -57,7 +57,7 @@ describe("Authenticated is not Paid", () => {
       const { id } = await authorized(c, { amounts: [1000] }); const { v } = await req(c, id);
       await actAs(c, user.meron); expect(await fails(c, "SELECT wf_cancel($1,$2,'too late')", [id, v])).toMatch(/can no longer be cancelled/);
       await actAs(c, user.kebede);
-      expect(await fails(c, "SELECT wf_reject($1,$2,'too late')", [id, v])).toMatch(/only a verified request can be rejected/);
+      expect(await fails(c, "SELECT wf_reject($1,$2,'too late')", [id, v])).toMatch(/only a request waiting for verification .* or authentication .* can be rejected/);
       expect(await fails(c, "SELECT wf_return($1,$2,'too late')", [id, v])).toMatch(/only a reserved or verified request/);
       expect(await fails(c, "SELECT wf_set_state($1,'CANCELLED')", [id])).toMatch(/has been debited and cannot be cancelled/);
       expect(await fails(c, "SELECT wf_set_state($1,'DRAFT')", [id])).toMatch(/has been debited and cannot be cancelled/);

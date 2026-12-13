@@ -6,6 +6,7 @@ import { AccountNumber } from "@/components/ui/reveal-number";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { accountLabel, type BankAccountRow, type BankOption, type PayeeType } from "@/lib/bank-accounts";
 import { dtime } from "@/lib/format";
+import { Form } from "@/components/ui/form";
 
 /** The fields of an account: the bank from the registry, the branch in both languages, the holder, and the full number (optional on a correction). */
 function AccountFields({ banks, a, numberRequired }: { banks: BankOption[]; a?: BankAccountRow; numberRequired: boolean }) {
@@ -49,10 +50,10 @@ export function BankAccounts({ type, payee, accounts, banks, userId, canManage, 
               <div className="mt-2 flex flex-wrap gap-2">
                 {canManage && a.is_active && (
                   <details className="w-full"><summary className="cursor-pointer list-none rounded-sm text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring [&::-webkit-details-marker]:hidden">Correct this account</summary>
-                    <form action={correctBankAccount} className="mt-3 flex flex-col gap-3 border-t pt-3">{hidden({ account: a.account_id })}
+                    <Form action={correctBankAccount} className="mt-3 flex flex-col gap-3 border-t pt-3">{hidden({ account: a.account_id })}
                       <AccountFields banks={banks} a={a} numberRequired={false} />
                       <p className="m-0 text-xs text-muted-foreground">A correction is a new version of this account; the earlier ones stay on record. Requests that name an earlier version are held until they are reviewed.</p>
-                      <div><SubmitButton variant="outline">Save correction</SubmitButton></div></form>
+                      <div><SubmitButton variant="outline">Save correction</SubmitButton></div></Form>
                   </details>)}
                 {(canManage || canVerify) && a.is_active && (
                   <ConfirmDialog title="Deactivate this bank account?" description={`${accountLabel(a)}. No new payment can use it. Requests that already name it are not changed, cancelled or rejected; they cannot go on to payment until active details are chosen.`}
@@ -69,10 +70,10 @@ export function BankAccounts({ type, payee, accounts, banks, userId, canManage, 
         </ul>)}
       {canManage && (
         <details className="mt-3 rounded-md border border-dashed p-3"><summary className="cursor-pointer list-none rounded-sm text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring [&::-webkit-details-marker]:hidden">Add a bank account</summary>
-          <form action={addBankAccount} className="mt-3 flex flex-col gap-3">{hidden({ payee })}
+          <Form action={addBankAccount} className="mt-3 flex flex-col gap-3">{hidden({ payee })}
             <AccountFields banks={banks} numberRequired />
             <p className="m-0 text-xs text-muted-foreground">It can be used for payments at once. {type === "SUPPLIER" ? "The Finance Managers of every company that uses this supplier are told." : ""}</p>
-            <div><SubmitButton variant="outline">Add bank account</SubmitButton></div></form>
+            <div><SubmitButton variant="outline">Add bank account</SubmitButton></div></Form>
         </details>)}
     </>
   );

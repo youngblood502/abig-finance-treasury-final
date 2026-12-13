@@ -14,6 +14,7 @@ import { dtime } from "@/lib/format";
 import { requireAccess } from "@/lib/rbac";
 import { currentUserId, hasPermission, requireMe } from "@/lib/session";
 import { letterFacts, lettersOf, previewLetter, type LetterRow } from "@/lib/transfer-letter";
+import { Form } from "@/components/ui/form";
 
 /**
  * One installment's bank transfer letter: an HTML preview of exactly what the PDF prints (watermarked while it is not generated), why it cannot be generated
@@ -48,7 +49,7 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
             <Button asChild variant="outline" size="sm"><a href={`/requests/${id}/letters/${inst}/pdf${f.templateChosen ? `?template=${f.template}` : ""}`}>Preview PDF (draft)</a></Button>
           </div>
           {f.templates.length > 1 && (
-            <form method="get" className="mb-3 flex flex-wrap items-end gap-2 rounded-xl border bg-card p-4">
+            <Form method="get" className="mb-3 flex flex-wrap items-end gap-2 rounded-xl border bg-card p-4">
               <label className="f">{f.issuerName} has {f.templates.length} letter templates. Choose the one for this letter (required)
                 <select name="template" defaultValue={f.templateChosen ? f.template : ""} required>
                   <option value="" disabled>Choose a template</option>
@@ -56,7 +57,7 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
                 </select></label>
               <SubmitButton variant="outline">Use this template</SubmitButton>
               {!f.templateChosen && <p className="m-0 w-full text-sm text-muted-foreground">The preview below uses the most recently changed template until you choose one.</p>}
-            </form>)}
+            </Form>)}
           <Alert variant="neutral" role="note" className="mb-4"><b>A letter is not proof of payment.</b> Generating or downloading it does not record the payment as sent, executed or paid; the transfer itself happens at the bank, outside this application.</Alert>
           {blocked && <Alert variant="warning" role="status" className="mb-4"><b>Cannot be generated:</b> {blocked}</Alert>}
           <article lang="am" aria-label="Letter preview" className="relative mx-auto mb-4 max-w-[210mm] overflow-hidden rounded-md border bg-white p-10 text-[15px] leading-8 text-black shadow-sm" style={{ fontFamily: "'Noto Serif Ethiopic', serif" }}>
@@ -72,14 +73,14 @@ export default async function LetterPage({ params, searchParams }: { params: Pro
             {f.footer && <div className="mt-6 text-center text-xs text-muted-foreground">[{f.issuerName}&apos;s footer image]</div>}
           </article>
           {mayGenerate && (
-            <form action={generateTransferLetter} className="mb-4 rounded-xl border bg-card p-4">
+            <Form action={generateTransferLetter} className="mb-4 rounded-xl border bg-card p-4">
               <input type="hidden" name="request" value={id} /><input type="hidden" name="installment" value={inst} /><input type="hidden" name="template" value={f.template} />
               {current ? (
                 <label className="f">This installment already has letter {current.number_text}. Why does a new letter replace it? (required; the earlier letter and its number are kept as superseded)
                   <textarea name="reason" rows={2} required minLength={3} maxLength={500} /></label>
               ) : <p className="mt-0 text-sm">Generating allocates the next number of {f.issuerName} ({f.abbrev}-PMS-…/{f.ethiopianYear}) and stores the PDF. It cannot be undone; a regeneration supersedes it.</p>}
               <SubmitButton>{current ? "Regenerate the letter" : "Generate the letter"}</SubmitButton>
-            </form>
+            </Form>
           )}
         </>
       )}

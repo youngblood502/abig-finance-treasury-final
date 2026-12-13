@@ -16,7 +16,7 @@ export function BalanceLog({ entries, access, pageSize = 20, limit }: { entries:
     id: h.id, sort: { when: h.updated_at.getTime(), balance: Number(h.new_balance) },
     cells: {
       when: dtime(h.updated_at),
-      entry: <>{h.request_no ? `Payment ${h.request_no}` : ENTRY_KINDS[h.entry_kind]}{h.anomalies.map((a) => <Badge variant="warning" className="ml-2" key={a}>{ANOMALIES[a]}</Badge>)}</>,
+      entry: <>{ENTRY_KINDS[h.entry_kind]}{h.request_no && ` ${h.request_no}`}{h.anomalies.map((a) => <Badge variant="warning" className="ml-2" key={a}>{ANOMALIES[a]}</Badge>)}</>,
       bank: etbOrBlank(h.bank_figure), outstanding: etbOrBlank(h.outstanding_total), previous: etbOrBlank(h.previous_balance), balance: etb(h.new_balance), implied: etbOrBlank(h.implied_deposit), by: h.updated_by_name ?? "",
     },
   }));

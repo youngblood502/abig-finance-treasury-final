@@ -238,7 +238,7 @@ To replace the sign-in with single sign-on later, `src/lib/session.ts` is the on
 ```
 DRAFT ──submit──▶ RESERVED ──verify──▶ VERIFIED ──authorize──▶ AUTHENTICATED ──reconciled──▶ PAID
   ▲                  │                     │
-  └────return────────┴──────return─────────┘          reject (Owner) ──▶ REJECTED     cancel ──▶ CANCELLED
+  └────return────────┴──────return─────────┘   reject (Finance Manager at RESERVED, Owner at VERIFIED) ──▶ REJECTED     cancel ──▶ CANCELLED
 ```
 
 | Step | Who | Database function | Effect on money |
@@ -248,6 +248,9 @@ DRAFT ──submit──▶ RESERVED ──verify──▶ VERIFIED ──author
 | authorize | Owner | `wf_authorize` | `current` and `reserved` both go down: the account is debited |
 | return / reject / cancel | as allowed | `wf_return`, `wf_reject`, `wf_cancel` | Reserved funds released at once; a reason is required |
 | adjust | Finance Manager / Owner | `wf_adjust` | Resizes the reservation (refused as a whole if not covered); restarts verification |
+| reverse / record return | Finance Manager / Owner (`payment_request:reverse`, `payment_request:record_return`) | `wf_credit_payment` | Credits the debit account (a return may already be in the balance); AUTHENTICATED → REVERSED, PAID stays PAID |
+| ask for a reversal or return | Accountant (`payment_credit:request`) | `request_payment_credit` | None: a `payment_credit_requests` row waits as PENDING (one per payment) |
+| approve / reject that request | Finance Manager / Owner (`payment_credit:approve`), never the requester | `decide_payment_credit` | Approve runs `wf_credit_payment` as the approver, with every check again; reject needs a reason and moves nothing |
 
 `SCHEDULED` requests are submitted by the worker on their date (`release_scheduled_requests()`); recurring templates create drafts
 (`generate_recurring_requests()`).
@@ -268,6 +271,26 @@ DRAFT ──submit──▶ RESERVED ──verify──▶ VERIFIED ──author
 - In production the worker touches `WORKER_HEARTBEAT_FILE` after every successful pass; Docker marks it unhealthy if the file is older than
   5 minutes.
 - Email wording lives in `src/lib/notification-text.ts` (shared with the in-app bell).
+- In-app: `fan_out_notifications` adds a `user_notifications` row per recipient from `in_app_recipients(id)`: the email recipients plus the
+  payment's participants for the lifecycle events `in_app_event()` lists, never the person who acted (`payload.actor_id`, which `wf_notify`
+  now records). `(event_id, user_id)` is unique. Each row has a `company_id` for the centre's company filter. The bell and the
+  Notifications page read through `my_notification_list(view, search, from, to, company, types, limit, offset)`, `my_notification_counts()`
+  and `my_unread_notifications()`, which hide rows about a payment the person can no longer see (`app_visible_notification`) and work out
+  `actionable` (approval events: the request is in `app_actionable_requests()`; others: `notification_needs_action`), the payment's `flag`
+  (`payment_credit_summary`) and the Addis day group (`notification_day_group`) at read time. Views: `INBOX` (not archived), `UNREAD`,
+  `ACTION`, `ARCHIVED`; search is an escaped ILIKE over the company name and the payload fields a notification shows as text
+  (`notification_search_match`, `20261213000200_notification_search_fields`, which narrowed the first version's search over every payload value).
+- Inbox (`20261213000100_notification_inbox`): `user_notifications.archived_at`; an archived row is always read
+  (`user_notifications_archived_read_chk`). `archive_notification(id)`, `restore_notification(id)`, `archive_read_notifications()` and
+  `mark_notification_read`/`mark_all_notifications_read` change only the caller's own rows; the application role has no direct UPDATE.
+  Archiving or reading a notification never changes the request: approval queues come from the request's state, not from notifications.
+- Refresh: `/api/notifications/state` returns `my_notification_state()` (unread count and a version hash over the counts and latest
+  timestamps), `Cache-Control: private, no-store`. It checks the session with `getSession({ touch: false })`, so polling never moves
+  `last_seen_at` and the 30-minute idle sign-out still happens. `components/notifications/notification-store.ts` polls it every 30 s
+  while the tab is visible and on focus, shares it between tabs (BroadcastChannel), updates the bell and sidebar counts at once and, for a new
+  version, calls `router.refresh()` straight away: the address (view, filters, page), scroll position, typed values and open menus are kept.
+  Just before that redraw it sets the short-lived cookie `abig_passive=1` (15 s; removed when the redraw arrives and at the next click or key
+  press); `getSession()` then validates without moving `last_seen_at`. The cookie can only shorten a session, never extend it.
 
 ---
 
@@ -378,7 +401,8 @@ Before pushing: `npm run typecheck && npm test`.
 
 **Add a notification**
 1. In the database function, insert a `notification_outbox` event with an `event_type` and payload.
-2. Teach `outbox_recipients` who receives it (migration).
+2. Teach `outbox_recipients` who receives it by email (migration); add it to `in_app_event` (and `in_app_recipients` for extra in-app
+   participants) if it should reach the bell and the Notifications page, and to `EVENT_GROUPS` in `src/lib/notifications.ts`.
 3. Add the wording in `src/lib/notification-text.ts`. Test with the worker running (`DEVELOPMENT-SETUP.md` §6).
 
 **Add a report or CSV export**

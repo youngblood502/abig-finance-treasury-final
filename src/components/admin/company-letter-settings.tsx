@@ -5,6 +5,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { dtime } from "@/lib/format";
 import type { CompanyLetterConfig } from "@/lib/letter-templates";
 import { LOGO_MAX_PX, LOGO_MIN_PX } from "@/lib/logo-url";
+import { Form } from "@/components/ui/form";
 
 /** The company's bank transfer letter settings: abbreviation (locked by its first letter), letterhead and optional footer. Every letter it issues uses them. */
 export function CompanyLetterSettings({ companyId, name, cfg }: { companyId: string; name: string; cfg: CompanyLetterConfig | null }) {
@@ -18,9 +19,9 @@ export function CompanyLetterSettings({ companyId, name, cfg }: { companyId: str
       <div className="mb-3">
         <p className="m-0 text-sm"><b>Letter abbreviation:</b> {cfg?.letter_abbrev ? <>{cfg.letter_abbrev} (numbers look like {cfg.letter_abbrev}-PMS-001/2019){cfg.letter_abbrev_locked_at && ". Locked: the company has issued letters with it."}</> : "not set, so this company cannot issue letters yet."}</p>
         {!cfg?.letter_abbrev_locked_at && (
-          <form action={setCompanyLetterAbbrev} className="mt-2 flex flex-wrap items-end gap-2"><input type="hidden" name="company" value={companyId} />
+          <Form action={setCompanyLetterAbbrev} className="mt-2 flex flex-wrap items-end gap-2"><input type="hidden" name="company" value={companyId} />
             <label className="f">Abbreviation (2 to 12 capital letters or digits)<input name="abbrev" defaultValue={cfg?.letter_abbrev ?? ""} required pattern="[A-Za-z0-9]{2,12}" /></label>
-            <SubmitButton variant="outline">Save abbreviation</SubmitButton></form>)}
+            <SubmitButton variant="outline">Save abbreviation</SubmitButton></Form>)}
       </div>
       {images.map((x) => (
         <div key={x.kind} className="mb-3">
@@ -31,11 +32,11 @@ export function CompanyLetterSettings({ companyId, name, cfg }: { companyId: str
               <img src={`/letters/images/${x.id}`} alt={`${name} ${x.noun}`} className="max-h-24 max-w-full rounded border bg-white" />
               <p className="m-0 mt-1 text-xs text-muted-foreground">{x.w} × {x.h} pixels, {((x.size ?? 0) / 1024).toFixed(0)} KB, uploaded {x.at ? dtime(x.at) : ""}.</p>
             </div>) : <p className="m-0 text-sm text-muted-foreground">{x.none}</p>}
-          <form action={setCompanyLetterImage} className="mt-2 flex flex-col gap-2"><input type="hidden" name="company" value={companyId} /><input type="hidden" name="kind" value={x.kind} />
+          <Form action={setCompanyLetterImage} className="mt-2 flex flex-col gap-2"><input type="hidden" name="company" value={companyId} /><input type="hidden" name="kind" value={x.kind} />
             <label className="f">{x.id ? `Replace the ${x.noun}` : `Upload a ${x.noun}`}<input type="file" name="image" accept="image/png,image/jpeg" required /></label>
             <span className="text-xs text-muted-foreground">PNG or JPEG, at most 1 MB, {LOGO_MIN_PX} to {LOGO_MAX_PX} pixels on each side. Printed 467 points wide (the A4 text width).</span>
             <div><SubmitButton variant="outline">{x.id ? "Replace" : "Upload"}</SubmitButton></div>
-          </form>
+          </Form>
           {x.id && <div className="mt-2"><ConfirmDialog title={`Remove ${name}'s ${x.noun}?`} description="Letters issued from now on will not show it. Letters already issued keep theirs, and the image's history is kept." confirmLabel="Remove" cancelLabel="Keep it" action={removeCompanyLetterImage} fields={{ company: companyId, kind: x.kind }} trigger={<Button variant="outline" size="sm">Remove</Button>} /></div>}
         </div>))}
     </section>

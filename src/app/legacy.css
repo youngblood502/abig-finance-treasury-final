@@ -14,7 +14,7 @@ button:not([data-slot]){font:inherit;font-weight:600;border:0;border-radius:9px;
 button:not([data-slot]):hover{filter:brightness(1.08)}
 :focus-visible{outline:3px solid var(--ring);outline-offset:2px}
 input,select,textarea{font:inherit;padding:7px 10px;border:1px solid var(--input);border-radius:8px;background:var(--field);color:var(--ink);max-width:100%}
-label.f{display:grid;gap:4px;font-weight:500;font-size:13px;color:var(--mute)}label.f input,label.f select,label.f textarea{width:100%}
+label.f,div.f{display:grid;gap:4px;font-weight:500;font-size:13px;color:var(--mute)}label.f input,label.f select,label.f textarea,div.f input{width:100%}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end}
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.03em}td.n,th.n{text-align:right}
 details summary{cursor:pointer;font-weight:600}

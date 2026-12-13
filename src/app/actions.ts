@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { finish } from "@/lib/flash";
 import { withUser, type Tx } from "@/lib/db";
 import { saveAttachment } from "@/lib/attachments";
-import { message, translate, WorkflowError } from "@/lib/errors";
+import { FieldError, fieldOf, message, translate, WorkflowError } from "@/lib/errors";
 import { currentUserId, requireMe } from "@/lib/session";
 import { assertCan } from "@/lib/rbac";
 import * as t from "@/lib/treasury";
@@ -24,16 +24,24 @@ import { runWorkflow, type WorkflowAction } from "@/lib/workflow";
 import { centsToPlain, parseCents, taxFields } from "@/lib/tax";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
-const num = (f: FormData, k: string) => { const v = Number(str(f, k)); if (!Number.isFinite(v)) throw new WorkflowError(400, "Please check the numbers you entered."); return v; };
+const num = (f: FormData, k: string) => { const v = Number(str(f, k)); if (!Number.isFinite(v)) throw new FieldError(k, "Please check the numbers you entered.", 400); return v; };
 const dbl = async <T,>(p: Promise<T>) => p.catch(translate);
+/** Translates a database refusal like translate(), and names the form field it is about when its message matches one of `fields`. */
+const translateFor = (fields: [RegExp, string][]) => (e: unknown): never => {
+  try { return translate(e); } catch (t) {
+    const hit = t instanceof WorkflowError && !(t instanceof FieldError) ? fields.find(([re]) => re.test(t.message)) : undefined;
+    throw hit ? new FieldError(hit[1], (t as WorkflowError).message, (t as WorkflowError).status) : t;
+  }
+};
+const CREDIT_FIELDS: [RegExp, string][] = [[/^Confirm the amount/, "amount"], [/return reference has already been recorded/, "reference"], [/enter a reason/, "reason"]];
 
 /** Runs the action, then returns to `back` with a success or error message. */
 /** `okLater`, when given, words the success message from what the action found (read after it ran). */
-async function act(back: string, ok: string, fn: (uid: string) => Promise<unknown>, okLater?: () => string): Promise<void> {
-  let err: string | null = null;
-  try { await fn(await currentUserId()); } catch (e) { err = message(e); }
+async function act(back: string, ok: string, fn: (uid: string) => Promise<unknown>, okLater?: () => string) {
+  let err: string | null = null, field: string | undefined;
+  try { await fn(await currentUserId()); } catch (e) { err = message(e); field = fieldOf(e); }
   revalidatePath("/", "layout");
-  await finish(back, err ? { err } : { msg: okLater ? okLater() : ok });   // same page: no redirect (finding 8); otherwise as before
+  return finish(back, err ? { err, field } : { msg: okLater ? okLater() : ok });   // same page: no redirect (finding 8); otherwise as before
 }
 
 /** Wraps an action so the person's role is checked first (the database checks again; this gives a clear message and stops early). */
@@ -42,7 +50,7 @@ const guard = (perms: string[], fn: (uid: string) => Promise<unknown>) => async 
 const WORKFLOW_PERMS: Record<WorkflowAction, string[]> = {
   submit: ["payment_request:create"], cancel: ["payment_request:create"],
   verify: ["payment_request:verify"], authorize: ["payment_request:authenticate"],
-  return: ["payment_request:verify", "payment_request:authenticate"], reject: ["payment_request:authenticate"],
+  return: ["payment_request:verify", "payment_request:authenticate"], reject: ["payment_request:verify", "payment_request:authenticate"],
   adjust: ["payment_request:verify", "payment_request:authenticate"],
 };
 
@@ -138,7 +146,7 @@ export async function createAndSubmitRequest(f: FormData) { return saveNewReques
 export async function createAndScheduleRequest(f: FormData) { return saveNewRequest(f, "schedule"); }
 async function saveNewRequest(f: FormData, mode: SaveMode) {
   const uid = await currentUserId();
-  let id: string | null = null; let err: string | null = null; let notSubmitted: string | null = null;
+  let id: string | null = null; let err: string | null = null; let notSubmitted: string | null = null; let field: string | undefined;
   try {
     assertCan(await requireMe(), "payment_request:create");
     // A one-time payee is entered on the request: no supplier or person record is created for it.
@@ -165,9 +173,10 @@ async function saveNewRequest(f: FormData, mode: SaveMode) {
     }));
     // Saved first, submitted (or scheduled) second: a refusal (for example, not enough available balance) must not throw the draft away.
     if (id) notSubmitted = await afterSave(uid, id, mode, f);
-  } catch (e) { err = message(e); }
+  } catch (e) { err = message(e); field = fieldOf(e); }
   revalidatePath("/", "layout");
-  if (err || !id) redirect(`/requests/new?err=${encodeURIComponent(err ?? "Something went wrong.")}`);
+  // A refusal stays on the form, which keeps what was typed and shows the message there (or, without the Form, on the page as before).
+  if (err || !id) return finish("/requests/new", { err: err ?? "Something went wrong.", field });
   if (notSubmitted) redirect(`/requests/${id}?err=${encodeURIComponent(notSubmittedMsg(notSubmitted, mode))}`);
   redirect(`/requests/${id}?msg=${encodeURIComponent(savedMsg(mode, "Draft saved."))}`);
 }
@@ -244,6 +253,52 @@ export async function returnReconciliation(f: FormData) {
 }
 export async function lockWeek(f: FormData) {
   return act(week(f), "Week locked. Matched payments are now Paid.", guard(["reconciliation:lock"], (uid) => t.lockWeek(uid, { week: str(f, "week"), revision: num(f, "revision") })));
+}
+
+/**
+ * Reverses an unsent debit or records funds returned on a paid payment. The database decides who may (payment_request:reverse through a role
+ * in the paying company) and checks the amount, reason, state and version. A refusal for lack of that permission is written to the security
+ * log afterwards, in its own transaction, because the refused one is rolled back.
+ */
+export async function creditPayment(f: FormData) {
+  const id = str(f, "id");
+  const kind = str(f, "kind");
+  return act(`/requests/${id}`, kind === "DEBIT_REVERSAL" ? "Debit reversed." : "Returned funds recorded.", async (uid) => {
+    if (!isUuid(id)) throw new WorkflowError(404, "Payment request not found.");
+    try {
+      await withUser(uid, (tx) => tx.q(
+        "SELECT wf_credit_payment($1,$2,$3,$4,$5,$6,$7,$8)",
+        [id, num(f, "version"), kind, str(f, "amount") || null, str(f, "date") || null,
+          str(f, "reference"), str(f, "reason"), str(f, "in_balance") === "on"]));
+    } catch (e) {
+      if ((e as { code?: string }).code === "42501") await withUser(uid, (tx) => tx.q("SELECT log_payment_reversal_denied($1,$2)", [id, kind])).catch(() => undefined);
+      translateFor(CREDIT_FIELDS)(e);
+    }
+  });
+}
+
+/**
+ * An Accountant asks for a debit reversal or for returned funds to be recorded. Nothing moves until someone else approves it: the database checks the
+ * permission (payment_credit:request in the paying company), the payment, the amount and that no other request is waiting.
+ */
+export async function requestCredit(f: FormData) {
+  const id = str(f, "id"), kind = str(f, "kind");
+  return act(`/requests/${id}`, "Request sent. A Finance Manager or Owner other than you approves or rejects it; nothing moves until then.", async (uid) => {
+    if (!isUuid(id)) throw new WorkflowError(404, "Payment request not found.");
+    await withUser(uid, (tx) => tx.q("SELECT request_payment_credit($1,$2,$3,$4,$5,$6,$7,$8)",
+      [id, num(f, "version"), kind, str(f, "amount") || null, str(f, "date") || null, str(f, "reference") || null, str(f, "reason"), kind === "FUNDS_RETURNED" ? str(f, "in_balance") === "on" : null]))
+      .catch(translateFor([...CREDIT_FIELDS, [/already waiting for approval/, "reason"]]));
+  });
+}
+/** A Finance Manager or Owner approves (the credit is made now, with every check made again) or rejects (with a reason) a request they did not make. */
+export async function decideCredit(f: FormData) {
+  const id = str(f, "id"), credit = str(f, "credit"), approve = str(f, "decision") === "approve";
+  const back = f.get("back") === "approvals" ? "/approvals" : `/requests/${id}`;
+  return act(back, approve ? "Approved. The payment was credited and the requester told." : "Request rejected. Nothing was credited; the requester was told.", async (uid) => {
+    if (!isUuid(credit)) throw new WorkflowError(404, "Request not found.");
+    await withUser(uid, (tx) => tx.q("SELECT decide_payment_credit($1,$2,$3)", [credit, approve, str(f, "reason") || null]))
+      .catch(translateFor([...CREDIT_FIELDS, [/rejected \(3 to 1000/, "reason"]]));
+  });
 }
 
 export async function recordExecution(f: FormData) {
@@ -433,14 +488,14 @@ async function applyDraftEdits(tx: Tx, uid: string, f: FormData, id: string) {
 }
 
 async function saveExistingDraft(f: FormData, mode: SaveMode) {
-  const id = str(f, "id"); const uid = await currentUserId(); let err: string | null = null; let notSubmitted: string | null = null;
+  const id = str(f, "id"); const uid = await currentUserId(); let err: string | null = null; let notSubmitted: string | null = null; let field: string | undefined;
   try {
     assertCan(await requireMe(), "payment_request:create");
     await dbl(withUser(uid, (tx) => applyDraftEdits(tx, uid, f, id)));
     notSubmitted = await afterSave(uid, id, mode, f);
-  } catch (e) { err = message(e); }
+  } catch (e) { err = message(e); field = fieldOf(e); }
   revalidatePath("/", "layout");
-  if (err) redirect(`/requests/${id}/edit?err=${encodeURIComponent(err)}`);
+  if (err) return finish(`/requests/${id}/edit`, { err, field });
   if (notSubmitted) redirect(`/requests/${id}?err=${encodeURIComponent(notSubmittedMsg(notSubmitted, mode))}`);
   redirect(`/requests/${id}?msg=${encodeURIComponent(savedMsg(mode, "Changes saved."))}`);
 }
@@ -450,7 +505,7 @@ async function saveExistingDraft(f: FormData, mode: SaveMode) {
  * date, a supplier no longer verified...) nothing changes and it stays Scheduled as it was. The database records the details before and after.
  */
 export async function saveScheduledChanges(f: FormData) {
-  const id = str(f, "id"); const uid = await currentUserId(); let err: string | null = null;
+  const id = str(f, "id"); const uid = await currentUserId(); let err: string | null = null; let field: string | undefined;
   try {
     assertCan(await requireMe(), "payment_request:create");
     await dbl(withUser(uid, async (tx) => {
@@ -458,9 +513,9 @@ export async function saveScheduledChanges(f: FormData) {
       await applyDraftEdits(tx, uid, f, id);
       await tx.q("SELECT wf_schedule($1,$2::date)", [id, str(f, "scheduled_for") || null]);
     }));
-  } catch (e) { err = message(e); }
+  } catch (e) { err = message(e); field = fieldOf(e); }
   revalidatePath("/", "layout");
-  if (err) redirect(`/requests/${id}/edit?err=${encodeURIComponent(err)}`);
+  if (err) return finish(`/requests/${id}/edit`, { err, field });
   redirect(`/requests/${id}?msg=${encodeURIComponent("Changes saved. It is still scheduled, and is submitted automatically on its date.")}`);
 }
 
@@ -583,9 +638,27 @@ export async function openNotification(f: FormData) {
   revalidatePath("/", "layout");
   redirect(to.startsWith("/") && !to.startsWith("//") ? to : "/");
 }
+/** Marks one of the person's own notifications read and stays where they are (the notification centre). */
+export async function markNotificationRead(f: FormData) {
+  const back = str(f, "back"); const uid = await currentUserId();
+  await dbl(withUser(uid, (tx) => tx.q("SELECT mark_notification_read($1)", [str(f, "id")]))).catch(() => {});
+  revalidatePath("/", "layout");
+  redirect(back.startsWith("/") && !back.startsWith("//") ? back : "/notifications");
+}
 export async function markAllNotificationsRead(f: FormData) {
   const back = str(f, "back"); const uid = await currentUserId();
   await dbl(withUser(uid, (tx) => tx.q("SELECT mark_all_notifications_read()"))).catch(() => {});
   revalidatePath("/", "layout");
   redirect(back.startsWith("/") && !back.startsWith("//") ? back : "/");
 }
+/** Clearing, restoring and "clear all read" (notifications archive): only the person's own notifications, by the database functions. Each comes
+ *  back to the page it was used on, so the bell and the Notifications page show the same state at once. */
+async function notificationChange(f: FormData, sql: string, args: unknown[]) {
+  const back = str(f, "back"); const uid = await currentUserId();
+  await dbl(withUser(uid, (tx) => tx.q(sql, args))).catch(() => {});
+  revalidatePath("/", "layout");
+  redirect(back.startsWith("/") && !back.startsWith("//") ? back : "/notifications");
+}
+export async function archiveNotification(f: FormData) { await notificationChange(f, "SELECT archive_notification($1)", [str(f, "id")]); }
+export async function restoreNotification(f: FormData) { await notificationChange(f, "SELECT restore_notification($1)", [str(f, "id")]); }
+export async function clearReadNotifications(f: FormData) { await notificationChange(f, "SELECT archive_read_notifications()", []); }

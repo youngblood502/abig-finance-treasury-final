@@ -603,3 +603,63 @@ describe("the integrity check", () => {
     });
   });
 });
+
+describe("payment credits", () => {
+  const sql = "SELECT wf_credit_payment($1,(SELECT version FROM payment_requests WHERE id=$1),$2,$3,$4,$5,$6,$7)";
+  it("restores an unsent debit once and removes it from outstanding payments", async () => {
+    await tx(async (c) => {
+      await opened(c);
+      const { id } = await authorized(c, { account: AWASH, amounts: [100] });
+      const args = [id, "DEBIT_REVERSAL", "100", null, null, "Transfer never sent", false];
+      await c.query("SET LOCAL ROLE abig_app");
+      await actAs(c, user.meron);
+      expect(await fails(c, sql, args)).toMatch(/permission/);
+      await actAs(c, user.dawit);
+      await c.query(sql, args);
+      expect((await rows(c, "SELECT workflow_state FROM payment_requests WHERE id=$1", [id]))[0].workflow_state).toBe("REVERSED");
+      expect(await balance(c, AWASH)).toBe(1000000);
+      expect(await fails(c, sql, args)).toMatch(/authenticated/);
+      expect(await outstanding(c, AWASH)).toHaveLength(0);
+      expect(await rows(c, "SELECT * FROM payment_credits($1)", [id])).toHaveLength(1);
+    });
+  });
+  it("carries an outstanding debit in an older open week after a later reversal", async () => {
+    await tx(async (c) => {
+      await opened(c);
+      const { id } = await authorized(c, { account: AWASH, amounts: [100] });
+      const week = await startRec(c, 1000000, 0);
+      await at(c, 7, "09:00");
+      await actAs(c, user.dawit);
+      await c.query(sql, [id, "DEBIT_REVERSAL", "100", null, null, "Confirmed unsent", false]);
+      await actAs(c, user.meron);
+      expect(Number((await summary(c, week)).unmatched_total)).toBe(100);
+      expect(await fails(c, "SELECT match_payment($1,$2,$3)", [week, id, day(6)])).toMatch(/reversed/);
+      await submit(c, week, { [id]: "Still outstanding at the end of the week" });
+      await lock(c, week);
+    });
+  });
+  it("keeps the paid record, caps cumulative returns and avoids reposting money already in the balance", async () => {
+    await tx(async (c) => {
+      await opened(c);
+      const { id } = await authorized(c, { account: AWASH, amounts: [100] });
+      const week = await startRec(c, 999900, 0);
+      await fn(c, "match_payment", week, id, day(6), "original debit");
+      await actAs(c, user.dawit);
+      expect(await fails(c, sql, [id, "DEBIT_REVERSAL", null, null, null, "Already matched", false])).toMatch(/unmatched/);
+      await actAs(c, user.meron);
+      await submit(c, week);
+      await lock(c, week);
+      await at(c, 7, "09:00");
+      const paid = await state(c, id);
+      const args = [id, "FUNDS_RETURNED", "60", day(7), "ret-1", "Supplier returned funds", false];
+      await c.query(sql, args);
+      expect(await balance(c, AWASH)).toBe(999960);
+      expect(await fails(c, sql, [...args.slice(0,2), "10", ...args.slice(3)])).toMatch(/reference/);
+      expect(await fails(c, sql, [...args.slice(0,2), "41", day(7), "ret-2", "Second return", false])).toMatch(/amount/);
+      await c.query(sql, [...args.slice(0,2), "40", day(7), "ret-2", "Already in opening balance", true]);
+      expect(await balance(c, AWASH)).toBe(999960);
+      expect(await state(c, id)).toEqual(paid);
+      expect(await rows(c, "SELECT * FROM payment_credits($1)", [id])).toHaveLength(2);
+    });
+  });
+});

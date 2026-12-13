@@ -219,8 +219,9 @@ The menu is on the left on a computer. On a phone, open it with the menu button 
 | Group | Menu item | What it is for |
 |---|---|---|
 | (top) | **Dashboard** | Your summary page |
+| | **Notifications** | Everything you were told about, with filters (section 19) |
 | Payments | **Payment requests** | All requests you can see |
-| | **Approvals** | Requests waiting for your verification or authentication |
+| | **Approvals** | Requests waiting for your verification or authentication, and reversal or returned-funds requests waiting for your decision |
 | | **Recurring payments** | Rent, salaries and other repeating payments |
 | Cash & treasury | **Accounts** | Bank accounts, wallets and cash, with balances |
 | | **Weekly treasury** | Opening balances, balance checks and reconciliation |
@@ -236,7 +237,7 @@ A small number next to a menu item shows how many things are waiting for you the
 If you work for more than one company, a list at the top of the page lets you choose one company, or **All my companies**. Lists, totals and reports then show only that choice. The list only contains your own companies. If you work for one company, you just see its name.
 
 ### 4.3 Notifications
-The bell at the top right shows a red number when you have unread notifications. See section 19.
+The bell at the top right shows a red number when you have unread notifications, and **Notifications** in the menu shows the same count. See section 19.
 
 ### 4.4 Lists and tables
 Most pages show a table. You can usually:
@@ -304,7 +305,10 @@ Your access comes from your **role in each company**. One person can have differ
 | Verify requests | **Never** | **Yes** | No | Yes |
 | Authenticate (final approval) | **Never** | **Never** | **Yes** | Yes |
 | Return a request for correction | No | Yes (when verifying) | Yes (when authenticating) | Yes |
-| Reject a request (final) | No | No (Return only) | **Yes** | Yes |
+| Reject a request (final) | No | **Yes** (when verifying) | **Yes** (when authenticating) | Yes |
+| Reverse an unsent debit, or record returned funds, directly | No (asks instead) | **Yes** | **Yes** | Only through a Finance Manager or Owner role in the company |
+| Ask for a debit reversal or for returned funds to be recorded | **Yes** | No (acts directly) | No (acts directly) | No |
+| Approve or reject such a request | **Never** | **Yes** (not their own) | **Yes** (not their own) | Only through a Finance Manager or Owner role in the company |
 | Adjust a request during review | No | Yes | Yes | Yes |
 | Add and correct suppliers and their bank accounts | Yes | Yes | No (view only) | Yes |
 | Add and correct individuals (people paid) | Yes | Yes | No (view only) | Yes |
@@ -324,7 +328,8 @@ These rules are built into the system. Nobody can switch them off, not even an a
 
 - **Three different people.** The person who creates a request, the person who verifies it and the person who authenticates it must be three different people. This holds even for someone who has several roles. *Example:* Yared is Accountant, Finance Manager and Owner at ASKU. He cannot verify or authenticate his own request, and after he verifies Meron's request he is not offered Authenticate for it.
 - **Payment details.** Whoever entered or chose where a payment goes cannot verify or authorize that same payment.
-- **Accountants never approve.** An Accountant role can never be given verification, authentication or rejection.
+- **Accountants never approve.** An Accountant role can never be given verification, authentication or rejection, direct reversal or recording of returned funds, or the approval of reversal and returned-funds requests.
+- **Nobody decides their own reversal or returned-funds request.** This holds even for someone with several roles: Yared can ask as an Accountant, but another Finance Manager or Owner must decide.
 - **Finance Managers never authenticate.**
 - **Nobody gets administration through a role.** Managing users and companies belongs only to System Administrators.
 - **An Accountant works for one company only.** This limit cannot be changed.
@@ -505,7 +510,8 @@ On the person's page, **Make admin** gives full access to everything. **Remove a
 - The list shows each role, how many people have it, its **Company limit** and number of permissions. Built-in roles are marked **Built in**.
 - **Add a role:** click **Add a role**, give a **Code (capitals)**, **Name**, **Description** and **Most companies per person (empty = no limit)**. Then choose its permissions.
 - **Change a role:** open it to change name, description or company limit (**Save role**), or its permissions (**Save permissions**). The change applies at once to everyone with the role.
-- Permissions a role can never hold are greyed out: user and company administration for any role; verification, authentication and rejection for Accountants; authentication for Finance Managers.
+- Permissions a role can never hold are greyed out: user and company administration for any role; verification, authentication and rejection, direct reversal and recording of returned funds, and approving reversal or returned-funds requests for Accountants; authentication for Finance Managers.
+- Reversal and returned-funds requests have their own permissions: **payment_credit:request** (asking; Accountants) and **payment_credit:approve** (deciding; Finance Managers and Owners). Approving also needs the permission the credit itself needs (**payment_request:reverse** or **payment_request:record_return**) in the paying company.
 
 ---
 
@@ -831,8 +837,8 @@ Click **Authenticate**. The confirmation shows the amount and the effect on the 
 ### 13.5 Return for correction
 Both Finance Managers and Owners can click **Return for correction**. Type **What needs correcting**. The request goes back to its creator as a Draft and the reserved money is released.
 
-### 13.6 Reject (Owner only)
-Click **Reject** and type **Why it is rejected**. This is final. The reserved money is released. A Finance Manager cannot reject; they return the request instead.
+### 13.6 Reject
+Finance Managers can reject a request waiting for verification, and Owners a request waiting for authentication. Click **Reject** and type **Why it is rejected**. This is final: the request cannot be corrected and submitted again (use **Return for correction** for that). The reserved money is released at once. The creator is told, by email and in Notifications, with your reason; when an Owner rejects, the Finance Manager who verified it is told in Notifications too. The rejection is in the request's History and the audit trail. The same separation of duties applies as for verifying and authenticating: you cannot reject your own request, or one you already handled at the other stage.
 
 ### 13.7 Adjusting during review
 On the request page, a reviewer can click **Adjust this request** to correct: **Priority**, **Invoice reference**, **Notes**, the amount and **VAT rate** or withholding, and each **Installment**. A **Reason (required)** is needed. Click **Save adjustment**.
@@ -1086,14 +1092,14 @@ To fix the statement figures while preparing, use **Correct the statement figure
 | Tab | What it shows |
 |---|---|
 | **Waiting for payment** | Installments of open requests, grouped as Not yet due, 1-30, 31-60 and over 60 days overdue; totals by company and payee |
-| **Payments** | Requests authenticated in a date range, with method, status (Authenticated or Paid), verifier and authenticator; totals |
+| **Payments** | Requests authenticated in a date range, with method, status (Authenticated, Paid or Debit reversed), verifier and authenticator; the original amount, any reversed amount, the returned funds so far and the net payment, with **Partly returned** or **Fully returned** marked; totals. A payment with returned funds stays Paid |
 | **VAT and withholding** | The tax breakdown recorded on each payment, with totals and by company |
 | **Outstanding by age** | Authenticated payments not yet Paid: under 7 days, 7 to 13, 14 to 30, over 30 |
 | **Reconciliation and deposits** | Each week's status and, for the owner company, statement deposits, implied deposits and the difference |
 | **Cash and commitments** | Each account's current, reserved and available figures, and what is due in 30 days for your companies |
 | **Audit trail** | Who did what and when (section 20) |
 
-**Filters:** many reports have **From**, **To**, a search box, and for payments **Method** and **Status**. Click **Apply filters**.
+**Filters:** many reports have **From**, **To**, a search box, and for payments **Method**, **Status** and **Reversals and returns** (debit reversed, partly returned, fully returned, any funds returned, or nothing came back). Click **Apply filters**. The payments download has the same filters and adds the reversed, returned and net amounts as its last columns.
 
 **Downloads:** use the download button on each report to get a CSV file (opens in Excel). The audit trail download goes further back than the 200 entries shown on screen.
 
@@ -1103,11 +1109,17 @@ All reports follow the same visibility rules as the rest of the application. Wit
 
 ## 19. Notifications
 
-You are told about things that need your attention in two ways:
-- **The bell** at the top right of every page. A red number shows how many are unread. Click the bell to see the list. Click a notification to open the request or page it is about (this marks it as read). **Mark all as read** clears the count.
+You are told about things that need your attention in three ways:
+- **The bell** at the top right of every page. A red number shows how many are unread, and the bell says how many need your action. Click the bell to see your latest notifications, grouped into **Today**, **Yesterday** and **Earlier**, with those that need your action first. Each shows an icon and colour for its kind of event, the company, the payment reference, who did it and how long ago; a dot marks an unread one. Click one to open the request or page it is about: this marks it as read, and it stays in the list. The **×** beside it clears it. **Mark all as read** clears the count; **Clear all read** moves every read one to *Archived*; **View all notifications** opens the Notifications page.
+- **Notifications** in the menu: four totals at the top (**Inbox**, **Unread**, **Action required** and **Archived**), each also a view you can open, and the same groups as the bell, 25 to a page.
+  - **Inbox**: every notification you have not cleared. **Unread**: those you have not opened. **Action required**: those about something that still waits for you, for example a request to verify or a reversal request to decide; they are highlighted and come first. **Archived**: those you cleared, newest cleared first; **Restore** puts one back in the inbox.
+  - **Search** for a payment reference, a person, a payee, an account or a reason, and filter by **Company**, **Event** (for example *Reversals and returned funds*), **From** and **To** date. **Clear filters** shows everything again.
+  - Each one shows badges: **Unread**; **Needs your action**; and the payment's outcome when it matters: **Rejected**, **Debit reversed**, **Partly returned** or **Fully returned**. Its title and **Open** go to the request (and mark it read); **Approvals** goes straight to the approval queue; **Mark read** marks it read without opening it; **Clear** moves it to *Archived*. **Mark all as read** and **Clear all read** act on all of yours at once.
+  - Clearing a notification never clears the work: a request waiting for you stays in **Approvals** until it is dealt with, whether its notification is read, cleared or not.
+  - The bell, the number beside **Notifications** in the menu and this page stay in step. New notifications appear on their own, within about 30 seconds and when you come back to the window, without reloading: your view, filters, search, what you have typed and where you have scrolled stay as they are. Checking for and showing new notifications does not keep you signed in, so an idle screen is still signed out after 30 minutes.
 - **Email**, if your administrator has set up the mail server (section 21.2).
 
-Notifications are prepared by the system's background service a few moments after the action. Every notification can be sent by email. Only the ones marked "Bell" in the table below also appear in the bell.
+You only ever see your own notifications, and only about companies and payments you can still see: if you lose access to a company, its notifications are hidden from you. You are never notified about something you did yourself. Notifications are prepared by the system's background service a few moments after the action, once each. Every notification can be sent by email. Only the ones marked "Bell" in the table below also appear in the bell and in Notifications; the email recipients of each event are unchanged.
 
 ![The notification bell of a Finance Manager (Dawit) open, with unread notifications about requests waiting for verification](images/user-manual/s24-notifications.png)
 
@@ -1116,17 +1128,23 @@ Notifications are prepared by the system's background service a few moments afte
 | Notification | Usually goes to | Bell |
 |---|---|:-:|
 | A request is waiting for verification, or changed and needs verification again | Finance Managers | Yes |
-| A request is waiting for authorization | Owners | Yes |
-| A request was returned for correction or rejected | The creator | Yes |
-| A request is paid | The creator | Yes |
+| A request is waiting for authorization | Owners; in the app, also its creator (it was verified) | Yes |
+| A request was returned for correction | The creator | Yes |
+| A request was rejected (at verification or authentication) | The creator; in the app, also whoever verified it | Yes |
+| A request was authenticated | Accountants of the company and the creator; in the app, also whoever verified it | Yes |
+| A request was adjusted or cancelled | The creator; in the app, also whoever verified or authenticated it | Yes |
+| A request is paid | The creator; in the app, also whoever verified or authenticated it | Yes |
+| A debit was reversed, or returned funds were recorded | The creator, verifier and authenticator, and the Accountant whose request was approved | Yes |
+| An Accountant asks for a debit reversal or returned funds | Finance Managers and Owners who may decide it (not the requester), while it waits | Yes |
+| A reversal or returned-funds request was rejected | The Accountant who asked | Yes |
 | A request has overdue payments (daily) | Those involved | Yes |
 | A scheduled request was not submitted on its date | Creator, Verifiers, Finance Managers | Yes |
 | An account is in shortfall | Finance Managers of every company using it | Yes |
 | The opening balance for the week has not been entered | Accountants | Yes |
 | A reconciliation is waiting for review, or was returned | Finance Managers / the Accountant | Yes |
 | New supplier or person payment details are waiting | Finance Managers | Yes |
-| A request was authenticated, adjusted or cancelled; a due date was changed | Those involved | Email only |
-| A reconciliation was locked | Those involved | Email only |
+| A due date was changed | Those involved | Email only |
+| A reconciliation was locked | Those involved | Yes |
 | A supplier's payment details were added, changed, deactivated or reactivated; a person's bank account was deactivated | Finance Managers of the companies concerned, creators of open requests | Email only |
 | Account access granted or withdrawn; an account deactivated or reactivated | The companies concerned | Email only |
 | A company was deactivated together with a person it depends on | Those concerned | Email only |
@@ -1220,13 +1238,19 @@ Available = Current − Reserved − minimum buffer. Money reserved for waiting 
 No. The creator, verifier and authenticator must be three different people.
 
 **Can a Finance Manager reject a request?**
-No. A Finance Manager can return it for correction. Only an Owner can reject it (final).
+Yes, while it waits for verification. An Owner can reject it while it waits for authentication. Rejection is final; to have it corrected instead, use Return for correction.
 
 **Can I delete a draft?**
 No. Cancel it instead (Cancel is final and recorded).
 
 **Can I undo an authentication?**
-No. There is no reversal in the application. A mistake after authentication needs a correction by Finance.
+If the transfer never went out, open the authenticated payment and choose **Reverse debit**. Type the full amount to confirm it and explain why the transfer was never sent. The full debit is credited back and the request closes as **Debit reversed** (an amber badge). An active statement match or processed tick must be resolved in treasury before reversal.
+
+Finance Managers and Owners of the paying company can reverse, including the Owner who authenticated the payment: that is allowed and recorded as a self-reversal. Accountants cannot. A system administrator can only through a Finance Manager or Owner role in that company. The reversal appears in the payment's History, in the audit report and its export (in full to the company's Finance Managers and Owners; a shared account's balances only to the account's own company), and the request's creator, verifier and authenticator are notified. A refused attempt is recorded in the security activity that administrators see.
+
+If the payment was reconciled and money later came back, open the paid payment and choose **Record returned funds**. Enter the amount received, receipt date, bank reference and reason. Tick **already included** only when the recorded balance already includes that return: it is recorded but the balance does not move again. Each partial return needs its own reference, and the returns together can never exceed the payment. The original payment stays Paid, with each return listed under **Payment credits**, together with the amount returned so far and the net payment. Recording a return needs its own permission, which Finance Managers and Owners hold (the Owner who authenticated the payment included); Accountants cannot, and a system administrator only through such a role in the paying company. Refused attempts are recorded in the security activity.
+
+**As an Accountant**, you cannot reverse or record a return yourself, but you can ask: open the payment and choose **Request debit reversal** (authenticated, unsent) or **Request returned funds** (paid). Fill in the same details and a reason, then **Send for approval**. Nothing moves yet. The request shows under **Reversal and returned-funds requests** on the payment, and the company's Finance Managers and Owners are told and find it under **Approvals**. One of them, never you (even if you also hold their role), approves it, and the reversal or return is then made with every check done again at that moment, or rejects it with a reason, and you are told. Only one request can wait on a payment at a time. If the payment changed in the meantime (for example it was matched in reconciliation, or other returns leave too little), the approval is refused and the request can be rejected. Who asked, who decided, when, the amounts, the reasons and the resulting balance entry are in the payment's History and the audit trail. Finance Managers and Owners keep reversing and recording returns directly, as above.
 
 **Why can't I see who another company is paying on a shared account?**
 For privacy, other companies only see the balance and their own payments (or, if they enter the balance, every payment without the payee).
@@ -1254,7 +1278,7 @@ The following are **not** part of the application today. Do not look for them.
 
 | Function | Status |
 |---|---|
-| **Payment recoveries** (recovering money paid in error or reversing an authenticated payment) | Not implemented. A mistake after authentication needs a correction by Finance outside the application. |
+| **Recovering money paid in error** (asking a payee to pay money back) | Not handled by the application; Finance arranges it outside. When the money comes back, record it on the paid payment with **Record returned funds**. A transfer that never went out is undone with **Reverse debit**. Both are described under "Can I undo an authentication?" in section 23. |
 | Connection to banks, automatic import of statements or automatic reconciliation | Not implemented. Balances and statements are typed in. |
 | Sending money from the application | Not part of the system by design. |
 | Deleting a draft request | Not available. Use Cancel. |

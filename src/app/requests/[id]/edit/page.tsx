@@ -13,6 +13,7 @@ import { dstr, etb, accountPlace } from "@/lib/format";
 import { withUser } from "@/lib/db";
 import { requireAccess } from "@/lib/rbac";
 import { hasPermission, requireMe } from "@/lib/session";
+import { Form } from "@/components/ui/form";
 
 export default async function EditRequest({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
   const { id } = await params; const sp = await searchParams;
@@ -48,7 +49,7 @@ export default async function EditRequest({ params, searchParams }: { params: Pr
       <Breadcrumbs items={[{ label: "Payment requests", href: "/requests" }, { label: r.request_no, href: `/requests/${id}` }, { label: "Edit" }]} />
       <PageHeader title={`Edit ${r.request_no}`} description={`${r.company} · ${scheduled ? `scheduled for ${dstr(r.scheduled_for)}` : "draft"}`} />
       <Flash sp={sp} />
-      <form action={scheduled ? saveScheduledChanges : saveDraft} className="form-modern rounded-xl border bg-card p-4 md:p-6">
+      <Form action={scheduled ? saveScheduledChanges : saveDraft} className="form-modern rounded-xl border bg-card p-4 md:p-6">
         <input type="hidden" name="id" value={id} />
         {scheduled && <input type="hidden" name="version" value={r.version} />}
         <div className="form">
@@ -78,7 +79,7 @@ export default async function EditRequest({ params, searchParams }: { params: Pr
         {scheduled
           ? <div className="mt-6 flex flex-wrap gap-2 border-t pt-4"><SubmitButton>Save changes (stays scheduled)</SubmitButton></div>
           : <div className="mt-6 flex flex-wrap gap-2 border-t pt-4"><SubmitButton formAction={saveAndSubmitDraft}>Save and submit (reserve funds)</SubmitButton>{canSchedule && <SubmitButton variant="outline" formAction={saveAndScheduleDraft}>Save and schedule</SubmitButton>}<SubmitButton variant="outline">Save changes</SubmitButton></div>}
-      </form>
+      </Form>
     </>
   );
 }

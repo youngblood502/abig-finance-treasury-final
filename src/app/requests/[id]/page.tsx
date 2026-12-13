@@ -3,8 +3,9 @@ import { DetailStatus } from "@/components/payees/detail-status";
 import { AccountNumber, AccountPlaceNumber } from "@/components/ui/reveal-number";
 import { notFound } from "next/navigation";
 import { Flash } from "@/components";
-import { changeDestination, confirmDestination, correctOneTime, recordExecution, workflowAction, confirmRequestAmount, reauthorizeDestination, reverifyDestination } from "../../actions";
+import { changeDestination, confirmDestination, correctOneTime, creditPayment, decideCredit, requestCredit, recordExecution, workflowAction, confirmRequestAmount, reauthorizeDestination, reverifyDestination } from "../../actions";
 import { AdjustForm } from "@/components/requests/adjust-form";
+import { centsToPlain, etbCents, parseCents, sumCents } from "@/lib/tax";
 import { TaxBreakdown } from "@/components/requests/amount-entry";
 import { loadTaxOptions } from "@/lib/tax";
 import { taxLines } from "@/lib/voucher";
@@ -27,9 +28,10 @@ import { OneTimeFields } from "@/components/requests/destination-field";
 import { DEACTIVATION_REASONS, dstr, dtime, etb, INACTIVE_ACCOUNT_NOTE, PAYMENT_METHODS } from "@/lib/format";
 import { maskId, revealIdNumber } from "@/lib/payees";
 import { requireAccess } from "@/lib/rbac";
-import { loadRequest, requestActions, requestHistory, stopReason } from "@/lib/requests";
+import { creditTotals, loadRequest, requestActions, requestHistory, stopReason, type CreditRequestRow, type CreditRow } from "@/lib/requests";
 import { currentUserId, hasPermission, requireMe } from "@/lib/session";
 import { lettersOf } from "@/lib/transfer-letter";
+import { Form } from "@/components/ui/form";
 
 const Card = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="rounded-xl border bg-card p-4"><h2 className="m-0 mb-3 text-base font-semibold">{title}</h2>{children}</section>;
 const Fact = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="min-w-0"><dt className="text-xs font-semibold text-muted-foreground">{label}</dt><dd className="m-0 text-sm break-words">{children}</dd></div>;
@@ -53,7 +55,23 @@ export default async function RequestDetail({ params, searchParams }: { params: 
     const found = await loadRequest(tx, id);
     if (!found) return null;
     const enc = found.r.person_payee_id && !found.restricted ? (await tx.q<{ v: string | null }>("SELECT reveal_person_id($1) AS v", [id]))[0].v : null;   // logged; empty if this person may not see it
-    return { ...found, fullId: enc ? revealIdNumber(enc) : null, tax: found.stage ? await loadTaxOptions(tx) : null, letters: found.restricted ? [] : await lettersOf(tx, id) };
+    const credits = found.restricted ? [] : await tx.q<CreditRow>(
+      "SELECT entry_id, kind, amount, posted, received::text, reference, reason FROM payment_credits($1)", [id]);
+    const creditable = found.r.workflow_state === "AUTHENTICATED" || found.r.workflow_state === "PAID";
+    // The database's own rule (app_can_credit): a role of this person's in the paying company grants payment_request:reverse (an authenticated
+    // payment) or payment_request:record_return (a paid one). Administrators need such a role too.
+    const mayCredit = creditable && !found.restricted && (await tx.q<{ ok: boolean }>(
+      `SELECT app_can_credit($1, CASE $2::text WHEN 'PAID' THEN 'FUNDS_RETURNED' ELSE 'DEBIT_REVERSAL' END)
+          AND ($2::text = 'PAID' OR NOT EXISTS (SELECT 1 FROM reconciliation_lines
+            WHERE request_id = $1 AND kind = 'PAYMENT' AND voided_at IS NULL)) AS ok`,
+      [id, found.r.workflow_state]))[0].ok;
+    // Reversal and returned-funds requests: the paying company's members see them; the database says who may ask and who may decide.
+    const creditRequests = found.restricted ? [] : await tx.q<CreditRequestRow>(
+      `SELECT id, kind, amount, credit_date::text AS credit_date, reference, in_balance, reason, status, requested_by, requested_by_name, requested_role, requested_at,
+              decided_by_name, decided_role, decided_at, decision_reason, can_decide FROM payment_credit_requests_of($1)`, [id]);
+    const reconMatched = found.r.workflow_state === "AUTHENTICATED" && (await tx.q<{ m: boolean }>("SELECT EXISTS (SELECT 1 FROM reconciliation_lines WHERE request_id = $1 AND kind = 'PAYMENT' AND voided_at IS NULL) AS m", [id]))[0].m;
+    const mayRequestCredit = creditable && !found.restricted && (await tx.q<{ ok: boolean }>("SELECT app_can_request_credit($1) AS ok", [id]))[0].ok;
+    return { ...found, credits, mayCredit, creditRequests, mayRequestCredit, reconMatched, fullId: enc ? revealIdNumber(enc) : null, tax: found.stage ? await loadTaxOptions(tx) : null, letters: found.restricted ? [] : await lettersOf(tx, id) };
   });
   if (!d) notFound();
   const { r } = d, mine = r.created_by === me.id;
@@ -74,7 +92,16 @@ export default async function RequestDetail({ params, searchParams }: { params: 
     : r.bank_kind === "BANK" ? `${r.bank_name} ••••${r.account_last4}` : r.bank_kind === "TELEBIRR_SHORT_CODE" ? `Telebirr short code ${r.bank_short_code}` : r.bank_mobile ? `Telebirr ${r.bank_mobile}` : "";
   const sent = !!(r.cheque_no || r.bank_reference || r.bank_processed_at), everSent = sent || r.first_sent_at !== null, open = ["DRAFT", "SCHEDULED", "RESERVED", "VERIFIED", "AUTHENTICATED"].includes(r.workflow_state);
   const bad = r.destination_state === "OUTDATED" || r.destination_state === "DEACTIVATED", detailId = r.supplier_bank_detail_id ?? r.person_payment_detail_id;
-  const mayRecord = can.record && !r.destination_review && (!bad || sent), canDoSomething = Object.entries(can).some(([k, v]) => (k === "record" ? mayRecord : v));
+  const reverse = r.workflow_state === "AUTHENTICATED" && !r.bank_processed_at;
+  const totals = creditTotals(r.total_amount, d.credits), remaining = totals.net;
+  const pendingCredit = d.creditRequests.find((q) => q.status === "PENDING") ?? null;
+  const creditOpen = reverse || (r.workflow_state === "PAID" && remaining > 0n);
+  const offerCredit = d.mayCredit && creditOpen;
+  const creditLabel = reverse ? "Reverse debit" : "Record returned funds";
+  // An Accountant asks instead of acting; someone holding the direct permission as well (several roles) acts directly.
+  const offerCreditRequest = d.mayRequestCredit && !d.mayCredit && creditOpen && !pendingCredit && (reverse ? !d.reconMatched : true);
+  const requestLabel = reverse ? "Request debit reversal" : "Request returned funds";
+  const mayRecord = can.record && !r.destination_review && (!bad || sent), canDoSomething = offerCredit || offerCreditRequest || !!pendingCredit?.can_decide || Object.entries(can).some(([k, v]) => (k === "record" ? mayRecord : v));
   // What an Accountant can choose instead. The database decides again, with the reason when it refuses.
   const choices = oneTime ? [] : (r.payment_method === "CASH" || r.payment_method === "CHEQUE" ? d.destinations : usableDestinations(r.payment_method, d.destinations)).filter((o) => o.id !== detailId);
   const mayChange = !oneTime && !d.restricted && detailId !== null && choices.length > 0 && hasPermission(me, "payment_request:update", r.debtor_company_id)
@@ -83,12 +110,12 @@ export default async function RequestDetail({ params, searchParams }: { params: 
   const mayCorrect = oneTime && !d.restricted && (r.payment_method === "TRANSFER" || r.payment_method === "TELEBIRR") && !everSent && ["SCHEDULED", "RESERVED", "VERIFIED", "AUTHENTICATED"].includes(r.workflow_state) && hasPermission(me, "payment_request:update", r.debtor_company_id);
   const correct = mayCorrect && (
     <SidePanel title="Correct where this payment goes" description={r.workflow_state === "AUTHENTICATED" ? "The debit stays as it is. The payment is held until someone else verifies the corrected details and an Owner authorizes it." : r.workflow_state === "SCHEDULED" ? "It stays scheduled for the same date." : "The request goes back to verification. Its funds stay reserved."} trigger={<Button size="sm" variant="outline">Correct the payee&apos;s details</Button>}>
-      <form action={correctOneTime} className="mt-3 flex flex-col gap-3"><input type="hidden" name="id" value={id} /><input type="hidden" name="version" value={r.version} />
+      <Form action={correctOneTime} className="mt-3 flex flex-col gap-3"><input type="hidden" name="id" value={id} /><input type="hidden" name="version" value={r.version} />
         <label className="f">Payee name<input name="ot_name" required maxLength={200} defaultValue={r.ot_name ?? ""} /></label>
         <OneTimeFields method={r.payment_method} initial={{ payeeClass: r.ot_class, type: r.destination_type, phone: r.ot_phone, bank: r.ot_bank, last4: r.ot_last4, branchEn: r.branch_en, branchAm: r.branch_am, mobile: r.ot_mobile, code: r.ot_short_code }} />
         <label className="f">Reason (required)<textarea name="reason" rows={2} required minLength={3} /></label>
         <p className="m-0 text-sm text-muted-foreground">What was entered before stays on record. Nothing is changed on it.</p>
-        <div><SubmitButton>Save the corrected details</SubmitButton></div></form>
+        <div><SubmitButton>Save the corrected details</SubmitButton></div></Form>
     </SidePanel>
   );
   const change = mayChange && (
@@ -162,6 +189,28 @@ export default async function RequestDetail({ params, searchParams }: { params: 
         {mine && r.workflow_state === "RESERVED" && <Alert variant="neutral" role="note">The funds are reserved and it is waiting for a Finance Manager. You cannot approve your own request.</Alert>}
         {d.restricted && <Alert variant="neutral" role="note">With group reporting you see this request's amount, account, dates and status. Who is paid, the invoice and its documents, and who handled it show only to the company's members.</Alert>}
       </div>
+      {d.credits.length > 0 && <Card title="Payment credits">
+        <ul>{d.credits.map((c) => <li key={c.entry_id}>
+          <strong>{c.kind === "DEBIT_REVERSAL" ? "Debit reversed" : "Funds returned"} · {etb(c.amount)}</strong>
+          {" · "}{c.received}{c.reference && ` · ${c.reference}`}. {c.reason}
+          {Number(c.posted) === 0 && " Already included in the account balance."}
+        </li>)}</ul>
+        {r.workflow_state === "PAID" && <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-t pt-3 text-sm">
+          <dt>Paid</dt><dd className="text-right tabular-nums">{etbCents(totals.paid)}</dd>
+          <dt>Returned so far</dt><dd className="text-right tabular-nums">{etbCents(totals.returned)}</dd>
+          <dt className="font-semibold">Net payment</dt><dd className="text-right font-semibold tabular-nums">{etbCents(totals.net)}</dd>
+        </dl>}
+      </Card>}
+      {d.creditRequests.length > 0 && <Card title="Reversal and returned-funds requests">
+        <ul className="m-0 flex list-none flex-col gap-3 p-0">{d.creditRequests.map((q) => <li key={q.id} className="text-sm">
+          <div className="flex flex-wrap items-center gap-2"><strong>{q.kind === "DEBIT_REVERSAL" ? "Debit reversal" : "Returned funds"} · {etb(q.amount)}</strong>
+            <Badge variant={q.status === "PENDING" ? "warning" : q.status === "APPROVED" ? "secondary" : "destructive"}>{q.status === "PENDING" ? "Waiting for approval" : q.status === "APPROVED" ? "Approved" : "Rejected"}</Badge></div>
+          {q.kind === "FUNDS_RETURNED" && <div className="text-muted-foreground">Received {q.credit_date}, reference {q.reference}{q.in_balance ? ", already in the recorded balance" : ""}</div>}
+          <div>Asked by {q.requested_by_name} ({q.requested_role.toLowerCase().replace(/_/g, " ")}), {dtime(q.requested_at)}. {q.reason}</div>
+          {q.decided_at && <div className="text-muted-foreground">{q.status === "APPROVED" ? "Approved" : "Rejected"} by {q.decided_by_name} ({(q.decided_role ?? "").toLowerCase().replace(/_/g, " ")}), {dtime(q.decided_at)}{q.decision_reason ? `: ${q.decision_reason}` : "."}</div>}
+          {q.status === "PENDING" && q.requested_by === me.id && <div className="text-muted-foreground">You asked for this. A Finance Manager or Owner other than you decides it.</div>}
+        </li>)}</ul>
+      </Card>}
       <section className="mb-4 rounded-xl border bg-card p-4"><StatusTracker state={r.workflow_state} /></section>
       {/* Actions beside the record on a wide screen, first on a phone; the record and its history in the main column. */}
       <div className={canDoSomething ? "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]" : undefined}>
@@ -187,12 +236,53 @@ export default async function RequestDetail({ params, searchParams }: { params: 
                     <label className="f">Reason<textarea name="reason" rows={3} required minLength={3} /></label></ConfirmDialog>}
                 </div>
               )}
+              {offerCredit && <ConfirmDialog title={creditLabel} confirmLabel={creditLabel} action={creditPayment}
+                description={reverse ? `Confirm the transfer never went out. This restores ${etb(r.total_amount)} to the debit account and closes the request.${r.authenticated_by === me.id ? " You authenticated this payment: the reversal is recorded as a self-reversal." : ""}` : `Record money received back on the original account. Up to ${etbCents(remaining)} remains returnable.`}
+                fields={{ id, version: String(r.version), kind: reverse ? "DEBIT_REVERSAL" : "FUNDS_RETURNED" }}
+                trigger={<Button variant="outline">{creditLabel}</Button>}>
+                {reverse && <label className="f">Confirm the amount (ETB)<input name="amount" type="number" step="0.01" min={centsToPlain(parseCents(r.total_amount) ?? 0n)} max={centsToPlain(parseCents(r.total_amount) ?? 0n)} required
+                  aria-describedby="reverse-amount-help" /><span id="reverse-amount-help" className="text-xs text-muted-foreground">Type the full debit, {etb(r.total_amount)}, to confirm.</span></label>}
+                {!reverse && <>
+                  <label className="f">Amount received (ETB)<input name="amount" type="number" step="0.01" min="0.01" max={centsToPlain(remaining)} required /></label>
+                  <label className="f">Date received<input name="date" type="date" required /></label>
+                  <label className="f">Return reference<input name="reference" maxLength={128} required /></label>
+                  <label><input name="in_balance" type="checkbox" /> This return is already included in the recorded account balance.</label>
+                </>}
+                <label className="f">Reason<textarea name="reason" minLength={3} maxLength={1000} required /></label>
+              </ConfirmDialog>}
+              {offerCreditRequest && <ConfirmDialog title={requestLabel} confirmLabel="Send for approval" action={requestCredit}
+                description={reverse ? `Ask a Finance Manager or Owner to reverse this debit because the transfer never went out. Nothing moves until someone other than you approves it; it would restore ${etb(r.total_amount)} to the debit account and close the request.` : `Ask a Finance Manager or Owner to record money received back on the original account. Nothing moves until someone other than you approves it. Up to ${etbCents(remaining)} remains returnable.`}
+                fields={{ id, version: String(r.version), kind: reverse ? "DEBIT_REVERSAL" : "FUNDS_RETURNED" }}
+                trigger={<Button variant="outline">{requestLabel}</Button>}>
+                {reverse && <label className="f">Confirm the amount (ETB)<input name="amount" type="number" step="0.01" min={centsToPlain(parseCents(r.total_amount) ?? 0n)} max={centsToPlain(parseCents(r.total_amount) ?? 0n)} required
+                  aria-describedby="request-reverse-help" /><span id="request-reverse-help" className="text-xs text-muted-foreground">Type the full debit, {etb(r.total_amount)}, to confirm.</span></label>}
+                {!reverse && <>
+                  <label className="f">Amount received (ETB)<input name="amount" type="number" step="0.01" min="0.01" max={centsToPlain(remaining)} required /></label>
+                  <label className="f">Date received<input name="date" type="date" required /></label>
+                  <label className="f">Return reference<input name="reference" maxLength={128} required /></label>
+                  <label><input name="in_balance" type="checkbox" /> This return is already included in the recorded account balance.</label>
+                </>}
+                <label className="f">Reason<textarea name="reason" minLength={3} maxLength={1000} required /></label>
+              </ConfirmDialog>}
+              {pendingCredit?.can_decide && <div className="mt-2 flex flex-wrap gap-2">
+                <ConfirmDialog title={`Approve ${pendingCredit.requested_by_name}'s request?`} confirmLabel={pendingCredit.kind === "DEBIT_REVERSAL" ? "Approve and reverse" : "Approve and record"} action={decideCredit}
+                  description={pendingCredit.kind === "DEBIT_REVERSAL" ? "The debit is reversed now: the amount goes back to the debit account and the request closes as Debit reversed. Every check is made again first." : "The returned funds are recorded now. The payment stays Paid. Every check is made again first."}
+                  effect={[{ label: "Amount", value: etb(pendingCredit.amount) }, ...(pendingCredit.kind === "FUNDS_RETURNED" ? [{ label: "Reference", value: pendingCredit.reference ?? "" }] : [])]}
+                  fields={{ id, credit: pendingCredit.id, decision: "approve" }} trigger={<Button>Approve request</Button>}>
+                  <label className="f">Note (optional)<textarea name="reason" maxLength={1000} rows={2} /></label>
+                </ConfirmDialog>
+                <ConfirmDialog title={`Reject ${pendingCredit.requested_by_name}'s request?`} confirmLabel="Reject request" destructive action={decideCredit}
+                  description="Nothing is credited and the payment stays as it is. The requester is told, with your reason." fields={{ id, credit: pendingCredit.id, decision: "reject" }}
+                  trigger={<Button variant="destructive">Reject request</Button>}>
+                  <label className="f">Why it is rejected<textarea name="reason" rows={3} required minLength={3} maxLength={1000} /></label>
+                </ConfirmDialog>
+              </div>}
               {mayRecord && (
-                <form action={recordExecution} className="mt-3 grid gap-3 border-t pt-3"><input type="hidden" name="id" value={id} />
+                <Form action={recordExecution} className="mt-3 grid gap-3 border-t pt-3"><input type="hidden" name="id" value={id} />
                   {r.payment_method === "CHEQUE" && <label className="f">Cheque number (optional)<input name="cheque_no" maxLength={64} defaultValue={r.cheque_no ?? ""} /></label>}
                   <label className="f">Bank reference (optional)<input name="bank_reference" maxLength={128} defaultValue={r.bank_reference ?? ""} /></label>
                   <div><SubmitButton variant="outline">Save payment details</SubmitButton></div>
-                  <p className="m-0 text-xs text-muted-foreground">Once saved, where this payment goes can no longer be changed, even if the record is corrected or removed.</p></form>
+                  <p className="m-0 text-xs text-muted-foreground">Once saved, where this payment goes can no longer be changed, even if the record is corrected or removed.</p></Form>
               )}
             </Card>
           )}
@@ -237,7 +327,7 @@ export default async function RequestDetail({ params, searchParams }: { params: 
               {d.files.length === 0 ? <p className="m-0 text-sm text-muted-foreground">No files.</p> : <ul className="m-0 list-none p-0">{d.files.map((f) => <li key={f.id} className="text-sm"><a href={`/api/attachments/${f.id}`}>{f.filename}</a> <span className="text-muted-foreground">{f.kind.toLowerCase()}, {dtime(f.uploaded_at)}{f.replaced ? ", replaced" : ""}</span></li>)}</ul>}
             </Card>
           )}
-          <Card title="History"><Timeline entries={requestHistory(d.approvals, d.adjustments)} /></Card>
+          <Card title="History"><Timeline entries={requestHistory(d.approvals, d.adjustments, d.credits)} /></Card>
         </div>
       </div>
     </>

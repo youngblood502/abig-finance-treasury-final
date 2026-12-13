@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Flash } from "@/components";
 import { DetailStatus } from "@/components/payees/detail-status";
 import { ReviewActions } from "@/components/requests/review-actions";
+import { decideCredit } from "@/app/actions";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -21,6 +23,11 @@ const COLUMNS: DataColumn[] = [
   { key: "no", header: "Request", primary: true, sortable: true }, { key: "company", header: "Company", sortable: true }, { key: "payee", header: "Payee", sortable: true },
   { key: "amount", header: "Amount", align: "right", sortable: true }, { key: "waiting", header: "Waiting", sortable: true }, { key: "review", header: "Review" },
 ];
+const CREDIT_COLUMNS: DataColumn[] = [
+  { key: "no", header: "Request", primary: true, sortable: true }, { key: "company", header: "Company" }, { key: "kind", header: "Asked for" }, { key: "amount", header: "Amount", align: "right" },
+  { key: "who", header: "Asked by, and why" }, { key: "waiting", header: "Waiting", sortable: true }, { key: "decide", header: "Decide" },
+];
+interface PendingCredit { id: string; request_id: string; request_no: string; company_id: string; company_name: string; kind: string; amount: string; credit_date: string | null; reference: string | null; reason: string; requested_by_name: string; requested_at: Date }
 const Fact = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="flex justify-between gap-3 py-0.5 text-sm"><dt className="text-muted-foreground">{label}</dt><dd className="m-0 text-right">{children}</dd></div>;
 
 /** Everything needed to decide, beside the queue. */
@@ -51,7 +58,8 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
   requireAccess(me, "/approvals");
   // The database decides what is waiting: Finance Managers get reserved requests, Owners get verified ones, never their own and never one they handled at the other stage.
   const uid = await currentUserId(), company = await companyScope(uid), now = new Date();
-  const queue = await withUser(uid, (tx) => reviewQueue(tx, company));
+  const [queue, credits] = await withUser(uid, async (tx) => [await reviewQueue(tx, company),
+    await tx.q<PendingCredit>("SELECT * FROM app_pending_credit_requests() WHERE $1::uuid IS NULL OR company_id = $1", [company])] as const);
   const stages = (Object.keys(APPROVAL_STAGES) as ApprovalStage[]).filter((s) => hasPermission(me, APPROVAL_STAGES[s].permission));
   const rowsFor = (stage: ApprovalStage): DataRow[] => queue.filter((r) => r.stage === stage).map((r) => ({
     id: r.request_id, search: `${r.request_no} ${r.company} ${r.payee ?? ""}`, filters: { age: ageBucket(r.waiting_since, now) },
@@ -66,6 +74,29 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
     <>
       <PageHeader title="Approvals" description="Requests waiting for you. Review each one before you act." />
       <Flash sp={sp} />
+      {credits.length > 0 && (
+        <section className="mb-6 rounded-xl border bg-card p-4" aria-labelledby="credit-requests">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <h2 id="credit-requests" className="m-0 text-base font-semibold">Reversal and returned-funds requests</h2>
+            <span className="rounded-full bg-muted px-2 text-xs font-semibold leading-5 text-muted-foreground">{credits.length} waiting</span>
+            <span className="text-sm text-muted-foreground">(asked by an Accountant; nothing moves until you approve)</span>
+          </div>
+          <DataTable caption="Reversal and returned-funds requests" columns={CREDIT_COLUMNS} rows={credits.map((q) => ({ id: q.id, sort: { no: q.request_no, waiting: new Date(q.requested_at).getTime() },
+            cells: { no: <Link href={`/requests/${q.request_id}`}>{q.request_no}</Link>, company: q.company_name, kind: q.kind === "DEBIT_REVERSAL" ? "Debit reversal" : <>Returned funds<span className="block text-xs text-muted-foreground">{q.credit_date} · {q.reference}</span></>,
+              amount: etb(q.amount), who: <>{q.requested_by_name}<span className="block text-xs text-muted-foreground">{q.reason}</span></>, waiting: ageSince(new Date(q.requested_at), now),
+              decide: <div className="flex flex-wrap gap-2">
+                <ConfirmDialog title={`Approve ${q.requested_by_name}'s request on ${q.request_no}?`} confirmLabel="Approve" action={decideCredit} fields={{ id: q.request_id, credit: q.id, decision: "approve", back: "approvals" }}
+                  description={q.kind === "DEBIT_REVERSAL" ? "The debit is reversed now and the request closes as Debit reversed. Every check is made again first." : "The returned funds are recorded now; the payment stays Paid. Every check is made again first."}
+                  effect={[{ label: "Amount", value: etb(q.amount) }]} trigger={<Button size="sm">Approve</Button>}>
+                  <label className="f">Note (optional)<textarea name="reason" maxLength={1000} rows={2} /></label>
+                </ConfirmDialog>
+                <ConfirmDialog title={`Reject ${q.requested_by_name}'s request on ${q.request_no}?`} confirmLabel="Reject request" destructive action={decideCredit} fields={{ id: q.request_id, credit: q.id, decision: "reject", back: "approvals" }}
+                  description="Nothing is credited. The requester is told, with your reason." trigger={<Button size="sm" variant="destructive">Reject</Button>}>
+                  <label className="f">Why it is rejected<textarea name="reason" rows={3} required minLength={3} maxLength={1000} /></label>
+                </ConfirmDialog>
+              </div> } }))} emptyMessage="Nothing is waiting for you." />
+        </section>
+      )}
       {stages.length === 0 && <div className="rounded-xl border bg-card p-4"><EmptyState title="No approval step for your role" description="Approvals are done by Finance Managers (verification) and Owners (authentication). Your role has no approval step." /></div>}
       {stages.map((stage) => {
         const rows = rowsFor(stage);
